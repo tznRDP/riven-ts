@@ -19,6 +19,7 @@ import {
   createInstanceRestartStatusHandler,
   createInstanceSetupRequiredHandler,
 } from "#mocks/handlers/instance-status.handler.ts";
+import { createMediaItemStatesHandler } from "#mocks/handlers/media-item-states.handler.ts";
 
 import {
   AUTH_COOKIE_PREFIX,
@@ -178,6 +179,7 @@ export const test = nextTest.extend<Options & Fixtures>({
       createTmdbTrendingMoviesHandler(),
       createTmdbTrendingShowsHandler(),
       createRecentlyAddedHandler(),
+      createMediaItemStatesHandler(),
       ...remoteAssetHandlers,
       // Subscriptions no test mocks connect, but never receive anything, like an idle backend
       api.subscription(/.*/u, () => {

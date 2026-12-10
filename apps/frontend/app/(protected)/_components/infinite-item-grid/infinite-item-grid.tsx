@@ -1,11 +1,12 @@
 "use client";
 
 import { cn } from "cn";
-import { startTransition, useState } from "react";
+import { startTransition, useMemo, useState } from "react";
 
 import { fly } from "#components/_animations/fly.ts";
 import { ListItem } from "#components/list-item/list-item.tsx";
 import { PortraitCardSkeleton } from "#components/portrait-card/portrait-card-skeleton.tsx";
+import { MediaItemStatesProvider } from "#components/providers/media-item-states/media-item-states-provider.tsx";
 
 import { LoadMoreButton } from "./load-more-button.tsx";
 
@@ -55,6 +56,17 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
   const [page, setPage] = useState(1);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
+  // Each page looks up its own items' states, so loading a page asks only about its items
+  const pages = useMemo(
+    () =>
+      loadedPages.map((pageItems) => ({
+        // Pages are only ever appended, so a page's first item names it
+        key: pageItems.keys().next().value,
+        entries: [...pageItems],
+        items: [...pageItems.values()],
+      })),
+    [loadedPages],
+  );
 
   if (initialData.size === 0) {
     return <p>{noItemsFoundMessage}</p>;
@@ -62,28 +74,30 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
 
   return (
     <>
-      {loadedPages.flatMap((pageItems) =>
-        [...pageItems].map(([key, item], index) => (
-          <div
-            key={key}
-            className={cn(
-              "aspect-2/3 w-full",
-              isAnimated && ["animation-duration-700", fly],
-            )}
-            style={
-              isAnimated
-                ? { animationDelay: `${(index * 30).toString()}ms` }
-                : undefined
-            }
-          >
-            <ListItem
-              mediaItem={item}
-              href={getItemHref(item)}
-              isSelectable={isSelectable}
-            />
-          </div>
-        )),
-      )}
+      {pages.map(({ key: pageKey, entries, items }) => (
+        <MediaItemStatesProvider key={pageKey} items={items}>
+          {entries.map(([key, item], index) => (
+            <div
+              key={key}
+              className={cn(
+                "aspect-2/3 w-full",
+                isAnimated && ["animation-duration-700", fly],
+              )}
+              style={
+                isAnimated
+                  ? { animationDelay: `${(index * 30).toString()}ms` }
+                  : undefined
+              }
+            >
+              <ListItem
+                mediaItem={item}
+                href={getItemHref(item)}
+                isSelectable={isSelectable}
+              />
+            </div>
+          ))}
+        </MediaItemStatesProvider>
+      ))}
       {isFetchingMore &&
         [...Array.from({ length: 12 }).keys()].map((i) => (
           <div key={i} className="aspect-2/3 w-full">

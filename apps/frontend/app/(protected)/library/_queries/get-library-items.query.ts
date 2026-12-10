@@ -30,6 +30,7 @@ export const GET_LIBRARY_ITEMS: TypedDocumentNode<
           year
           posterUrl: posterPath
           primaryExternalId
+          state
         }
       }
     }
