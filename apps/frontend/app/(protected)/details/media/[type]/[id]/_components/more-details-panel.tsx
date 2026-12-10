@@ -1,12 +1,33 @@
+import { Cloud, Disc3, Ticket, Tv } from "lucide-react";
+import { DateTime } from "luxon";
+
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
 import type {
   SpokenLanguage,
   ProductionCompany,
+  TmdbReleaseDate,
+  TmdbReleaseType,
 } from "#app/_types/__generated__/graphql.ts";
+import type { LucideIcon } from "lucide-react";
+
+const releaseTypes = {
+  limited_theatrical: { icon: Ticket, label: "Limited Theatrical Release" },
+  theatrical: { icon: Ticket, label: "Theatrical Release" },
+  digital: { icon: Cloud, label: "Digital Release" },
+  physical: { icon: Disc3, label: "Physical Release" },
+  tv: { icon: Tv, label: "TV Release" },
+} as const satisfies Record<
+  TmdbReleaseType,
+  { icon: LucideIcon; label: string }
+>;
 
 interface MoreDetailsPanelProps {
+  /**
+   * When the movie comes out in each way, oldest first. Shows have none.
+   */
+  releaseDates: Pick<TmdbReleaseDate, "__typename" | "type" | "date">[];
   budget?: number | null;
   revenue?: number | null;
   originCountry: string[];
@@ -18,6 +39,7 @@ interface MoreDetailsPanelProps {
 }
 
 export function MoreDetailsPanel({
+  releaseDates,
   budget,
   revenue,
   originCountry,
@@ -40,6 +62,43 @@ export function MoreDetailsPanel({
     <div className="min-w-0 flex-1">
       <SectionHeading title="More Details" />
       <div className="flex flex-col gap-6 text-sm">
+        {releaseDates.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span
+              className="
+                text-xs font-semibold tracking-wider text-muted-foreground
+                uppercase
+              "
+            >
+              Release Dates
+            </span>
+            <ul className="flex flex-col gap-1.5">
+              {releaseDates.map(({ type, date }) => {
+                const { icon: Icon, label } = releaseTypes[type];
+
+                return (
+                  <li
+                    key={type}
+                    title={label}
+                    className="flex items-center gap-2 text-foreground"
+                  >
+                    <Icon
+                      aria-hidden
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                    <span className="sr-only">{label}:</span>
+                    <time dateTime={date}>
+                      {/* Release dates are calendar dates, so are formatted in UTC */}
+                      {DateTime.fromISO(date, { zone: "utc" }).toLocaleString(
+                        DateTime.DATE_FULL,
+                      )}
+                    </time>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         {Boolean(budget ?? revenue) && (
           <div className="flex flex-wrap gap-12">
             {budget && (
