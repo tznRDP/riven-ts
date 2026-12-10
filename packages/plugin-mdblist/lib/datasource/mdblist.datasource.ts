@@ -1,6 +1,8 @@
 import { BaseDataSource } from "@repo/util-plugin-sdk";
+import { Duration } from "@repo/util-plugin-sdk/helpers/dates";
 
 import { getListItemsByName200Schema } from "../__generated__/zod/getListItemsByNameSchema.ts";
+import { getMediaInfo200Schema } from "../__generated__/zod/getMediaInfoSchema.ts";
 import { MdbListName } from "../schemas/mdblist-name.schema.ts";
 
 import type { GetListItemsByName200Schema as ListItemsResponse } from "../__generated__/zod/getListItemsByNameSchema.ts";
@@ -8,7 +10,13 @@ import type { MdbListSettings } from "../mdblist-settings.schema.ts";
 import type { MdbListExternalIds } from "../schema/types/mdblist-external-ids.type.ts";
 import type { AugmentedRequest } from "@apollo/datasource-rest";
 import type { RateLimiterOptions } from "@repo/util-plugin-sdk";
+import type { TopLevelMediaItemType } from "@repo/util-plugin-sdk/dto/enums/top-level-media-item-type.enum";
+import type { Rating } from "@repo/util-plugin-sdk/dto/types/rating.type";
 import type { ContentServiceRequestedResponse } from "@repo/util-plugin-sdk/schemas/events/content-service-requested.event";
+
+const ratingsCacheOptions = {
+  ttl: Duration.fromObject({ days: 1 }).as("seconds"),
+};
 
 class MdblistAPIError extends Error {
   public override name = "MdblistAPIError";
@@ -89,6 +97,37 @@ export class MdblistAPI extends BaseDataSource<MdbListSettings> {
     return {
       movies: [...movieIdsMap.values()],
       shows: [...showIdsMap.values()],
+    };
+  }
+
+  /**
+   * IMDb's rating of a movie or show, looked up by the ID Riven requests it
+   * with: the TMDB ID for movies, and the TVDB ID for shows. MDBList's answer
+   * is kept for a day.
+   *
+   * @returns The rating, linking to the title on IMDb, or null when MDBList has none
+   */
+  public async getImdbRating(
+    type: TopLevelMediaItemType,
+    id: string,
+  ): Promise<Rating | null> {
+    const provider = type === "movie" ? "tmdb" : "tvdb";
+    const response = await this.get<unknown>(`${provider}/${type}/${id}`, {
+      cacheOptions: ratingsCacheOptions,
+    });
+    const { ids, ratings } = getMediaInfo200Schema.parse(response);
+    const imdb = ratings?.find(({ source }) => source === "imdb");
+
+    if (typeof imdb?.value !== "number") {
+      return null;
+    }
+
+    return {
+      logo: "imdb.svg",
+      score: imdb.value.toFixed(1),
+      url: ids?.imdb
+        ? `https://www.imdb.com/title/${ids.imdb}/`
+        : "https://www.imdb.com/",
     };
   }
 
