@@ -15,9 +15,11 @@ export const GET_RECENTLY_ADDED: TypedDocumentNode<
       ... on MediaItem {
         id
         title
-        posterPath
+        posterUrl: posterPath
         type
         year
+        state
+        primaryExternalId
       }
     }
   }

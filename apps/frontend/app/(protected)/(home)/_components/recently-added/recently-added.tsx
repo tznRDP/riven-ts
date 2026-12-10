@@ -22,15 +22,25 @@ export function RecentlyAdded({
     return null;
   }
 
-  const filtered = data.recentlyAdded.filter(
-    (item): item is typeof item & { type: TopLevelMediaItemType } =>
-      TopLevelMediaItemType.safeParse(item.type).success,
-  );
+  const items = data.recentlyAdded
+    .filter(
+      (item): item is typeof item & { type: TopLevelMediaItemType } =>
+        TopLevelMediaItemType.safeParse(item.type).success,
+    )
+    .map(({ primaryExternalId, title, posterUrl, type, year, state }) => ({
+      // Details pages are keyed by the external ID, not Riven's own
+      id: primaryExternalId,
+      title,
+      posterUrl,
+      type,
+      year,
+      state,
+    }));
 
   return (
     <div className={cn("flex flex-col gap-4 delay-100", fly, className)}>
       <SectionHeading title="Recently Added" />
-      <ListCarousel items={filtered} />
+      <ListCarousel items={items} />
     </div>
   );
 }

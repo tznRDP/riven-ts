@@ -6,6 +6,9 @@ import { MdblistResolver } from "./schema/mdblist.resolver.ts";
 
 import type { RivenPlugin } from "@repo/util-plugin-sdk";
 
+// Riven reads IMDb ratings through it when this plugin is enabled
+export { MdblistAPI } from "./datasource/mdblist.datasource.ts";
+
 export const plugin: RivenPlugin = {
   name: pluginConfig.name,
   version: packageJson.version,

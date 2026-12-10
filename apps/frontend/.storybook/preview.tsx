@@ -28,6 +28,7 @@ import { Providers } from "#components/providers.tsx";
 import { useLiveConnection } from "#components/providers/live-connection/live-connection.tsx";
 import { resetLiveConnection } from "#components/providers/live-connection/ws-client.ts";
 import { getSessionHandler } from "#mocks/handlers/get-session.handler.ts";
+import { createMediaItemStatesHandler } from "#mocks/handlers/media-item-states.handler.ts";
 import { remoteAssetHandlers } from "#mocks/handlers/remote-assets.handler.ts";
 
 import { WithI18n } from "./decorators/with-i18n.tsx";
@@ -146,6 +147,8 @@ export const preview = definePreview({
     mswAddon(async () => {
       const worker = setupWorker(
         getSessionHandler,
+        // Posters look up their state wherever they show: by default nothing is in the library
+        createMediaItemStatesHandler(),
         ...remoteAssetHandlers,
         // Requests to Storybook's own server, whatever its host and port, such as the modules Vite loads lazily
         // (e.g. `/@id/virtual:next/image`), which MSW doesn't recognise as assets
