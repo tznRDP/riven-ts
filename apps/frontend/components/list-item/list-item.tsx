@@ -5,10 +5,13 @@ import Link from "next/link";
 import { useMemo } from "react";
 
 import { Badge } from "#components/_ui/badge.tsx";
+import { ItemStateMarker } from "#components/media/item-state-marker/item-state-marker.tsx";
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 import { useCardSelection } from "#components/providers/card-selection-provider.tsx";
+import { useMediaItemState } from "#components/providers/media-item-states/media-item-states-provider.tsx";
 
 import type { IndexerData } from "#app/_types/__generated__/graphql.ts";
+import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
 import type { LinkProps } from "next/link";
 import type { SetOptional } from "type-fest";
 
@@ -16,13 +19,17 @@ interface ListItemProps extends Pick<
   React.HTMLAttributes<HTMLDivElement>,
   "className"
 > {
+  /**
+   * Shows a marker in the corner when the item is in the library: from its
+   * own `state`, or else from a `MediaItemStatesProvider` above it.
+   */
   mediaItem: SetOptional<
     Pick<
       IndexerData,
       "id" | "title" | "posterUrl" | "type" | "year" | "isRequestable"
     >,
     "isRequestable"
-  >;
+  > & { state?: MediaItemState | null };
   badge?: {
     text: string;
     variant: string;
@@ -48,6 +55,7 @@ export function ListItem({
   href,
 }: ListItemProps) {
   const cardSelectionContext = useCardSelection();
+  const state = useMediaItemState(mediaItem);
 
   // Items that can't be requested (e.g. shows without a TVDB ID) have no details page to link to
   const isRequestable = mediaItem.isRequestable !== false;
@@ -118,7 +126,7 @@ export function ListItem({
             },
           })}
         topRight={
-          resolvedBadge && (
+          resolvedBadge ? (
             <Badge
               className={cn(
                 `
@@ -131,6 +139,8 @@ export function ListItem({
             >
               {resolvedBadge.text}
             </Badge>
+          ) : (
+            state && <ItemStateMarker state={state} />
           )
         }
       />
