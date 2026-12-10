@@ -43,6 +43,8 @@ import { createCursorType } from "#graphql/types/create-cursor-type.ts";
 import { clearDeduplicationJob } from "#message-queue/utilities/clear-deduplication-job.ts";
 import { queueRegistry } from "#message-queue/utilities/queue-registry.ts";
 
+import { MediaItemExternalIdInput } from "./inputs/media-item-external-id.input.ts";
+
 import type { ApolloServerContext } from "#graphql/context.ts";
 import type { UUID } from "node:crypto";
 import type { CamelCase } from "type-fest";
@@ -128,9 +130,34 @@ export class MediaItemResolver {
     });
   }
 
-  @Query(() => [MediaItemUnion])
-  public recentlyAdded() {
-    return [];
+  @Query(() => [MediaItemUnion], {
+    description:
+      "The requested movies and shows whose files arrived most recently, newest first.",
+  })
+  public async recentlyAdded(
+    @Arg("limit", () => Int, { defaultValue: 20 }) limit: number,
+    @CoreContext() { services: { mediaItemService } }: CoreContext,
+  ) {
+    assert.ok(limit >= 1 && limit <= 50, "limit must be between 1 and 50");
+
+    return mediaItemService.getRecentlyAdded(limit);
+  }
+
+  @Query(() => [MediaItemUnion], {
+    description:
+      "Finds the movies and shows in the library for the given external IDs (the TMDB ID for movies, the TVDB ID for shows). IDs that aren't in the library are left out.",
+  })
+  public async mediaItemsByExternalIds(
+    @Arg("items", () => [MediaItemExternalIdInput])
+    items: MediaItemExternalIdInput[],
+    @CoreContext() { services: { mediaItemService } }: CoreContext,
+  ) {
+    assert.ok(
+      items.length <= 100,
+      "At most 100 items can be looked up at once",
+    );
+
+    return mediaItemService.getMediaItemsByExternalIds(items);
   }
 
   @RequirePermissions(mediaItemActionPermissions.reset)
