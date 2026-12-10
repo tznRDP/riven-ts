@@ -7,6 +7,7 @@ import type { IndexerDataStatus } from "@repo/util-plugin-sdk/dto/enums/indexer-
 import type { MediaItemType } from "@repo/util-plugin-sdk/dto/enums/media-item-type.enum";
 import type { Genre } from "@repo/util-plugin-sdk/dto/types/genre.type";
 import type { ProductionCompany } from "@repo/util-plugin-sdk/dto/types/production-company.type";
+import type { Ratings } from "@repo/util-plugin-sdk/dto/types/ratings.type";
 import type { SpokenLanguage } from "@repo/util-plugin-sdk/dto/types/spoken-language.type";
 import type { Duration } from "@repo/util-plugin-sdk/helpers/dates";
 import type { ReadonlyKeysOf } from "type-fest";
@@ -56,6 +57,14 @@ export class TmdbIndexerData
   public genreIds?: number[];
 
   public certification?: string | null;
+
+  public voteAverage?: number | null;
+
+  /**
+   * The scores TMDB itself has. Riven adds the ones from other sources when
+   * resolving `ratings`.
+   */
+  public ratings?: Ratings | null;
 
   public type!: Extract<MediaItemType, "movie" | "show">;
 

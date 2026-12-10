@@ -94,6 +94,11 @@ class E2eBaselineScenario extends MockScenario {
       HttpResponse.json(emptyPage),
     ),
 
+    // IMDb ratings, which no title has
+    http.get("https://api.mdblist.com/:provider/:mediaType/:id", () =>
+      HttpResponse.json({ ratings: [] }),
+    ),
+
     // The home page renders these lists through `"use cache"`, which the one Next.js server shares between tests.
     // Every scenario must serve the same data, or a test sees whichever scenario rendered the home page first.
     ...tmdbHomeHandlers,

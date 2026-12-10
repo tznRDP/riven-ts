@@ -8,7 +8,8 @@ import { SimilarItems } from "./_components/similar-items/similar-items.tsx";
 import type { ComponentProps } from "react";
 
 interface MediaDetailsPageProps {
-  data: ComponentProps<typeof SingleMediaItem>["indexerData"];
+  data: ComponentProps<typeof SingleMediaItem>["indexerData"] &
+    ComponentProps<typeof ItemMetadata>["data"];
 }
 
 /**

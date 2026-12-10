@@ -22,6 +22,18 @@ interface ItemOverviewProps {
 }
 
 export function ItemOverview({ data }: ItemOverviewProps) {
+  // Only the scores the item has, IMDb first
+  const scores = new Map(
+    (
+      [
+        ["IMDb", data.ratings?.imdb],
+        ["TMDb", data.ratings?.tmdb],
+      ] as const
+    ).flatMap(([source, rating]) =>
+      rating ? [[source, rating] as const] : [],
+    ),
+  );
+
   const details = [
     data.year,
     data.runtime,
@@ -126,29 +138,7 @@ export function ItemOverview({ data }: ItemOverviewProps) {
             ))}
           </div>
         )}
-        <RatingsRow
-          scores={
-            new Map([
-              [
-                "IMDb",
-                {
-                  logo: "imdb.svg",
-                  score: "7.6",
-                  url: "",
-                },
-              ],
-              [
-                "TMDb",
-                {
-                  logo: "tmdb.svg",
-                  score: "9.2",
-                  url: "",
-                },
-              ],
-            ])
-          }
-          loading={false}
-        />
+        <RatingsRow scores={scores.size > 0 ? scores : null} loading={false} />
         <p
           className={cn(
             `

@@ -5,11 +5,8 @@ import { GET_LIBRARY_ITEMS } from "#app/(protected)/library/_queries/get-library
 import { api } from "#mocks/graphql.ts";
 
 import type { GetLibraryItemsQuery } from "#app/(protected)/library/_queries/get-library-items.query.typegen.ts";
-import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
 
-type LibraryItem = GetLibraryItemsQuery["mediaItems"]["items"][number] & {
-  state: MediaItemState;
-};
+type LibraryItem = GetLibraryItemsQuery["mediaItems"]["items"][number];
 
 export const libraryItems = [
   {

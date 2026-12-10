@@ -39,7 +39,13 @@ function isTopLevelMediaItem(
 interface LibraryPageProps {
   items: Pick<
     MediaItem,
-    "id" | "posterPath" | "title" | "type" | "year" | "primaryExternalId"
+    | "id"
+    | "posterPath"
+    | "title"
+    | "type"
+    | "year"
+    | "primaryExternalId"
+    | "state"
   >[];
   totalItems: number;
   endCursor: string | null;

@@ -1,0 +1,88 @@
+"use client";
+
+import { useQuery } from "@apollo/client/react";
+import { createContext, use, useMemo } from "react";
+
+import { GET_MEDIA_ITEM_STATES } from "./_queries/get-media-item-states.query.ts";
+
+import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
+import type { TopLevelMediaItemType } from "@repo/util-plugin-sdk/dto/enums/top-level-media-item-type.enum";
+import type { PropsWithChildren } from "react";
+
+/**
+ * A movie or show by the external ID Riven requests it with (the TMDB ID for
+ * movies, the TVDB ID for shows), and its state when that's already known.
+ */
+export interface MediaItemStateLookup {
+  id: string;
+  type: TopLevelMediaItemType;
+  isRequestable?: boolean;
+  state?: MediaItemState | null;
+}
+
+const keyOf = ({ id, type }: { id: string; type: string }) => `${type}:${id}`;
+
+const MediaItemStatesContext = createContext<ReadonlyMap<
+  string,
+  MediaItemState
+> | null>(null);
+
+interface MediaItemStatesProviderProps extends PropsWithChildren {
+  items: MediaItemStateLookup[];
+}
+
+/**
+ * Looks up in one request which of `items` are in the library and in what
+ * state, for the posters inside to show it. Items that already carry their
+ * state, or can't be requested, aren't looked up.
+ */
+export function MediaItemStatesProvider({
+  items,
+  children,
+}: MediaItemStatesProviderProps) {
+  const lookups = useMemo(
+    () =>
+      items
+        .filter(
+          (item) => item.state === undefined && item.isRequestable !== false,
+        )
+        .map(({ id, type }) => ({ id, type })),
+    [items],
+  );
+
+  const { data } = useQuery(GET_MEDIA_ITEM_STATES, {
+    variables: { items: lookups },
+    skip: lookups.length === 0,
+  });
+
+  const states = useMemo(
+    () =>
+      new Map(
+        (data?.mediaItemsByExternalIds ?? [])
+          .filter((item) => item.isRequested)
+          .map(
+            (item) =>
+              [
+                keyOf({ id: item.primaryExternalId, type: item.type }),
+                item.state,
+              ] as const,
+          ),
+      ),
+    [data],
+  );
+
+  return (
+    <MediaItemStatesContext value={states}>{children}</MediaItemStatesContext>
+  );
+}
+
+/**
+ * The state of a requested item: the one it carries, or else the one a
+ * `MediaItemStatesProvider` above it looked up. Undefined when the item isn't
+ * in the library.
+ */
+export function useMediaItemState(item: MediaItemStateLookup) {
+  const states = use(MediaItemStatesContext);
+
+  return item.state ?? states?.get(keyOf(item));
+}

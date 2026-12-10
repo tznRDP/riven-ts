@@ -99,3 +99,48 @@ export const Selectable = Default.extend({
     isSelectable: true,
   },
 });
+
+export const InLibrary = Default.extend({
+  args: {
+    mediaItem: {
+      id: "603",
+      title: "The Matrix",
+      posterUrl: faker.image.url(),
+      type: "movie",
+      year: 1999,
+      state: "completed",
+    },
+  },
+});
+
+InLibrary.test("Marks the poster with the item's state", async ({ canvas }) => {
+  await expect(await canvas.findByTitle("Completed")).toBeVisible();
+});
+
+export const PartlyInLibrary = Default.extend({
+  args: {
+    mediaItem: {
+      id: "371028",
+      title: "Arcane",
+      posterUrl: faker.image.url(),
+      type: "show",
+      year: 2021,
+      state: "partially_completed",
+    },
+  },
+});
+
+PartlyInLibrary.test(
+  "Marks the poster as partly completed",
+  async ({ canvas }) => {
+    await expect(await canvas.findByTitle("Partially Completed")).toBeVisible();
+  },
+);
+
+Default.test(
+  "Shows no marker when the item isn't in the library",
+  async ({ canvas }) => {
+    await expect(await canvas.findByText("The Matrix")).toBeVisible();
+    await expect(canvas.queryByTitle("Completed")).not.toBeInTheDocument();
+  },
+);

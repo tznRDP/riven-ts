@@ -5,7 +5,10 @@ import { fly } from "#components/_animations/fly.ts";
 
 import { MoreDetailsPanel } from "./more-details-panel";
 
-import type { IndexerData } from "#app/_types/__generated__/graphql.ts";
+import type {
+  IndexerData,
+  TmdbReleaseDate,
+} from "#app/_types/__generated__/graphql.ts";
 
 interface ItemMetadataProps {
   data: Pick<
@@ -18,7 +21,11 @@ interface ItemMetadataProps {
     | "homepage"
     | "imdbId"
     | "type"
-  >;
+  > & {
+    releaseDates?:
+      | Pick<TmdbReleaseDate, "__typename" | "type" | "date">[]
+      | null;
+  };
 }
 
 export function ItemMetadata({ data }: ItemMetadataProps) {
@@ -39,6 +46,7 @@ export function ItemMetadata({ data }: ItemMetadataProps) {
         "
       >
         <MoreDetailsPanel
+          releaseDates={data.releaseDates ?? []}
           budget={data.budget ?? null}
           revenue={data.revenue ?? null}
           originCountry={data.originCountry ?? []}

@@ -36,6 +36,7 @@ const createLibraryPage = (page: number) =>
       year: 2024,
       posterUrl: faker.image.urlPicsumPhotos({ width: 200, height: 300 }),
       primaryExternalId: `external-${position}`,
+      state: "completed",
     } as const satisfies GetLibraryItemsQuery["mediaItems"]["items"][number];
   });
 

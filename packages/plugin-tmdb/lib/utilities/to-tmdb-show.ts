@@ -4,6 +4,7 @@ import { createTmdbShow } from "./create-tmdb-indexer-data.ts";
 import { formatImageUrl } from "./format-image-url.ts";
 import { mapShowStatus } from "./map-show-status.ts";
 import { parseTmdbDate } from "./parse-tmdb-date.ts";
+import { toTmdbRating } from "./to-tmdb-rating.ts";
 
 import type { TmdbAPI } from "../datasource/tmdb.datasource.ts";
 import type { TmdbIndexerData } from "../schema/types/tmdb-indexer-data.type.ts";
@@ -23,9 +24,10 @@ const defaultImageSizes: ListItemImageSizes = {
 export function showDetailsToTmdbShow(details: ShowDetails): TmdbIndexerData {
   const runtime =
     details.episode_run_time[0] ?? details.last_episode_to_air?.runtime;
+  const tmdbId = details.id.toString();
 
   return createTmdbShow({
-    tmdbId: details.id.toString(),
+    tmdbId,
     tvdbId: details.external_ids.tvdb_id?.toString() ?? null,
     imdbId: details.external_ids.imdb_id ?? null,
     title: details.name,
@@ -56,6 +58,13 @@ export function showDetailsToTmdbShow(details: ShowDetails): TmdbIndexerData {
       logoPath: formatImageUrl(company.logo_path, "logo"),
       originCountry: company.origin_country,
     })),
+    voteAverage: details.vote_average ?? null,
+    ratings: {
+      tmdb: toTmdbRating("tv", tmdbId, {
+        voteAverage: details.vote_average,
+        voteCount: details.vote_count,
+      }),
+    },
   });
 }
 

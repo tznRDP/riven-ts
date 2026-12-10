@@ -20,8 +20,10 @@ import { TmdbAPI } from "../datasource/tmdb.datasource.ts";
 import { pluginConfig } from "../tmdb-plugin.config.ts";
 import { resolveGenres } from "../utilities/resolve-genres.ts";
 import { selectLogo } from "../utilities/select-logo.ts";
+import { selectReleaseDates } from "../utilities/select-release-dates.ts";
 import { selectTrailer } from "../utilities/select-trailer.ts";
 import { TmdbIndexerData } from "./types/tmdb-indexer-data.type.ts";
+import { TmdbReleaseDate } from "./types/tmdb-release-date.type.ts";
 
 import type { TmdbMediaAdapter } from "../adapters/tmdb-media-adapter.ts";
 import type { ResolverInterface } from "type-graphql";
@@ -63,6 +65,24 @@ export class TmdbIndexerDataResolver implements ResolverInterface<TmdbIndexerDat
       tmdbIndexerData,
       locale,
     );
+  }
+
+  @FieldResolver(() => [TmdbReleaseDate], {
+    description:
+      "When a movie comes out in cinemas, digitally, on disc and on TV: the earliest date of each, in the locale's country, or the US when that country has none. Always empty for shows.",
+  })
+  public async releaseDates(
+    @Root() tmdbIndexerData: TmdbIndexerData,
+    @Arg("locale", { defaultValue: "en-US" }) locale: string,
+    @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
+  ): Promise<TmdbReleaseDate[]> {
+    if (tmdbIndexerData.type !== "movie") {
+      return [];
+    }
+
+    const { results = [] } = await api.getReleaseDates(tmdbIndexerData.tmdbId);
+
+    return selectReleaseDates(results, locale);
   }
 
   @FieldResolver(() => String, { nullable: true })
