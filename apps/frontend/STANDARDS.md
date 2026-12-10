@@ -30,8 +30,8 @@ Chromium.
   what stays mocked.
 - **Mocked** (`*.spec.ts`): keep these for states Riven can't be put into.
   What stays mocked, and why:
-  - `home.spec.ts` (the recently added carousel): Riven's `recentlyAdded`
-    resolver is a stub that returns `[]`.
+  - `home.spec.ts` (the recently added carousel): the baseline scenario seeds
+    no items with files, so Riven's `recentlyAdded` returns `[]` there.
   - `settings.spec.ts` ("the general settings don't load the plugin list"): it
     asserts that the page never sends a request, which needs the mocked
     network to record the operations.
