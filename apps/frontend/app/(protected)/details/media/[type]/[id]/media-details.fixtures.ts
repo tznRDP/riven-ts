@@ -64,7 +64,38 @@ export const unrequestedMovie: MediaDetailsData = {
       name: "Drama",
     },
   ],
-  ratings: {},
+  ratings: {
+    __typename: "Ratings",
+    imdb: {
+      __typename: "Rating",
+      logo: "imdb.svg",
+      score: "7.3",
+      url: "https://www.imdb.com/title/tt0000001/",
+    },
+    tmdb: {
+      __typename: "Rating",
+      logo: "tmdb.svg",
+      score: "7.1",
+      url: "https://www.themoviedb.org/movie/1",
+    },
+  },
+  releaseDates: [
+    {
+      __typename: "TmdbReleaseDate",
+      type: "theatrical",
+      date: "2026-10-23T00:00:00.000Z",
+    },
+    {
+      __typename: "TmdbReleaseDate",
+      type: "digital",
+      date: "2026-12-08T00:00:00.000Z",
+    },
+    {
+      __typename: "TmdbReleaseDate",
+      type: "physical",
+      date: "2027-01-12T00:00:00.000Z",
+    },
+  ],
   status: "released",
   budget: 35_000_000,
   revenue: 719_766_009,
@@ -142,7 +173,17 @@ export const unrequestedShow: MediaDetailsData = {
       name: "Action",
     },
   ],
-  ratings: {},
+  ratings: {
+    __typename: "Ratings",
+    imdb: null,
+    tmdb: {
+      __typename: "Rating",
+      logo: "tmdb.svg",
+      score: "8.4",
+      url: "https://www.themoviedb.org/tv/1",
+    },
+  },
+  releaseDates: [],
   status: "released",
   budget: 35_000_000,
   revenue: 719_766_009,
