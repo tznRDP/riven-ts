@@ -148,9 +148,11 @@ export const recentlyAdded = [
     id: "0000-0000-0000-0000-0004",
     type: "show",
     title: "Arcane",
-    posterPath:
+    posterUrl:
       "https://artworks.thetvdb.com/banners/v4/series/371028/posters/617f6a8c59e8f.jpg",
     year: 2024,
+    state: "completed",
+    primaryExternalId: "371028",
   },
 ] as const satisfies GetRecentlyAddedQuery["recentlyAdded"];
 

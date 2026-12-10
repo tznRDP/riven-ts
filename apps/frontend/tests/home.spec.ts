@@ -2,7 +2,7 @@ import { expect, test } from "#playwright/fixtures.ts";
 
 test.use({ signedInAs: "user" });
 
-// Stays mocked: Riven's recentlyAdded resolver is a stub that returns []
+// Stays mocked: the baseline scenario seeds no items with files, so Riven's recentlyAdded returns [] there
 test("shows what's recently added", async ({ page }) => {
   await page.goto("/");
 
