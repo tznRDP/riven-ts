@@ -20,7 +20,6 @@ permissions:
 env:
   IS_FORK: ${{ github.event.pull_request != null && github.event.pull_request.head.repo.full_name != github.repository }}
   SHOULD_PUSH: ${{ github.event_name == 'push' || (github.event.pull_request != null && github.event.pull_request.head.repo.full_name == github.repository) }}
-  IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
   # Build each architecture on a native runner. Cross-building under qemu has
@@ -49,6 +48,10 @@ jobs:
         env:
           PLATFORM: ${{ matrix.target.platform }}
         run: echo "suffix=${PLATFORM//\//-}" >> "$GITHUB_OUTPUT"
+
+      # Image names must be lowercase, which a fork owner's name may not be
+      - name: Prepare image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
       - name: Checkout code
         uses: actions/checkout@v6
@@ -120,6 +123,10 @@ jobs:
       contents: read
       packages: write
     steps:
+      # Image names must be lowercase, which a fork owner's name may not be
+      - name: Prepare image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
       - name: Download digests
         uses: actions/download-artifact@v8
         with:
