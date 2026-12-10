@@ -11,6 +11,7 @@ import { createTmdbMovie } from "../utilities/create-tmdb-indexer-data.ts";
 import { formatImageUrl } from "../utilities/format-image-url.ts";
 import { parseTmdbDate } from "../utilities/parse-tmdb-date.ts";
 import { movieListItemToTmdbMovie } from "../utilities/to-tmdb-movie.ts";
+import { toTmdbRating } from "../utilities/to-tmdb-rating.ts";
 import {
   showDetailsToTmdbShow,
   showListItemsToTmdbShows,
@@ -151,6 +152,13 @@ export class TmdbResolver {
           logoPath: formatImageUrl(company.logo_path, "logo") ?? null,
           originCountry: company.origin_country ?? "",
         })) ?? null,
+      voteAverage: item.vote_average ?? null,
+      ratings: {
+        tmdb: toTmdbRating("movie", id, {
+          voteAverage: item.vote_average,
+          voteCount: item.vote_count,
+        }),
+      },
     });
   }
 

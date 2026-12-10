@@ -44,6 +44,8 @@ export const ShowDetails = z.object({
     }),
   ),
   external_ids: ShowExternalIds,
+  vote_average: z.number().optional(),
+  vote_count: z.int().optional(),
 });
 
 export type ShowDetails = z.infer<typeof ShowDetails>;
