@@ -47,15 +47,16 @@ export function SingleMediaItem({ indexerData, slots }: SingleMediaItemProps) {
         />
         <div
           className="
-            px-8 pb-24
+            @container/details px-8 pb-24
             md:px-20
             lg:px-24
           "
         >
-          <ItemOverview data={indexerData} />
+          <ItemOverview data={indexerData} aside={slots.itemMetadata} />
           {slots.seasonList}
           {slots.castList}
-          {slots.itemMetadata}
+          {/* Shown beside the overview instead when there's room */}
+          <div className="details-wide:hidden">{slots.itemMetadata}</div>
           {slots.itemRecommendations}
           {slots.similarItems}
         </div>
