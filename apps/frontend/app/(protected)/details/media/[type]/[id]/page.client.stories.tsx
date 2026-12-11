@@ -415,6 +415,39 @@ CompletedMovie.test(
 );
 //#endregion
 
+//#region Completed movie on a wide screen
+export const CompletedMovieOnWideScreen = CompletedMovie.extend({
+  globals: {
+    viewport: {
+      value: "wide",
+    },
+  },
+  parameters: {
+    viewport: {
+      options: {
+        wide: {
+          name: "Wide screen",
+          styles: { width: "2560px", height: "1440px" },
+          type: "desktop",
+        },
+      },
+    },
+  },
+});
+
+CompletedMovieOnWideScreen.test(
+  "Shows More Details beside the overview, above the cast",
+  async ({ canvas }) => {
+    const cast = await canvas.findByRole("heading", { name: "Cast" });
+    const moreDetails = canvas.getByRole("heading", { name: "More Details" });
+
+    await expect(moreDetails.getBoundingClientRect().bottom).toBeLessThan(
+      cast.getBoundingClientRect().top,
+    );
+  },
+);
+//#endregion
+
 //#region Paused movie
 export const PausedMovie = UnrequestedMovie.extend({
   args: {

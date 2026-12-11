@@ -14,14 +14,21 @@ import type {
   IndexerData,
   MediaItem,
 } from "#app/_types/__generated__/graphql.ts";
+import type { ReactNode } from "react";
 
 interface ItemOverviewProps {
   data: Omit<IndexerData, "mediaItem"> & {
     mediaItem?: Pick<MediaItem, "id" | "isRequested" | "state"> | null;
   };
+  /**
+   * Shown to the right of the overview when the page has room for it (`details-wide`), and hidden otherwise.
+   */
+  aside?: ReactNode;
 }
 
-export function ItemOverview({ data }: ItemOverviewProps) {
+export function ItemOverview({ data, aside }: ItemOverviewProps) {
+  const hasAside = Boolean(aside);
+
   // Only the scores the item has, IMDb first
   const scores = new Map(
     (
@@ -44,10 +51,13 @@ export function ItemOverview({ data }: ItemOverviewProps) {
 
   return (
     <div
-      className="
-        grid grid-cols-1 gap-4
-        lg:grid-cols-[auto_1fr] lg:gap-6
-      "
+      className={cn(
+        `
+          grid grid-cols-1 gap-4
+          lg:grid-cols-[auto_1fr] lg:gap-6
+        `,
+        hasAside && "details-wide:grid-cols-[auto_minmax(0,1fr)_auto]",
+      )}
     >
       <div
         className={cn(
@@ -151,6 +161,17 @@ export function ItemOverview({ data }: ItemOverviewProps) {
           {data.overview}
         </p>
       </div>
+      {hasAside && (
+        <div
+          className="
+            hidden
+            details-wide:ml-6 details-wide:block details-wide:w-88
+            details-wider:w-160
+          "
+        >
+          {aside}
+        </div>
+      )}
     </div>
   );
 }

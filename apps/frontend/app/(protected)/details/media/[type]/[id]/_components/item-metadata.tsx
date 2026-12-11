@@ -32,9 +32,11 @@ export function ItemMetadata({ data }: ItemMetadataProps) {
   return (
     <section
       className={cn(
+        // When the page is wide, this only shows beside the overview, level with its top
         `
           mt-8 delay-600 animation-duration-400
           md:mt-12
+          details-wide:mt-0
         `,
         fly,
       )}
