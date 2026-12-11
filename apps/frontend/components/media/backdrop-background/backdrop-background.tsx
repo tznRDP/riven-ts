@@ -7,7 +7,8 @@ export interface BackdropBackgroundProps {
 
 /**
  * Full-bleed blurred backdrop image with gradient overlays, in zinc or
- * background tone.
+ * background tone. It lets the mouse through to the page, so scrolling over
+ * it still scrolls the page.
  */
 export function BackdropBackground({
   tone = "zinc",
@@ -16,7 +17,8 @@ export function BackdropBackground({
   return (
     <div
       className="
-        fixed top-0 left-0 z-0 h-screen w-full transition-opacity duration-1000
+        pointer-events-none fixed top-0 left-0 z-0 h-screen w-full
+        transition-opacity duration-1000
       "
     >
       {image}
