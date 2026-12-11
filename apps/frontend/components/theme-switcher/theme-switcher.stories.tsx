@@ -1,6 +1,7 @@
 import { expect, waitFor, within } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
+import { defaultPosterIconStyle } from "#components/providers/poster-icons-provider.tsx";
 import { defaultTheme } from "#components/providers/theme-provider.tsx";
 import { ThemeSwitcher } from "#components/theme-switcher/theme-switcher.tsx";
 
@@ -10,6 +11,7 @@ const meta = preview.meta({
   beforeEach() {
     return () => {
       localStorage.setItem("theme", defaultTheme);
+      localStorage.setItem("poster-icons", defaultPosterIconStyle);
     };
   },
 });
@@ -53,6 +55,50 @@ Default.test(
       });
 
       // The menu returns focus to the button once it has closed, opening its tooltip, so wait for it to settle
+      await waitFor(async () => {
+        await expect(button).toHaveFocus();
+      });
+    }
+  },
+);
+
+Default.test(
+  "Switches the poster icons when a look is picked",
+  async ({ canvas, canvasElement, userEvent }) => {
+    const testCases = [
+      [/dark glass/iu, "glass"],
+      [/coloured/iu, "coloured"],
+    ] as const;
+
+    const body = within(canvasElement.ownerDocument.body);
+
+    for (const [lookName, lookValue] of testCases) {
+      const button = await canvas.findByRole("button", {
+        name: /change theme/iu,
+      });
+
+      await userEvent.click(button);
+
+      const menu = within(
+        await body.findByRole("menu", {
+          name: /change theme/iu,
+        }),
+      );
+
+      await userEvent.click(
+        await menu.findByRole("menuitem", {
+          name: lookName,
+        }),
+      );
+
+      await waitFor(async () => {
+        await expect(document.body).toHaveAttribute(
+          "data-poster-icons",
+          lookValue,
+        );
+      });
+
+      // The menu returns focus to the button once it has closed, so wait for it to settle
       await waitFor(async () => {
         await expect(button).toHaveFocus();
       });

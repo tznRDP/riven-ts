@@ -4,6 +4,8 @@
 @import "./transitions/all.css";
 
 @custom-variant dark (&:is(.dark *));
+/* The "Dark glass" poster icons, picked in the theme menu */
+@custom-variant poster-glass (&:where([data-poster-icons="glass"] *));
 
 @theme inline {
   --color-background: var(--background);

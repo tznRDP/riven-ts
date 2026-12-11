@@ -114,7 +114,7 @@ export const InLibrary = Default.extend({
 });
 
 InLibrary.test("Marks the poster with the item's state", async ({ canvas }) => {
-  await expect(await canvas.findByText("Completed")).toBeVisible();
+  await expect(await canvas.findByTitle("Completed")).toBeVisible();
 });
 
 export const PartlyInLibrary = Default.extend({
@@ -133,14 +133,14 @@ export const PartlyInLibrary = Default.extend({
 PartlyInLibrary.test(
   "Marks the poster as partly completed",
   async ({ canvas }) => {
-    await expect(await canvas.findByText("Partially Completed")).toBeVisible();
+    await expect(await canvas.findByTitle("Partially Completed")).toBeVisible();
   },
 );
 
 Default.test(
-  "Shows no state badge when the item isn't in the library",
+  "Shows no marker when the item isn't in the library",
   async ({ canvas }) => {
     await expect(await canvas.findByText("The Matrix")).toBeVisible();
-    await expect(canvas.queryByText("Completed")).not.toBeInTheDocument();
+    await expect(canvas.queryByTitle("Completed")).not.toBeInTheDocument();
   },
 );
