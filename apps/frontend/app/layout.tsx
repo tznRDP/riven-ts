@@ -24,7 +24,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head />
-      <body className="flex min-h-full flex-col">
+      {/* The poster icon look is set on <body> before hydration, like the theme on <html> */}
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <Providers>{children}</Providers>
       </body>
     </html>

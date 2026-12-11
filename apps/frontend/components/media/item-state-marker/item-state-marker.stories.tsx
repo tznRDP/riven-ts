@@ -66,3 +66,27 @@ AllStates.test("Has a marker for every state", async ({ canvas }) => {
     ).toBeInTheDocument();
   }
 });
+
+// The look picked as "Dark glass" in the theme menu
+export const AllStatesDarkGlass = meta.story({
+  render() {
+    return (
+      <div data-poster-icons="glass" className="flex flex-wrap gap-3">
+        {MediaItemState.options.map((state) => (
+          <ItemStateMarker key={state} state={state} />
+        ))}
+      </div>
+    );
+  },
+});
+
+AllStatesDarkGlass.test(
+  "Has a dark glass marker for every state",
+  async ({ canvas }) => {
+    for (const state of MediaItemState.options) {
+      await expect(
+        await canvas.findByTitle(startCase(state)),
+      ).toBeInTheDocument();
+    }
+  },
+);

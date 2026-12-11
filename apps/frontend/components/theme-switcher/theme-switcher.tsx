@@ -16,11 +16,19 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#components/_ui/tooltip.tsx";
+import {
+  posterIconStyles,
+  usePosterIcons,
+} from "#components/providers/poster-icons-provider.tsx";
 import { themes, useTheme } from "#components/providers/theme-provider.tsx";
 
-/** Icon button that opens a dropdown for switching the app's colour theme. */
+/**
+ * Icon button that opens a dropdown for switching the app's colour theme and
+ * the look of the state icons on posters.
+ */
 export function ThemeSwitcher() {
   const { setTheme, theme } = useTheme();
+  const { setTheme: setPosterIcons, theme: posterIcons } = usePosterIcons();
 
   return (
     <DropdownMenu>
@@ -63,6 +71,30 @@ export function ThemeSwitcher() {
             >
               <span>{name}</span>
               {theme === key && <Check className="ml-2 size-4" />}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+        <DropdownMenuGroup className="space-y-1 p-2">
+          <DropdownMenuLabel>Poster icons</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {Object.entries(posterIconStyles).map(([key, name]) => (
+            <DropdownMenuItem
+              key={key}
+              className={cn(
+                "flex items-center justify-between",
+                posterIcons === key
+                  ? `
+                    bg-accent/80
+                    hover:bg-accent/90
+                  `
+                  : "hover:bg-accent/80",
+              )}
+              onClick={() => {
+                setPosterIcons(key as keyof typeof posterIconStyles);
+              }}
+            >
+              <span>{name}</span>
+              {posterIcons === key && <Check className="ml-2 size-4" />}
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
