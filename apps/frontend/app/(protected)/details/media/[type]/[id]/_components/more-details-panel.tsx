@@ -61,7 +61,15 @@ export function MoreDetailsPanel({
   return (
     <div className="min-w-0 flex-1">
       <SectionHeading title="More Details" />
-      <div className="flex flex-col gap-6 text-sm">
+      {/* On the widest pages, the details flow down two columns beside the overview */}
+      <div
+        className="
+          flex flex-col gap-6 text-sm
+          details-wider:block details-wider:columns-2 details-wider:gap-x-12
+          details-wider:*:mb-6 details-wider:*:break-inside-avoid
+          details-wider:*:last:mb-0
+        "
+      >
         {releaseDates.length > 0 && (
           <div className="flex flex-col gap-2">
             <span
@@ -100,7 +108,7 @@ export function MoreDetailsPanel({
           </div>
         )}
         {Boolean(budget ?? revenue) && (
-          <div className="flex flex-wrap gap-12">
+          <div className="flex flex-wrap gap-x-12 gap-y-6">
             {budget && (
               <div className="flex min-w-30 flex-col gap-1">
                 <span
@@ -135,7 +143,7 @@ export function MoreDetailsPanel({
         )}
         {(originCountry.length > 0 ||
           (spokenLanguages && spokenLanguages.length > 0)) && (
-          <div className="flex flex-wrap gap-12">
+          <div className="flex flex-wrap gap-x-12 gap-y-6">
             {originCountry.length > 0 && (
               <div className="flex min-w-30 flex-col gap-1">
                 <span
