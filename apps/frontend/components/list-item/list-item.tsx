@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 
 import { Badge } from "#components/_ui/badge.tsx";
-import { ItemStateMarker } from "#components/media/item-state-marker/item-state-marker.tsx";
+import { StatusBadge } from "#components/media/status-badge/status-badge.tsx";
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 import { useCardSelection } from "#components/providers/card-selection-provider.tsx";
 import { useMediaItemState } from "#components/providers/media-item-states/media-item-states-provider.tsx";
@@ -20,8 +20,9 @@ interface ListItemProps extends Pick<
   "className"
 > {
   /**
-   * Shows a marker in the corner when the item is in the library: from its
-   * own `state`, or else from a `MediaItemStatesProvider` above it.
+   * Shows the item's state badge in the corner, like a season card's, when
+   * the item is in the library: from its own `state`, or else from a
+   * `MediaItemStatesProvider` above it.
    */
   mediaItem: SetOptional<
     Pick<
@@ -140,7 +141,14 @@ export function ListItem({
               {resolvedBadge.text}
             </Badge>
           ) : (
-            state && <ItemStateMarker state={state} />
+            // The same text size as the badge above, so long states fit small posters
+            state && (
+              <StatusBadge
+                isRequested
+                state={state}
+                className="text-[10px] shadow-sm"
+              />
+            )
           )
         }
       />

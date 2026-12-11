@@ -114,9 +114,9 @@ export const WithLibraryItems = meta.story({
 WithLibraryItems.test(
   "Marks the posters of the items in the library",
   async ({ canvas }) => {
-    await expect(await canvas.findByTitle("Completed")).toBeVisible();
-    await expect(await canvas.findByTitle("Partially Completed")).toBeVisible();
-    await expect(canvas.getAllByTitle(/Completed/u)).toHaveLength(2);
+    await expect(await canvas.findByText("Completed")).toBeVisible();
+    await expect(await canvas.findByText("Partially Completed")).toBeVisible();
+    await expect(canvas.getAllByText(/Completed/u)).toHaveLength(2);
   },
 );
 
