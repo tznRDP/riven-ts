@@ -49,6 +49,7 @@ export function MoreDetailsAside({
   homepage,
   imdbId,
   externalLinks,
+  source,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const languages =
@@ -170,6 +171,9 @@ export function MoreDetailsAside({
           </div>
         )}
       </div>
+      {source && (
+        <div className="border-t border-foreground/10 py-3">{source}</div>
+      )}
       {hasLinks && (
         <div
           className="

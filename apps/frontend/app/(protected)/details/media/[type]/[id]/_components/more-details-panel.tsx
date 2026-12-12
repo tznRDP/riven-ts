@@ -10,6 +10,7 @@ import type {
   ProductionCompany,
   TmdbReleaseDate,
 } from "#app/_types/__generated__/graphql.ts";
+import type { ReactNode } from "react";
 
 export interface MoreDetailsPanelProps {
   /**
@@ -24,6 +25,8 @@ export interface MoreDetailsPanelProps {
   homepage?: string | null;
   imdbId?: string | null;
   externalLinks: { key: string; label: string; url: string }[];
+  /** The file riven pulled for the item, if it has one. */
+  source?: ReactNode;
 }
 
 export function MoreDetailsPanel({
@@ -36,6 +39,7 @@ export function MoreDetailsPanel({
   homepage,
   imdbId,
   externalLinks,
+  source,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
 
@@ -183,6 +187,7 @@ export function MoreDetailsPanel({
             </div>
           </div>
         )}
+        {source}
         {(homepage ?? imdbId ?? externalLinks.length > 0) && (
           <div className="flex flex-col gap-2">
             <span
