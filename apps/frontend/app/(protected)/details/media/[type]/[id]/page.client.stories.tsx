@@ -15,6 +15,7 @@ import { GET_MEDIA_ITEM } from "#app/(protected)/details/media/[type]/[id]/_quer
 import {
   movieCast,
   movieRecommendations,
+  movieSource,
   movieSimilarItems,
   showCast,
   unrequestedMovie,
@@ -232,6 +233,7 @@ export const CompletedMovie = UnrequestedMovie.extend({
         id: crypto.randomUUID(),
         state: "completed",
         isRequested: true,
+        ...movieSource,
       },
     },
   },
@@ -411,6 +413,29 @@ CompletedMovie.test(
     await expect(
       await canvas.findByRole("status", { name: /completed/iu }),
     ).toBeInTheDocument();
+  },
+);
+
+// More Details is on the page twice, beside the overview and below the cast, and one is always hidden
+const visible = (elements: HTMLElement[]) =>
+  elements.filter((element) => element.checkVisibility());
+
+CompletedMovie.test(
+  "Shows the file riven pulled for it",
+  async ({ canvas }) => {
+    const [file] = movieSource.mediaEntries;
+
+    expect.assert(file);
+
+    // Retried, as the page can be hidden for a moment while it loads
+    await waitFor(async () => {
+      await expect(
+        visible(canvas.getAllByText(file.originalFilename)),
+      ).toHaveLength(1);
+      await expect(
+        visible(canvas.getAllByText(/EPSiLON · via TorBox/u)),
+      ).toHaveLength(1);
+    });
   },
 );
 //#endregion

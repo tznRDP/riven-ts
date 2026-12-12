@@ -1,6 +1,7 @@
 import { journeyFixtures } from "@repo/util-e2e";
 
 import type { CastMember } from "#app/_types/__generated__/graphql.ts";
+import type { MockedSource } from "#mocks/handlers/season-state.handler.ts";
 import type { GetSeasonQuery } from "./_queries/get-season.query.typegen.ts";
 
 type Show = GetSeasonQuery["tmdbItem"];
@@ -72,3 +73,31 @@ export const cast = [
       "https://artworks.thetvdb.com/banners/v4/actor/599610/photo/673af66279aeb.jpg",
   },
 ] as const satisfies CastMember[];
+
+/** The file riven pulled for an episode, and the season pack it came from */
+export const episodeSource = {
+  activeStream: {
+    __typename: "Stream",
+    infoHash: "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b",
+    parsedData: {
+      rawTitle: "Arcane.S01.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+      resolution: "1080p",
+      quality: "WEB-DL",
+      codec: "avc",
+      audio: ["DDP", "Atmos"],
+      channels: ["5.1"],
+      group: "FLUX",
+      seasons: [1],
+    },
+  },
+  mediaEntries: [
+    {
+      __typename: "MediaEntry",
+      id: "episode-file",
+      originalFilename:
+        "Arcane.S01E02.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX.mkv",
+      provider: "torbox",
+      fileSize: { __typename: "FileSize", size: 2.1, units: "GiB" },
+    },
+  ],
+} satisfies MockedSource;

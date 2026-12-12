@@ -4,10 +4,12 @@ import { GET_MEDIA_ITEM_ACTIONS } from "#app/(protected)/details/media/[type]/[i
 import { ON_ITEM_REQUEST_CHANGED } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/_subscriptions/on-item-request-changed.subscription.ts";
 import { GET_SEASON_STATE } from "#app/(protected)/details/media/[type]/[id]/seasons/[seasonNumber]/_queries/get-season-state.query.ts";
 import { ON_SEASON_EPISODES_UPDATED } from "#app/(protected)/details/media/[type]/[id]/seasons/[seasonNumber]/_subscriptions/on-season-episodes-updated.subscription.ts";
+import { GET_EPISODE_SOURCE } from "#app/(protected)/details/media/[type]/[id]/seasons/[seasonNumber]/episodes/[episodeNumber]/_queries/get-episode-source.query.ts";
 import { ON_MEDIA_ITEM_STATE_CHANGED } from "#components/item-state-badge/_subscriptions/on-media-item-state-changed.subscription.ts";
 import { api } from "#mocks/graphql.ts";
 
 import type { GetMediaItemActionsQueryVariables } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/_queries/get-media-item-actions.query.typegen.ts";
+import type { GetEpisodeSourceQuery } from "#app/(protected)/details/media/[type]/[id]/seasons/[seasonNumber]/episodes/[episodeNumber]/_queries/get-episode-source.query.typegen.ts";
 import type { Episode, Season } from "#app/_types/__generated__/graphql.ts";
 import type { MediaItemAction } from "@repo/util-plugin-sdk/dto/enums/media-item-action.enum";
 import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
@@ -18,12 +20,29 @@ interface MockedItemState {
   state: MediaItemState;
 }
 
+type SourceEpisode = Extract<
+  GetEpisodeSourceQuery["mediaItemById"],
+  { __typename: "Episode" }
+>;
+
+/**
+ * The file riven pulled for an episode, and the release it came from.
+ */
+export type MockedSource = Pick<SourceEpisode, "activeStream" | "mediaEntries">;
+
+interface MockedEpisodeState extends MockedItemState {
+  /**
+   * The file riven pulled for the episode; none if left out.
+   */
+  source?: MockedSource;
+}
+
 export interface MockedSeasonState extends MockedItemState {
   number: number;
   /**
    * The state of each indexed episode, keyed by episode number.
    */
-  episodes: Map<number, MockedItemState>;
+  episodes: Map<number, MockedEpisodeState>;
 }
 
 const toEpisodes = (
@@ -40,6 +59,49 @@ const toEpisodes = (
         state: changes.get(number) ?? state,
       }) satisfies Partial<Episode>,
   );
+
+/**
+ * Mocks the file riven pulled for each episode of a season. Riven only shows
+ * the release a file came from to admins: anyone else gets an error for it, and
+ * the rest of the answer without it.
+ *
+ * Add it after the season's handlers to override theirs.
+ */
+export const createEpisodeSourceHandler = (
+  seasonState: MockedSeasonState | null,
+  { asAdmin = true } = {},
+) =>
+  api.query(GET_EPISODE_SOURCE, ({ variables }) => {
+    const episode = [...(seasonState?.episodes.values() ?? [])].find(
+      ({ id }) => id === variables.id,
+    );
+
+    if (!episode) {
+      return HttpResponse.json({
+        errors: [{ message: `No media item with the ID ${variables.id}` }],
+      });
+    }
+
+    return HttpResponse.json({
+      data: {
+        mediaItemById: {
+          __typename: "Episode",
+          id: episode.id,
+          activeStream: asAdmin ? (episode.source?.activeStream ?? null) : null,
+          mediaEntries: episode.source?.mediaEntries ?? [],
+        },
+      } satisfies GetEpisodeSourceQuery,
+      ...(!asAdmin && {
+        errors: [
+          {
+            message:
+              "Access denied! You don't have permission for this action!",
+            path: ["mediaItemById", "activeStream"],
+          },
+        ],
+      }),
+    });
+  });
 
 /**
  * Mirrors the actions Riven makes available for a season or episode.
@@ -96,8 +158,9 @@ const toMediaItem = (
 };
 
 /**
- * Mocks the Riven state of a season and its episodes, their available actions, and the subscriptions
- * to their changes. A `null` season state mocks a season that hasn't been indexed.
+ * Mocks the Riven state of a season and its episodes, their available actions, the files riven pulled
+ * for them, and the subscriptions to their changes. A `null` season state mocks a season that hasn't
+ * been indexed.
  *
  * @param episodeStateChanges The episode states, keyed by episode number, to publish once subscribed to
  */
@@ -128,6 +191,7 @@ export function createSeasonStateHandlers(
         },
       }),
     ),
+    createEpisodeSourceHandler(seasonState),
     api.query(GET_MEDIA_ITEM_ACTIONS, ({ variables }) => {
       if (!seasonState) {
         return HttpResponse.json({ data: { itemRequestByExternalIds: null } });
