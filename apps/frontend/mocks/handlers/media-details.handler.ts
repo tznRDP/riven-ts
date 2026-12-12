@@ -345,12 +345,32 @@ export const mockItemRequestChanges = (externalId: string) => {
  */
 export const mockMediaItemQuery = (
   data: MediaDetailsData,
-  mediaItem: GetMediaItemQuery["tmdbItem"]["mediaItem"],
+  mediaItem:
+    | (Pick<MediaItem, "id" | "isRequested" | "state"> & {
+        __typename: NonNullable<
+          GetMediaItemQuery["tmdbItem"]["mediaItem"]
+        >["__typename"];
+      } & Partial<
+          Pick<
+            NonNullable<GetMediaItemQuery["tmdbItem"]["mediaItem"]>,
+            "activeStream" | "mediaEntries"
+          >
+        >)
+    | null,
 ) =>
   api.query("GetMediaItem", () =>
     HttpResponse.json({
       data: {
-        tmdbItem: { ...data, __typename: "TmdbIndexerData", mediaItem },
+        tmdbItem: {
+          ...data,
+          __typename: "TmdbIndexerData",
+          // No file unless the story gives one
+          mediaItem: mediaItem && {
+            activeStream: null,
+            mediaEntries: [],
+            ...mediaItem,
+          },
+        },
       },
     }),
   );

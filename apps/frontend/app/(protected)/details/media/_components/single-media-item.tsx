@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import Image from "next/image";
 
 import { BackdropBackground } from "#components/media/backdrop-background/backdrop-background.tsx";
@@ -13,6 +14,12 @@ interface SingleMediaItemProps {
     seasonList?: ReactNode;
     castList?: ReactNode;
     itemMetadata?: ReactNode;
+    /**
+     * The item's metadata laid out for beside the overview. When the page has
+     * room (`details-wide`), it shows there instead of `itemMetadata` below
+     * the cast.
+     */
+    itemMetadataAside?: ReactNode;
     itemRecommendations?: ReactNode;
     similarItems?: ReactNode;
   };
@@ -47,15 +54,21 @@ export function SingleMediaItem({ indexerData, slots }: SingleMediaItemProps) {
         />
         <div
           className="
-            px-8 pb-24
+            @container/details px-8 pb-24
             md:px-20
             lg:px-24
           "
         >
-          <ItemOverview data={indexerData} />
+          <ItemOverview data={indexerData} aside={slots.itemMetadataAside} />
           {slots.seasonList}
           {slots.castList}
-          {slots.itemMetadata}
+          <div
+            className={cn(
+              Boolean(slots.itemMetadataAside) && "details-wide:hidden",
+            )}
+          >
+            {slots.itemMetadata}
+          </div>
           {slots.itemRecommendations}
           {slots.similarItems}
         </div>

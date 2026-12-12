@@ -6,6 +6,8 @@
 @custom-variant dark (&:is(.dark *));
 /* The "Dark glass" poster icons, picked in the theme menu */
 @custom-variant poster-glass (&:where([data-poster-icons="glass"] *));
+/* When the details page's content (`@container/details`) has room for the More Details card beside the overview */
+@custom-variant details-wide (@container details (width >= 110rem));
 
 @theme inline {
   --color-background: var(--background);

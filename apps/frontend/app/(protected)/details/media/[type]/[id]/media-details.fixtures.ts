@@ -3,6 +3,7 @@ import { journeyFixtures } from "@repo/util-e2e";
 import type { GetItemCastQuery } from "./_components/item-cast/_queries/get-item-cast.query.typegen.ts";
 import type { GetItemRecommendationsQuery } from "./_components/item-recommendations/_queries/get-item-recommendations.query.typegen.ts";
 import type { GetSimilarItemsQuery } from "./_components/similar-items/_queries/get-similar-items.query.typegen.ts";
+import type { GetMediaItemQuery } from "./_queries/get-media-item.query.typegen.ts";
 import type { MediaDetailsPage } from "./page.client.tsx";
 import type { ComponentProps } from "react";
 
@@ -229,6 +230,40 @@ export const unrequestedShow: MediaDetailsData = {
     },
   ],
   mediaItem: null,
+};
+
+type MediaItemSource = Pick<
+  NonNullable<GetMediaItemQuery["tmdbItem"]["mediaItem"]>,
+  "activeStream" | "mediaEntries"
+>;
+
+/** The file riven pulled for the movie, and the release it came from */
+export const movieSource: MediaItemSource = {
+  activeStream: {
+    __typename: "Stream",
+    infoHash: "5c3f0e1b9e0b2e1d4c7a9f8e6d5c4b3a2f1e0d9c",
+    parsedData: {
+      rawTitle: "It.2017.2160p.UHD.BluRay.REMUX.HDR.HEVC.Atmos-EPSiLON",
+      resolution: "2160p",
+      quality: "BluRay REMUX",
+      codec: "hevc",
+      bitDepth: "10bit",
+      hdr: ["HDR"],
+      audio: ["TrueHD", "Atmos"],
+      channels: ["7.1"],
+      group: "EPSiLON",
+    },
+  },
+  mediaEntries: [
+    {
+      __typename: "MediaEntry",
+      id: "movie-file",
+      originalFilename:
+        "It.2017.2160p.UHD.BluRay.REMUX.HDR.HEVC.Atmos-EPSiLON.mkv",
+      provider: "torbox",
+      fileSize: { __typename: "FileSize", size: 58.3, units: "GiB" },
+    },
+  ],
 };
 
 export const movieCast: Cast = [
