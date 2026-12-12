@@ -165,8 +165,7 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
         <div
           className="
             hidden
-            details-wide:ml-6 details-wide:block details-wide:w-88
-            details-wider:w-160
+            details-wide:ml-6 details-wide:block details-wide:w-160
           "
         >
           {aside}

@@ -19,3 +19,14 @@ it.for([
     expect(formatCurrency(amount, currency)).toBe(expected);
   },
 );
+
+it("leaves out the cents when asked to", ({ spyOnNavigatorLanguage }) => {
+  spyOnNavigatorLanguage().mockReturnValue("en-US");
+
+  expect(
+    formatCurrency(356_000_000, "USD", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }),
+  ).toBe("$356,000,000");
+});

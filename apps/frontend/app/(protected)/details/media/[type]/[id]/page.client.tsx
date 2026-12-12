@@ -24,6 +24,7 @@ export function MediaDetailsPage({ data }: MediaDetailsPageProps) {
         seasonList: data.type === "show" && <ItemSeasons id={data.id} />,
         castList: <ItemCast id={data.id} type={data.type} />,
         itemMetadata: <ItemMetadata data={data} />,
+        itemMetadataAside: <ItemMetadata data={data} variant="aside" />,
         itemRecommendations: (
           <ItemRecommendations id={data.id} type={data.type} />
         ),

@@ -1,29 +1,17 @@
-import { Cloud, Disc3, Ticket, Tv } from "lucide-react";
 import { DateTime } from "luxon";
 
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
+import { findDuplicateCompanyNames, releaseTypes } from "./more-details.ts";
+
 import type {
   SpokenLanguage,
   ProductionCompany,
   TmdbReleaseDate,
-  TmdbReleaseType,
 } from "#app/_types/__generated__/graphql.ts";
-import type { LucideIcon } from "lucide-react";
 
-const releaseTypes = {
-  limited_theatrical: { icon: Ticket, label: "Limited Theatrical Release" },
-  theatrical: { icon: Ticket, label: "Theatrical Release" },
-  digital: { icon: Cloud, label: "Digital Release" },
-  physical: { icon: Disc3, label: "Physical Release" },
-  tv: { icon: Tv, label: "TV Release" },
-} as const satisfies Record<
-  TmdbReleaseType,
-  { icon: LucideIcon; label: string }
->;
-
-interface MoreDetailsPanelProps {
+export interface MoreDetailsPanelProps {
   /**
    * When the movie comes out in each way, oldest first. Shows have none.
    */
@@ -49,27 +37,12 @@ export function MoreDetailsPanel({
   imdbId,
   externalLinks,
 }: MoreDetailsPanelProps) {
-  const duplicateCompanyNames = new Set(
-    productionCompanies
-      ?.filter(
-        (company, index, self) =>
-          index !== self.findIndex(({ name }) => name === company.name),
-      )
-      .map(({ name }) => name.toLowerCase()),
-  );
+  const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
 
   return (
     <div className="min-w-0 flex-1">
       <SectionHeading title="More Details" />
-      {/* On the widest pages, the details flow down two columns beside the overview */}
-      <div
-        className="
-          flex flex-col gap-6 text-sm
-          details-wider:block details-wider:columns-2 details-wider:gap-x-12
-          details-wider:*:mb-6 details-wider:*:break-inside-avoid
-          details-wider:*:last:mb-0
-        "
-      >
+      <div className="flex flex-col gap-6 text-sm">
         {releaseDates.length > 0 && (
           <div className="flex flex-col gap-2">
             <span
@@ -108,7 +81,7 @@ export function MoreDetailsPanel({
           </div>
         )}
         {Boolean(budget ?? revenue) && (
-          <div className="flex flex-wrap gap-x-12 gap-y-6">
+          <div className="flex flex-wrap gap-12">
             {budget && (
               <div className="flex min-w-30 flex-col gap-1">
                 <span
@@ -143,7 +116,7 @@ export function MoreDetailsPanel({
         )}
         {(originCountry.length > 0 ||
           (spokenLanguages && spokenLanguages.length > 0)) && (
-          <div className="flex flex-wrap gap-x-12 gap-y-6">
+          <div className="flex flex-wrap gap-12">
             {originCountry.length > 0 && (
               <div className="flex min-w-30 flex-col gap-1">
                 <span
