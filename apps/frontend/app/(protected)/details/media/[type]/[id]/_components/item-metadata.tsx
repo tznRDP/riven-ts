@@ -3,10 +3,16 @@ import { cn } from "cn";
 import { fly } from "#components/_animations/fly.ts";
 // import { FileInformationPanel } from "#components/media/file-information-panel/file-information-panel.tsx";
 
+import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
+import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
+import { SourceFile } from "./source-file/source-file.tsx";
 
 import type {
+  FileSize,
   IndexerData,
+  MediaEntry,
+  Stream,
   TmdbReleaseDate,
 } from "#app/_types/__generated__/graphql.ts";
 
@@ -25,10 +31,56 @@ interface ItemMetadataProps {
     releaseDates?:
       | Pick<TmdbReleaseDate, "__typename" | "type" | "date">[]
       | null;
+    /** The item in riven's library, with the file riven pulled for it, if any */
+    mediaItem?: {
+      activeStream?: Pick<Stream, "parsedData"> | null;
+      mediaEntries?: (Pick<MediaEntry, "originalFilename" | "provider"> & {
+        fileSize: Pick<FileSize, "size" | "units">;
+      })[];
+    } | null;
   };
+  /**
+   * `section` is a section of the page, below the cast. `aside` is laid out
+   * for beside the overview.
+   */
+  variant?: "section" | "aside";
 }
 
-export function ItemMetadata({ data }: ItemMetadataProps) {
+export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
+  const details = {
+    releaseDates: data.releaseDates ?? [],
+    budget: data.budget ?? null,
+    revenue: data.revenue ?? null,
+    originCountry: data.originCountry ?? [],
+    spokenLanguages: data.spokenLanguages ?? [],
+    productionCompanies: data.productionCompanies ?? [],
+    homepage: data.homepage ?? null,
+    imdbId: data.imdbId ?? null,
+    externalLinks: [],
+  };
+
+  const [entry] = data.mediaItem?.mediaEntries ?? [];
+  const parsedData = data.mediaItem?.activeStream?.parsedData;
+  const source = entry && (
+    <SourceFile
+      filename={entry.originalFilename}
+      size={entry.fileSize.size}
+      units={entry.fileSize.units}
+      provider={entry.provider}
+      tags={releaseTags(parsedData)}
+      group={releaseGroup(parsedData)}
+      variant={variant}
+    />
+  );
+
+  if (variant === "aside") {
+    return (
+      <div className={cn("h-full delay-400 animation-duration-400", fly)}>
+        <MoreDetailsAside {...details} source={source} />
+      </div>
+    );
+  }
+
   return (
     <section
       className={cn(
@@ -45,17 +97,7 @@ export function ItemMetadata({ data }: ItemMetadataProps) {
           lg:flex-row lg:gap-12
         "
       >
-        <MoreDetailsPanel
-          releaseDates={data.releaseDates ?? []}
-          budget={data.budget ?? null}
-          revenue={data.revenue ?? null}
-          originCountry={data.originCountry ?? []}
-          spokenLanguages={data.spokenLanguages ?? []}
-          productionCompanies={data.productionCompanies ?? []}
-          homepage={data.homepage ?? null}
-          imdbId={data.imdbId ?? null}
-          externalLinks={[]}
-        />
+        <MoreDetailsPanel {...details} source={source} />
         {
           // data.mediaDetails.type === "movie" &&
           //   data.mediaDetails.filesystemEntries.length > 0 && (

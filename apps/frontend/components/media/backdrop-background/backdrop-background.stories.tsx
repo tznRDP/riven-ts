@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { expect } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
 import { BackdropBackground } from "#components/media/backdrop-background/backdrop-background.tsx";
@@ -30,6 +31,26 @@ export const Zinc = meta.story({
     ),
   },
 });
+
+Zinc.test(
+  "Lets the mouse through to the page behind it, so scrolling over it scrolls the page",
+  async ({ canvas, canvasElement }) => {
+    const image = await canvas.findByRole("img", { name: "backdrop" });
+    const backdrop = image.parentElement;
+    const { ownerDocument } = canvasElement;
+    const view = ownerDocument.defaultView;
+
+    expect.assert(view);
+
+    const underMouse = ownerDocument.elementFromPoint(
+      view.innerWidth / 2,
+      view.innerHeight / 2,
+    );
+
+    await expect(underMouse).not.toBeNull();
+    await expect(backdrop?.contains(underMouse)).toBe(false);
+  },
+);
 
 export const Background = meta.story({
   args: {

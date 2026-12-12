@@ -1,29 +1,18 @@
-import { Cloud, Disc3, Ticket, Tv } from "lucide-react";
 import { DateTime } from "luxon";
 
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
+import { findDuplicateCompanyNames, releaseTypes } from "./more-details.ts";
+
 import type {
   SpokenLanguage,
   ProductionCompany,
   TmdbReleaseDate,
-  TmdbReleaseType,
 } from "#app/_types/__generated__/graphql.ts";
-import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 
-const releaseTypes = {
-  limited_theatrical: { icon: Ticket, label: "Limited Theatrical Release" },
-  theatrical: { icon: Ticket, label: "Theatrical Release" },
-  digital: { icon: Cloud, label: "Digital Release" },
-  physical: { icon: Disc3, label: "Physical Release" },
-  tv: { icon: Tv, label: "TV Release" },
-} as const satisfies Record<
-  TmdbReleaseType,
-  { icon: LucideIcon; label: string }
->;
-
-interface MoreDetailsPanelProps {
+export interface MoreDetailsPanelProps {
   /**
    * When the movie comes out in each way, oldest first. Shows have none.
    */
@@ -36,6 +25,8 @@ interface MoreDetailsPanelProps {
   homepage?: string | null;
   imdbId?: string | null;
   externalLinks: { key: string; label: string; url: string }[];
+  /** The file riven pulled for the item, if it has one. */
+  source?: ReactNode;
 }
 
 export function MoreDetailsPanel({
@@ -48,15 +39,9 @@ export function MoreDetailsPanel({
   homepage,
   imdbId,
   externalLinks,
+  source,
 }: MoreDetailsPanelProps) {
-  const duplicateCompanyNames = new Set(
-    productionCompanies
-      ?.filter(
-        (company, index, self) =>
-          index !== self.findIndex(({ name }) => name === company.name),
-      )
-      .map(({ name }) => name.toLowerCase()),
-  );
+  const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
 
   return (
     <div className="min-w-0 flex-1">
@@ -202,6 +187,7 @@ export function MoreDetailsPanel({
             </div>
           </div>
         )}
+        {source}
         {(homepage ?? imdbId ?? externalLinks.length > 0) && (
           <div className="flex flex-col gap-2">
             <span

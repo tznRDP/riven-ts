@@ -4,9 +4,12 @@ import { expect, waitFor } from "storybook/test";
 import preview from "#.storybook/preview.tsx";
 import { GET_ITEM_SEASONS } from "#app/(protected)/details/media/[type]/[id]/_components/item-seasons/_queries/get-item-seasons.query.ts";
 import { api } from "#mocks/graphql.ts";
-import { createSeasonStateHandlers } from "#mocks/handlers/season-state.handler.ts";
+import {
+  createEpisodeSourceHandler,
+  createSeasonStateHandlers,
+} from "#mocks/handlers/season-state.handler.ts";
 
-import { cast, season, show } from "../../season.fixtures.ts";
+import { cast, episodeSource, season, show } from "../../season.fixtures.ts";
 import { GET_EPISODE_CAST } from "./_queries/get-episode-cast.query.ts";
 import { EpisodeDetailsPage } from "./page.client.tsx";
 
@@ -197,5 +200,70 @@ StateChanged.test(
         canvas.getByRole("status", { name: /completed/iu }),
       ).toBeInTheDocument();
     });
+  },
+);
+
+/**
+ * The season with the shown episode completed, from the file in `episodeSource`.
+ */
+const createCompletedSeasonState = (episodeNumber: number) => {
+  const seasonState = createIndexedSeasonState();
+
+  seasonState.episodes.set(episodeNumber, {
+    id: crypto.randomUUID(),
+    isRequested: true,
+    state: "completed",
+    source: episodeSource,
+  });
+
+  return seasonState;
+};
+
+export const Completed = meta.story({
+  beforeEach({ args, msw }) {
+    msw.use(
+      ...createSeasonStateHandlers(
+        createCompletedSeasonState(args.episode.number),
+      ),
+    );
+  },
+});
+
+Completed.test(
+  "Shows the file riven pulled for the episode",
+  async ({ canvas }) => {
+    const [file] = episodeSource.mediaEntries;
+
+    expect.assert(file);
+
+    await expect(await canvas.findByText(file.originalFilename)).toBeVisible();
+    await expect(canvas.getByText("2.1 GiB")).toBeVisible();
+    await expect(canvas.getByText("FLUX · via TorBox")).toBeVisible();
+  },
+);
+
+// Signed in as a user or manager, who riven doesn't show the release to
+export const CompletedForNonAdmin = meta.story({
+  beforeEach({ args, msw }) {
+    const seasonState = createCompletedSeasonState(args.episode.number);
+
+    msw.use(...createSeasonStateHandlers(seasonState));
+    msw.use(createEpisodeSourceHandler(seasonState, { asAdmin: false }));
+  },
+});
+
+CompletedForNonAdmin.test(
+  "Shows the file without the release it came from",
+  async ({ canvas }) => {
+    const [file] = episodeSource.mediaEntries;
+
+    expect.assert(file);
+
+    await expect(await canvas.findByText(file.originalFilename)).toBeVisible();
+    await expect(canvas.getByText("via TorBox")).toBeVisible();
+    await expect(canvas.queryByText("1080p")).not.toBeInTheDocument();
+    await expect(
+      await canvas.findByRole("status", { name: /completed/iu }),
+    ).toBeInTheDocument();
   },
 );

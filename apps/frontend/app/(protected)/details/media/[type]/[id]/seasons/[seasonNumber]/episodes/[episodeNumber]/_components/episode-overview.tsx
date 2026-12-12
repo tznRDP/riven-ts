@@ -10,6 +10,7 @@ import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { ItemActionToolbar } from "../../../../../_components/item-action-toolbar/item-action-toolbar.tsx";
 import { formatEpisodeDetails } from "../../../_utilities/format-episode-details.ts";
 import { formatSeasonTitle } from "../../../_utilities/format-season-title.ts";
+import { EpisodeSourceFile } from "./episode-source-file.tsx";
 import { EpisodeStateBadge } from "./episode-state-badge.tsx";
 
 import type { GetSeasonQuery } from "../../../_queries/get-season.query.typegen.ts";
@@ -164,6 +165,15 @@ export function EpisodeOverview({ show, episode }: EpisodeOverviewProps) {
             {episode.overview}
           </p>
         )}
+        <ErrorFallback message="Failed to load the episode's source file.">
+          <Suspense fallback={null}>
+            <EpisodeSourceFile
+              showId={show.id}
+              seasonNumber={episode.seasonNumber}
+              episodeNumber={episode.number}
+            />
+          </Suspense>
+        </ErrorFallback>
       </div>
     </div>
   );
