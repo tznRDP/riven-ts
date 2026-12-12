@@ -5,9 +5,12 @@ on:
   push:
     branches:
       - main
+      # main plus the wide-screen layout for the details page, published as :details
+      - details
   pull_request:
     branches:
       - main
+      - details
     types:
       - opened
       - synchronize
