@@ -3,7 +3,7 @@ import { StatusCodes } from "@repo/util-plugin-sdk/utilities/status-codes";
 
 import { NotFoundError } from "@mikro-orm/core";
 import { DateTime } from "luxon";
-import { expect, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
 
 import { it as baseIt } from "#__tests__/test-context.ts";
 import { ProcessMediaItemFlow } from "#message-queue/flows/process-media-item/process-media-item.schema.ts";
@@ -796,4 +796,274 @@ it("fails when the stream link job returns an invalid response", async ({
   await expect(runSingleJob(job)).rejects.toThrow(
     `Failed to get response from plugin job for ${mediaEntry.path}:`,
   );
+});
+
+describe("when the debrid service can't make a link from the torrent riven saved", () => {
+  const lostDownload = {
+    providerDownloadId: "lost-torrent",
+    downloadUrl: "https://example.com/lost-link",
+  };
+
+  const healthyLink = {
+    success: true,
+    data: {
+      link: "https://example.com/stream-link",
+      isPermalink: false,
+      expiresAt: DateTime.utc().plus({ hours: 3 }).toISO(),
+    },
+  } satisfies MediaItemStreamLinkRequestedResponse;
+
+  const serverError = {
+    success: false,
+    statusCode: StatusCodes.INTERNAL_SERVER_ERROR,
+  } satisfies MediaItemStreamLinkRequestedResponse;
+
+  it("adds the same release again, points the entry at it and retries", async ({
+    em,
+    completedMovieContext: { completedMovie },
+    createPluginWorker,
+    services: { mediaEntryService },
+  }) => {
+    const [mediaEntry] = await completedMovie.getMediaEntries();
+
+    expect.assert(mediaEntry);
+
+    await em.persist(Object.assign(mediaEntry, lostDownload)).flush();
+
+    const { activeStream } = completedMovie;
+
+    expect.assert(activeStream);
+
+    const streamLinkRequested = vi
+      .fn<Processor>()
+      .mockResolvedValueOnce(serverError)
+      .mockResolvedValueOnce(healthyLink);
+
+    const downloadRequested = vi.fn<Processor>().mockResolvedValue({
+      success: true,
+      data: {
+        torrentId: "added-again",
+        files: [
+          {
+            name: "sample.mkv",
+            path: "/sample.mkv",
+            size: 1024,
+            link: "https://example.com/sample-link",
+          },
+          {
+            name: mediaEntry.originalFilename,
+            path: `/${mediaEntry.originalFilename}`,
+            size: mediaEntry.fileSize,
+            link: "https://example.com/fresh-link",
+          },
+        ],
+      },
+    });
+
+    createPluginWorker(
+      "riven.media-item.stream-link.requested",
+      mediaEntry.plugin,
+      streamLinkRequested,
+    );
+
+    createPluginWorker(
+      "riven.media-item.download.requested",
+      mediaEntry.plugin,
+      downloadRequested,
+    );
+
+    createPluginWorker(
+      "riven.media-item.stream-link.health-check.requested",
+      mediaEntry.plugin,
+      async () => Promise.resolve({ state: "healthy", statusCode: 200 }),
+    );
+
+    const { job } = await enqueueRequestStreamLink({
+      mediaEntryId: mediaEntry.id,
+      mediaItemTitle: mediaEntry.mediaItem.unwrap().fullTitle,
+    });
+
+    await expect(runSingleJob(job)).resolves.toBe(
+      "https://example.com/stream-link",
+    );
+
+    expect(downloadRequested).toHaveBeenCalledOnce();
+    expect(downloadRequested.mock.calls[0]?.[0].data).toStrictEqual(
+      expect.objectContaining({
+        infoHash: activeStream.infoHash,
+        provider: mediaEntry.provider,
+      }),
+    );
+
+    // The retry asks the plugin for the same entry, which now points at the release added again
+    const [, [retryJob] = []] = streamLinkRequested.mock.calls;
+
+    expect(streamLinkRequested).toHaveBeenCalledTimes(2);
+    expect(retryJob?.data).toStrictEqual(
+      expect.objectContaining({ item: mediaEntry.id }),
+    );
+
+    await expect(
+      mediaEntryService.getMediaEntryById(mediaEntry.id),
+    ).resolves.toMatchObject({
+      providerDownloadId: "added-again",
+      downloadUrl: "https://example.com/fresh-link",
+    });
+
+    await expect(
+      em.findOne(BlacklistedStream, { stream: activeStream.infoHash }),
+    ).resolves.toBeNull();
+  });
+
+  it("leaves the entry as it was when the release can't be added again", async ({
+    em,
+    completedMovieContext: { completedMovie },
+    createPluginWorker,
+    services: { mediaEntryService },
+  }) => {
+    const [mediaEntry] = await completedMovie.getMediaEntries();
+
+    expect.assert(mediaEntry);
+
+    await em.persist(Object.assign(mediaEntry, lostDownload)).flush();
+
+    const { activeStream } = completedMovie;
+
+    expect.assert(activeStream);
+
+    const streamLinkRequested = vi
+      .fn<Processor>()
+      .mockResolvedValue(serverError);
+
+    createPluginWorker(
+      "riven.media-item.stream-link.requested",
+      mediaEntry.plugin,
+      streamLinkRequested,
+    );
+
+    // The downloader won't add a release the debrid service no longer has cached
+    createPluginWorker(
+      "riven.media-item.download.requested",
+      mediaEntry.plugin,
+      vi
+        .fn<Processor>()
+        .mockRejectedValue(
+          new Error("The torrent was queued; it will not be downloaded"),
+        ),
+    );
+
+    const { job } = await enqueueRequestStreamLink({
+      mediaEntryId: mediaEntry.id,
+      mediaItemTitle: mediaEntry.mediaItem.unwrap().fullTitle,
+    });
+
+    await expect(runSingleJob(job)).rejects.toThrow(
+      `Plugin failed to generate stream link for ${mediaEntry.path} with status code 500, and adding its release again failed: The torrent was queued; it will not be downloaded`,
+    );
+
+    expect(streamLinkRequested).toHaveBeenCalledOnce();
+
+    await expect(
+      mediaEntryService.getMediaEntryById(mediaEntry.id),
+    ).resolves.toMatchObject(lostDownload);
+
+    await expect(
+      em.findOne(BlacklistedStream, { stream: activeStream.infoHash }),
+    ).resolves.toBeNull();
+  });
+
+  it("adds the release again only once when the link still fails", async ({
+    em,
+    completedMovieContext: { completedMovie },
+    createPluginWorker,
+  }) => {
+    const [mediaEntry] = await completedMovie.getMediaEntries();
+
+    expect.assert(mediaEntry);
+
+    await em.persist(Object.assign(mediaEntry, lostDownload)).flush();
+
+    const streamLinkRequested = vi
+      .fn<Processor>()
+      .mockResolvedValue(serverError);
+
+    const downloadRequested = vi.fn<Processor>().mockResolvedValue({
+      success: true,
+      data: {
+        torrentId: "added-again",
+        files: [
+          {
+            name: mediaEntry.originalFilename,
+            path: `/${mediaEntry.originalFilename}`,
+            size: mediaEntry.fileSize,
+            link: "https://example.com/fresh-link",
+          },
+        ],
+      },
+    });
+
+    createPluginWorker(
+      "riven.media-item.stream-link.requested",
+      mediaEntry.plugin,
+      streamLinkRequested,
+    );
+
+    createPluginWorker(
+      "riven.media-item.download.requested",
+      mediaEntry.plugin,
+      downloadRequested,
+    );
+
+    const { job } = await enqueueRequestStreamLink({
+      mediaEntryId: mediaEntry.id,
+      mediaItemTitle: mediaEntry.mediaItem.unwrap().fullTitle,
+    });
+
+    await expect(runSingleJob(job)).rejects.toThrow(
+      `Plugin failed to generate stream link for ${mediaEntry.path} with status code 500`,
+    );
+
+    expect(downloadRequested).toHaveBeenCalledOnce();
+    expect(streamLinkRequested).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't add the release again when the debrid service is rate limiting", async ({
+    em,
+    completedMovieContext: { completedMovie },
+    createPluginWorker,
+  }) => {
+    const [mediaEntry] = await completedMovie.getMediaEntries();
+
+    expect.assert(mediaEntry);
+
+    await em.persist(Object.assign(mediaEntry, lostDownload)).flush();
+
+    const downloadRequested = vi.fn<Processor>();
+
+    createPluginWorker(
+      "riven.media-item.stream-link.requested",
+      mediaEntry.plugin,
+      vi.fn<Processor>().mockResolvedValue({
+        success: false,
+        statusCode: StatusCodes.TOO_MANY_REQUESTS,
+      }),
+    );
+
+    createPluginWorker(
+      "riven.media-item.download.requested",
+      mediaEntry.plugin,
+      downloadRequested,
+    );
+
+    const { job } = await enqueueRequestStreamLink({
+      mediaEntryId: mediaEntry.id,
+      mediaItemTitle: mediaEntry.mediaItem.unwrap().fullTitle,
+    });
+
+    await expect(runSingleJob(job)).rejects.toThrow(
+      `Plugin failed to generate stream link for ${mediaEntry.path} with status code 429`,
+    );
+
+    expect(downloadRequested).not.toHaveBeenCalled();
+  });
 });
