@@ -221,6 +221,28 @@ UnrequestedMovie.test(
     ).toBeInTheDocument();
   },
 );
+
+UnrequestedMovie.test(
+  "Lists only its theatrical, digital and physical release dates",
+  async ({ canvas }) => {
+    const releases = await canvas.findAllByText(/^[a-z]+ release:$/iu);
+
+    await expect(releases.map(({ textContent }) => textContent)).toStrictEqual([
+      "Theatrical Release:",
+      "Digital Release:",
+      "Physical Release:",
+    ]);
+  },
+);
+
+UnrequestedMovie.test(
+  "Links to the collection the movie is part of",
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("link", { name: /it collection/iu }),
+    ).toHaveAttribute("href", "/details/collection/477208");
+  },
+);
 //#endregion
 
 //#region Completed movie
