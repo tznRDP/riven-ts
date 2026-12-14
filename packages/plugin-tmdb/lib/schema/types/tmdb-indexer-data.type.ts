@@ -4,6 +4,9 @@ import { IndexerData } from "@repo/util-plugin-sdk/dto/types/indexer-data.type";
 import { Field, ID, ObjectType } from "type-graphql";
 
 import { TmdbCollection } from "./tmdb-collection.type.ts";
+import { TmdbNetwork } from "./tmdb-network.type.ts";
+import { TmdbNextEpisode } from "./tmdb-next-episode.type.ts";
+import { TmdbPersonRef } from "./tmdb-person-ref.type.ts";
 
 import type { IndexerDataStatus } from "@repo/util-plugin-sdk/dto/enums/indexer-data-status.enum";
 import type { MediaItemType } from "@repo/util-plugin-sdk/dto/enums/media-item-type.enum";
@@ -96,4 +99,45 @@ export class TmdbIndexerData
       "The collection a movie is part of, when looked up on its own. Shows are never in one.",
   })
   public collection?: TmdbCollection | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "TMDB's status for a show, like Returning Series, Ended or Canceled, when looked up on its own. Movies have none.",
+  })
+  public showStatus?: string | null;
+
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When a show's first episode aired, as midnight UTC on that day, so it shows as the same date anywhere. Movies have none.",
+  })
+  public firstAirDate?: Date | null;
+
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When a show's latest episode aired, as midnight UTC on that day. Movies have none.",
+  })
+  public lastAirDate?: Date | null;
+
+  @Field(() => TmdbNextEpisode, {
+    nullable: true,
+    description: "A show's next episode, when TMDB has one scheduled.",
+  })
+  public nextEpisode?: TmdbNextEpisode | null;
+
+  @Field(() => [TmdbNetwork], {
+    nullable: true,
+    description:
+      "The networks and services a show airs on, when looked up on its own. Movies have none.",
+  })
+  public networks?: TmdbNetwork[] | null;
+
+  @Field(() => [TmdbPersonRef], {
+    nullable: true,
+    description:
+      "The people who created a show, when looked up on its own. Movies have none.",
+  })
+  public createdBy?: TmdbPersonRef[] | null;
 }

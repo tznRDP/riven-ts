@@ -1,9 +1,14 @@
 import { cn } from "cn";
-import { DateTime } from "luxon";
 
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
-import { findDuplicateCompanyNames, releaseTypes } from "./more-details.ts";
+import {
+  airDateRows,
+  findDuplicateCompanyNames,
+  formatCalendarDate,
+  noneListed,
+  releaseTypes,
+} from "./more-details.ts";
 
 import type { MoreDetailsPanelProps } from "./more-details-panel.tsx";
 import type { ReactNode } from "react";
@@ -12,6 +17,11 @@ const wholeAmount = {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 } as const;
+
+const chipClassName = `
+  rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
+  text-muted-foreground
+`;
 
 const linkClassName = `
   rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium
@@ -51,8 +61,13 @@ export function MoreDetailsAside({
   externalLinks,
   source,
   collection,
+  showStatus,
+  airDates,
+  networks = noneListed,
+  createdBy = noneListed,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
+  const airRows = airDates ? airDateRows(airDates) : [];
   const languages =
     spokenLanguages?.map(({ englishName }) => englishName) ?? [];
   const companies = productionCompanies ?? [];
@@ -73,15 +88,38 @@ export function MoreDetailsAside({
               </>
             }
           >
-            <time dateTime={date}>
-              {/* Release dates are calendar dates, so are formatted in UTC */}
-              {DateTime.fromISO(date, { zone: "utc" }).toLocaleString(
-                DateTime.DATE_FULL,
-              )}
-            </time>
+            <time dateTime={date}>{formatCalendarDate(date)}</time>
           </Row>
         );
       })}
+    </dl>
+  );
+
+  const airing = (Boolean(showStatus) || airRows.length > 0) && (
+    <dl key="airing" className="py-3">
+      {showStatus && <Row label="Status">{showStatus}</Row>}
+      {airRows.map(({ label, episode, date }) => (
+        <Row key={label} label={label}>
+          {episode}
+          {episode && date && " · "}
+          {date && <time dateTime={date}>{formatCalendarDate(date)}</time>}
+        </Row>
+      ))}
+    </dl>
+  );
+
+  const airsOn = networks.length > 0 && (
+    <dl key="networks" className="flex flex-col gap-2 py-3">
+      <dt className="text-muted-foreground">
+        {networks.length === 1 ? "Network" : "Networks"}
+      </dt>
+      <dd className="flex flex-wrap gap-1.5">
+        {networks.map((network) => (
+          <span key={network.id} className={chipClassName}>
+            {network.name}
+          </span>
+        ))}
+      </dd>
     </dl>
   );
 
@@ -112,13 +150,7 @@ export function MoreDetailsAside({
       <dt className="text-muted-foreground">Production</dt>
       <dd className="flex flex-wrap gap-1.5">
         {companies.map((company) => (
-          <span
-            key={company.id}
-            className="
-              rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
-              text-muted-foreground
-            "
-          >
+          <span key={company.id} className={chipClassName}>
             {company.name}{" "}
             {duplicateCompanyNames.has(company.name.toLowerCase()) &&
               `[${company.originCountry}]`}
@@ -128,10 +160,19 @@ export function MoreDetailsAside({
     </dl>
   );
 
-  // When it came out and what it cost on the left, where it's from and who made it on the right.
-  // Shows have neither dates nor money, so their two groups get a column each.
-  const when = [dates, money].filter(Boolean);
-  const where = [place, makers].filter(Boolean);
+  const creators = createdBy.length > 0 && (
+    <dl key="creators" className="py-3">
+      <Row label="Created by">
+        {createdBy.map(({ name }) => name).join(", ")}
+      </Row>
+    </dl>
+  );
+
+  // When it came out and what it cost, or how a show airs and who created it, on the left; where it's
+  // from, who made it and where it airs on the right. With nothing for the left, the right's groups get
+  // a column each.
+  const when = [dates, money, airing, creators].filter(Boolean);
+  const where = [place, makers, airsOn].filter(Boolean);
   const [first, second] = (
     when.length > 0 ? [when, where] : [where.slice(0, 1), where.slice(1)]
   ).filter((column) => column.length > 0);

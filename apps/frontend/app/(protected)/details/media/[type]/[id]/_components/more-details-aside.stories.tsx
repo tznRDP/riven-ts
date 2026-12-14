@@ -8,7 +8,7 @@ import {
 } from "../media-details.fixtures.ts";
 import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside.tsx";
-import { isShownRelease } from "./more-details.ts";
+import { isShownRelease, shownReleaseDates } from "./more-details.ts";
 
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / MoreDetailsAside",
@@ -89,7 +89,7 @@ MovieInACollection.test(
   },
 );
 
-// Shows have no release dates and no budget or revenue
+// Shows have no release dates and no budget or revenue, but air dates, networks and creators
 export const Show = meta.story({
   args: {
     releaseDates: [],
@@ -101,18 +101,111 @@ export const Show = meta.story({
     homepage: unrequestedShow.homepage ?? null,
     imdbId: unrequestedShow.imdbId ?? null,
     externalLinks: [],
+    showStatus: unrequestedShow.showStatus ?? null,
+    airDates: {
+      firstAired: unrequestedShow.firstAirDate ?? null,
+      lastAired: unrequestedShow.lastAirDate ?? null,
+      nextEpisode: null,
+    },
+    networks: unrequestedShow.networks ?? [],
+    createdBy: unrequestedShow.createdBy ?? [],
   },
 });
 
 Show.test(
-  "Puts where the show is from beside the companies that made it",
+  "Shows the show's status, when it aired, and where",
   async ({ canvas }) => {
+    await expect(canvas.getByText("Ended")).toBeVisible();
+    await expect(canvas.getByText("First aired")).toBeVisible();
+    await expect(canvas.getByText("Last aired")).toBeVisible();
+    await expect(canvas.getByText("Netflix")).toBeVisible();
+    await expect(canvas.getByText("Christian Linke, Alex Yee")).toBeVisible();
+  },
+);
+
+Show.test(
+  "Says Network for a show on one, and puts it under who made the show",
+  async ({ canvas }) => {
+    const network = canvas.getByText("Network");
+    const production = canvas.getByText("Production");
+
+    await expect(network.getBoundingClientRect().top).toBeGreaterThan(
+      production.getBoundingClientRect().bottom,
+    );
+  },
+);
+
+Show.test(
+  "Lists who created the show under when it aired",
+  async ({ canvas }) => {
+    const lastAired = canvas.getByText("Last aired");
+    const createdBy = canvas.getByText("Created by");
+
+    await expect(createdBy.getBoundingClientRect().top).toBeGreaterThan(
+      lastAired.getBoundingClientRect().bottom,
+    );
+    await expect(createdBy.getBoundingClientRect().left).toBeCloseTo(
+      lastAired.getBoundingClientRect().left,
+      0,
+    );
+  },
+);
+
+Show.test(
+  "Puts how the show airs beside where it's from and who made it",
+  async ({ canvas }) => {
+    const status = canvas.getByText("Status");
     const origin = canvas.getByText("Origin");
     const production = canvas.getByText("Production");
 
-    await expect(production.getBoundingClientRect().left).toBeGreaterThan(
-      origin.getBoundingClientRect().right,
+    await expect(origin.getBoundingClientRect().left).toBeGreaterThan(
+      status.getBoundingClientRect().right,
     );
+    await expect(production.getBoundingClientRect().top).toBeGreaterThan(
+      origin.getBoundingClientRect().bottom,
+    );
+  },
+);
+
+// A show with its next episode scheduled
+export const ShowStillAiring = Show.extend({
+  args: {
+    showStatus: "Returning Series",
+    airDates: {
+      firstAired: unrequestedShow.firstAirDate ?? null,
+      lastAired: "2026-12-07T00:00:00.000Z",
+      nextEpisode: {
+        seasonNumber: 3,
+        episodeNumber: 4,
+        airDate: "2026-12-21T00:00:00.000Z",
+      },
+    },
+  },
+});
+
+ShowStillAiring.test(
+  "Shows the next episode instead of the last one",
+  async ({ canvas }) => {
+    await expect(canvas.getByText("Next episode")).toBeVisible();
+    await expect(canvas.getByText(/^S03E04 ·/u)).toBeVisible();
+    await expect(canvas.queryByText("Last aired")).not.toBeInTheDocument();
+  },
+);
+
+// A movie TMDB only lists a limited release for, like Above & Below
+export const MovieWithOnlyALimitedRelease = Movie.extend({
+  args: {
+    releaseDates: shownReleaseDates([
+      { type: "limited_theatrical", date: "2026-07-29T00:00:00.000Z" },
+    ]),
+  },
+});
+
+MovieWithOnlyALimitedRelease.test(
+  "Shows when the movie came out instead, as Seerr does",
+  async ({ canvas }) => {
+    await expect(canvas.getByText("Released")).toBeVisible();
+    await expect(canvas.queryByText("Limited")).not.toBeInTheDocument();
   },
 );
 
@@ -122,6 +215,10 @@ export const CompaniesOnly = Show.extend({
     spokenLanguages: [],
     homepage: null,
     imdbId: null,
+    showStatus: null,
+    airDates: { firstAired: null, lastAired: null, nextEpisode: null },
+    networks: [],
+    createdBy: [],
   },
 });
 

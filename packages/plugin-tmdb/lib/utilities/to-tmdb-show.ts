@@ -3,7 +3,7 @@ import { Duration } from "@repo/util-plugin-sdk/helpers/dates";
 import { createTmdbShow } from "./create-tmdb-indexer-data.ts";
 import { formatImageUrl } from "./format-image-url.ts";
 import { mapShowStatus } from "./map-show-status.ts";
-import { parseTmdbDate } from "./parse-tmdb-date.ts";
+import { parseTmdbCalendarDate, parseTmdbDate } from "./parse-tmdb-date.ts";
 import { toTmdbRating } from "./to-tmdb-rating.ts";
 
 import type { TmdbAPI } from "../datasource/tmdb.datasource.ts";
@@ -65,6 +65,24 @@ export function showDetailsToTmdbShow(details: ShowDetails): TmdbIndexerData {
         voteCount: details.vote_count,
       }),
     },
+    showStatus: details.status,
+    firstAirDate: parseTmdbCalendarDate(details.first_air_date),
+    lastAirDate: parseTmdbCalendarDate(details.last_air_date),
+    nextEpisode: details.next_episode_to_air
+      ? {
+          seasonNumber: details.next_episode_to_air.season_number,
+          episodeNumber: details.next_episode_to_air.episode_number,
+          airDate: parseTmdbCalendarDate(details.next_episode_to_air.air_date),
+        }
+      : null,
+    networks:
+      details.networks?.map(({ id, name }) => ({ id: id.toString(), name })) ??
+      [],
+    createdBy:
+      details.created_by?.map(({ id, name }) => ({
+        id: id.toString(),
+        name,
+      })) ?? [],
   });
 }
 
