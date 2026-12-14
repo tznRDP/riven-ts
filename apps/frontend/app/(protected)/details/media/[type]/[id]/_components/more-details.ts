@@ -91,9 +91,12 @@ export function shownReleaseDates(
   return [{ type: hasCome ? "released" : "upcoming", date: first.date }];
 }
 
-/** Formats a date TMDB gives as a calendar day, the same day in any time zone. */
+/**
+ * Formats a date TMDB gives as a calendar day, the same day in any time zone,
+ * with a short month (6 Nov 2021, or Nov 6, 2021, by the reader's locale).
+ */
 export const formatCalendarDate = (date: string) =>
-  DateTime.fromISO(date, { zone: "utc" }).toLocaleString(DateTime.DATE_FULL);
+  DateTime.fromISO(date, { zone: "utc" }).toLocaleString(DateTime.DATE_MED);
 
 /** An episode's code, like `S02E04`, as episode pages write it. */
 export const formatEpisodeCode = (

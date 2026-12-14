@@ -6,6 +6,7 @@ import { Field, ID, ObjectType } from "type-graphql";
 import { TmdbCollection } from "./tmdb-collection.type.ts";
 import { TmdbNetwork } from "./tmdb-network.type.ts";
 import { TmdbNextEpisode } from "./tmdb-next-episode.type.ts";
+import { TmdbPersonRef } from "./tmdb-person-ref.type.ts";
 
 import type { IndexerDataStatus } from "@repo/util-plugin-sdk/dto/enums/indexer-data-status.enum";
 import type { MediaItemType } from "@repo/util-plugin-sdk/dto/enums/media-item-type.enum";
@@ -133,10 +134,10 @@ export class TmdbIndexerData
   })
   public networks?: TmdbNetwork[] | null;
 
-  @Field(() => [String], {
+  @Field(() => [TmdbPersonRef], {
     nullable: true,
     description:
-      "The names of the people who created a show, when looked up on its own. Movies have none.",
+      "The people who created a show, when looked up on its own. Movies have none.",
   })
-  public createdBy?: string[] | null;
+  public createdBy?: TmdbPersonRef[] | null;
 }

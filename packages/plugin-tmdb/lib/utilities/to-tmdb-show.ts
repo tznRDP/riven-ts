@@ -78,7 +78,11 @@ export function showDetailsToTmdbShow(details: ShowDetails): TmdbIndexerData {
     networks:
       details.networks?.map(({ id, name }) => ({ id: id.toString(), name })) ??
       [],
-    createdBy: details.created_by?.map(({ name }) => name) ?? [],
+    createdBy:
+      details.created_by?.map(({ id, name }) => ({
+        id: id.toString(),
+        name,
+      })) ?? [],
   });
 }
 

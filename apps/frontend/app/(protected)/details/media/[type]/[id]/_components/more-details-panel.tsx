@@ -40,8 +40,8 @@ export interface MoreDetailsPanelProps {
   airDates?: ShowAirDates;
   /** The networks and services a show airs on. */
   networks?: { id: string; name: string }[];
-  /** The names of the people who created a show. */
-  createdBy?: string[];
+  /** The people who created a show. */
+  createdBy?: { id: string; name: string }[];
 }
 
 const factLabelClassName = `
@@ -143,7 +143,9 @@ export function MoreDetailsPanel({
           <div className="flex flex-wrap gap-12">
             {showStatus && <Fact label="Status">{showStatus}</Fact>}
             {createdBy.length > 0 && (
-              <Fact label="Created by">{createdBy.join(", ")}</Fact>
+              <Fact label="Created by">
+                {createdBy.map(({ name }) => name).join(", ")}
+              </Fact>
             )}
           </div>
         )}
@@ -218,18 +220,6 @@ export function MoreDetailsPanel({
             )}
           </div>
         )}
-        {networks.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span className={factLabelClassName}>Networks</span>
-            <div className="flex flex-wrap gap-2">
-              {networks.map((network) => (
-                <span key={network.id} className={chipClassName}>
-                  {network.name}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
         {productionCompanies && productionCompanies.length > 0 && (
           <div className="flex flex-col gap-2">
             <span
@@ -259,6 +249,20 @@ export function MoreDetailsPanel({
                   </span>
                 );
               })}
+            </div>
+          </div>
+        )}
+        {networks.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className={factLabelClassName}>
+              {networks.length === 1 ? "Network" : "Networks"}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {networks.map((network) => (
+                <span key={network.id} className={chipClassName}>
+                  {network.name}
+                </span>
+              ))}
             </div>
           </div>
         )}

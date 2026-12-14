@@ -23,6 +23,7 @@ import type {
   TmdbIndexerData,
   TmdbNetwork,
   TmdbNextEpisode,
+  TmdbPersonRef,
   TmdbReleaseDate,
 } from "#app/_types/__generated__/graphql.ts";
 
@@ -55,7 +56,7 @@ interface ItemMetadataProps {
       "__typename" | "seasonNumber" | "episodeNumber" | "airDate"
     > | null;
     networks?: Pick<TmdbNetwork, "__typename" | "id" | "name">[] | null;
-    createdBy?: TmdbIndexerData["createdBy"];
+    createdBy?: Pick<TmdbPersonRef, "__typename" | "id" | "name">[] | null;
     /**
      * The item in riven's library, with the file riven pulled for it, if any.
      * A show riven grabbed in one release has that release, but no file.

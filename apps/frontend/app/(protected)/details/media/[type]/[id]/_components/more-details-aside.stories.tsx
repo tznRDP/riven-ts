@@ -124,6 +124,34 @@ Show.test(
 );
 
 Show.test(
+  "Says Network for a show on one, and puts it under who made the show",
+  async ({ canvas }) => {
+    const network = canvas.getByText("Network");
+    const production = canvas.getByText("Production");
+
+    await expect(network.getBoundingClientRect().top).toBeGreaterThan(
+      production.getBoundingClientRect().bottom,
+    );
+  },
+);
+
+Show.test(
+  "Lists who created the show under when it aired",
+  async ({ canvas }) => {
+    const lastAired = canvas.getByText("Last aired");
+    const createdBy = canvas.getByText("Created by");
+
+    await expect(createdBy.getBoundingClientRect().top).toBeGreaterThan(
+      lastAired.getBoundingClientRect().bottom,
+    );
+    await expect(createdBy.getBoundingClientRect().left).toBeCloseTo(
+      lastAired.getBoundingClientRect().left,
+      0,
+    );
+  },
+);
+
+Show.test(
   "Puts how the show airs beside where it's from and who made it",
   async ({ canvas }) => {
     const status = canvas.getByText("Status");

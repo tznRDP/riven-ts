@@ -85,7 +85,10 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
         id
         name
       }
-      createdBy
+      createdBy {
+        id
+        name
+      }
       mediaItem {
         ... on MediaItem {
           id
