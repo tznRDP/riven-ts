@@ -252,7 +252,10 @@ export const unrequestedShow: MediaDetailsData = {
   lastAirDate: "2024-11-23T00:00:00.000Z",
   nextEpisode: null,
   networks: [{ __typename: "TmdbNetwork", id: "213", name: "Netflix" }],
-  createdBy: ["Christian Linke", "Alex Yee"],
+  createdBy: [
+    { __typename: "TmdbPersonRef", id: "2140902", name: "Christian Linke" },
+    { __typename: "TmdbPersonRef", id: "2140903", name: "Alex Yee" },
+  ],
   mediaItem: null,
 };
 

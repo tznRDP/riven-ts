@@ -122,7 +122,10 @@ const showDetailsQuery = `
           id
           name
         }
-        createdBy
+        createdBy {
+          id
+          name
+        }
       }
     }
   }
@@ -178,7 +181,7 @@ it("gives a show's status, air dates, networks and creators", async ({
       airDate: "2013-08-18T00:00:00.000Z",
     },
     networks: [{ id: "174", name: "AMC" }],
-    createdBy: ["Vince Gilligan"],
+    createdBy: [{ id: "66633", name: "Vince Gilligan" }],
   });
 });
 

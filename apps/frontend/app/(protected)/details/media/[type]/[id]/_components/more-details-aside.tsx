@@ -110,7 +110,9 @@ export function MoreDetailsAside({
 
   const airsOn = networks.length > 0 && (
     <dl key="networks" className="flex flex-col gap-2 py-3">
-      <dt className="text-muted-foreground">Networks</dt>
+      <dt className="text-muted-foreground">
+        {networks.length === 1 ? "Network" : "Networks"}
+      </dt>
       <dd className="flex flex-wrap gap-1.5">
         {networks.map((network) => (
           <span key={network.id} className={chipClassName}>
@@ -160,14 +162,17 @@ export function MoreDetailsAside({
 
   const creators = createdBy.length > 0 && (
     <dl key="creators" className="py-3">
-      <Row label="Created by">{createdBy.join(", ")}</Row>
+      <Row label="Created by">
+        {createdBy.map(({ name }) => name).join(", ")}
+      </Row>
     </dl>
   );
 
-  // When it came out and what it cost, or how and where a show airs, on the left; where it's from and
-  // who made it on the right. With nothing for the left, the right's groups get a column each.
-  const when = [dates, money, airing, airsOn].filter(Boolean);
-  const where = [place, makers, creators].filter(Boolean);
+  // When it came out and what it cost, or how a show airs and who created it, on the left; where it's
+  // from, who made it and where it airs on the right. With nothing for the left, the right's groups get
+  // a column each.
+  const when = [dates, money, airing, creators].filter(Boolean);
+  const where = [place, makers, airsOn].filter(Boolean);
   const [first, second] = (
     when.length > 0 ? [when, where] : [where.slice(0, 1), where.slice(1)]
   ).filter((column) => column.length > 0);
