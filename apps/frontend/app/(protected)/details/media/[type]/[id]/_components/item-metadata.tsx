@@ -3,8 +3,10 @@ import { cn } from "cn";
 import { fly } from "#components/_animations/fly.ts";
 // import { FileInformationPanel } from "#components/media/file-information-panel/file-information-panel.tsx";
 
+import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
+import { isShownRelease } from "./more-details.ts";
 import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
 import { SourceFile } from "./source-file/source-file.tsx";
 
@@ -13,6 +15,7 @@ import type {
   IndexerData,
   MediaEntry,
   Stream,
+  TmdbCollection,
   TmdbReleaseDate,
 } from "#app/_types/__generated__/graphql.ts";
 
@@ -31,6 +34,11 @@ interface ItemMetadataProps {
     releaseDates?:
       | Pick<TmdbReleaseDate, "__typename" | "type" | "date">[]
       | null;
+    /** The collection the movie is part of, if any */
+    collection?: Pick<
+      TmdbCollection,
+      "__typename" | "id" | "name" | "backdropUrl"
+    > | null;
     /** The item in riven's library, with the file riven pulled for it, if any */
     mediaItem?: {
       activeStream?: Pick<Stream, "parsedData"> | null;
@@ -48,7 +56,7 @@ interface ItemMetadataProps {
 
 export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
   const details = {
-    releaseDates: data.releaseDates ?? [],
+    releaseDates: data.releaseDates?.filter(isShownRelease) ?? [],
     budget: data.budget ?? null,
     revenue: data.revenue ?? null,
     originCountry: data.originCountry ?? [],
@@ -73,10 +81,22 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     />
   );
 
+  const collection = data.collection && (
+    <CollectionBanner
+      id={data.collection.id}
+      name={data.collection.name}
+      backdropUrl={data.collection.backdropUrl}
+    />
+  );
+
   if (variant === "aside") {
     return (
       <div className={cn("h-full delay-400 animation-duration-400", fly)}>
-        <MoreDetailsAside {...details} source={source} />
+        <MoreDetailsAside
+          {...details}
+          source={source}
+          collection={collection}
+        />
       </div>
     );
   }
@@ -97,7 +117,11 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
           lg:flex-row lg:gap-12
         "
       >
-        <MoreDetailsPanel {...details} source={source} />
+        <MoreDetailsPanel
+          {...details}
+          source={source}
+          collection={collection}
+        />
         {
           // data.mediaDetails.type === "movie" &&
           //   data.mediaDetails.filesystemEntries.length > 0 && (

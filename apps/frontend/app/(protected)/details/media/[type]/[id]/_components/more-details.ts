@@ -1,21 +1,18 @@
-import { Cloud, Disc3, Ticket, Tv } from "lucide-react";
+import { Cloud, Disc3, Ticket } from "lucide-react";
 
 import type {
   ProductionCompany,
+  TmdbReleaseDate,
   TmdbReleaseType,
 } from "#app/_types/__generated__/graphql.ts";
 import type { LucideIcon } from "lucide-react";
 
 /**
- * How each kind of release is shown in More Details: its icon, its full
- * name, and a short name for rows with little room.
+ * The kinds of release More Details shows, as Seerr does: its icon, its full
+ * name, and a short name for rows with little room. Limited and TV releases
+ * are left out.
  */
 export const releaseTypes = {
-  limited_theatrical: {
-    icon: Ticket,
-    label: "Limited Theatrical Release",
-    short: "Limited",
-  },
   theatrical: {
     icon: Ticket,
     label: "Theatrical Release",
@@ -23,11 +20,22 @@ export const releaseTypes = {
   },
   digital: { icon: Cloud, label: "Digital Release", short: "Digital" },
   physical: { icon: Disc3, label: "Physical Release", short: "Physical" },
-  tv: { icon: Tv, label: "TV Release", short: "TV" },
-} as const satisfies Record<
-  TmdbReleaseType,
-  { icon: LucideIcon; label: string; short: string }
+} as const satisfies Partial<
+  Record<TmdbReleaseType, { icon: LucideIcon; label: string; short: string }>
 >;
+
+/** A release of one of the kinds More Details shows. */
+export type ShownReleaseDate = Pick<TmdbReleaseDate, "date"> & {
+  type: keyof typeof releaseTypes;
+};
+
+/**
+ * Whether More Details shows a release of this kind.
+ */
+export const isShownRelease = <T extends Pick<TmdbReleaseDate, "type">>(
+  release: T,
+): release is T & Pick<ShownReleaseDate, "type"> =>
+  Object.hasOwn(releaseTypes, release.type);
 
 /**
  * The names (lowercased) that more than one production company has, so

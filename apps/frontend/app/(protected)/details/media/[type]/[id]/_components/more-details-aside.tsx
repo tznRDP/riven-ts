@@ -50,6 +50,7 @@ export function MoreDetailsAside({
   imdbId,
   externalLinks,
   source,
+  collection,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const languages =
@@ -149,6 +150,7 @@ export function MoreDetailsAside({
       >
         More Details
       </h2>
+      {collection && <div className="pt-3">{collection}</div>}
       <div className={cn("grid", second && "grid-cols-2")}>
         {first && (
           <div
