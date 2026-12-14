@@ -370,6 +370,7 @@ export const mockMediaItemQuery = (
           nextEpisode: null,
           networks: null,
           createdBy: null,
+          directors: null,
           ...data,
           __typename: "TmdbIndexerData",
           // No file unless the story gives one

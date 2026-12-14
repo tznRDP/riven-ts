@@ -5,6 +5,7 @@ import { searchTmdb } from "./query-handlers/search-tmdb.ts";
 import { TmdbCollectionResolver } from "./schema/tmdb-collection.resolver.ts";
 import { TmdbIndexerDataResolver } from "./schema/tmdb-indexer-data.resolver.ts";
 import { TmdbIndexerEpisodeResolver } from "./schema/tmdb-indexer-episode.resolver.ts";
+import { TmdbPersonResolver } from "./schema/tmdb-person.resolver.ts";
 import { TmdbResolver } from "./schema/tmdb.resolver.ts";
 import { pluginConfig } from "./tmdb-plugin.config.ts";
 import { TmdbSettings } from "./tmdb-settings.schema.ts";
@@ -20,6 +21,7 @@ export const plugin: RivenPlugin = {
     TmdbIndexerDataResolver,
     TmdbIndexerEpisodeResolver,
     TmdbCollectionResolver,
+    TmdbPersonResolver,
   ],
   hooks: {
     "riven.media-item.index.requested.movie": indexTMDBMediaItem,

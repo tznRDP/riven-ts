@@ -23,6 +23,7 @@ import { selectLogo } from "../utilities/select-logo.ts";
 import { selectReleaseDates } from "../utilities/select-release-dates.ts";
 import { selectTrailer } from "../utilities/select-trailer.ts";
 import { TmdbIndexerData } from "./types/tmdb-indexer-data.type.ts";
+import { TmdbPersonRef } from "./types/tmdb-person-ref.type.ts";
 import { TmdbReleaseDate } from "./types/tmdb-release-date.type.ts";
 
 import type { TmdbMediaAdapter } from "../adapters/tmdb-media-adapter.ts";
@@ -129,6 +130,32 @@ export class TmdbIndexerDataResolver implements ResolverInterface<TmdbIndexerDat
       api,
       tmdbIndexerData,
     );
+  }
+
+  @FieldResolver(() => [TmdbPersonRef], {
+    nullable: true,
+    description: "Who directed a movie. Shows have creators instead.",
+  })
+  public async directors(
+    @Root() tmdbIndexerData: TmdbIndexerData,
+    @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
+  ): Promise<TmdbPersonRef[] | null> {
+    if (tmdbIndexerData.type !== "movie") {
+      return null;
+    }
+
+    const { crew } = await api.getLocalisedCredits(
+      tmdbIndexerData.tmdbId,
+      "en-US",
+    );
+
+    return [
+      ...new Map(
+        crew
+          .filter(({ job }) => job === "Director")
+          .map(({ id, name }) => [id, { id: id.toString(), name }]),
+      ).values(),
+    ];
   }
 
   @FieldResolver(() => [CastMember], { nullable: true })

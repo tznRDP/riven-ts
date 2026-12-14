@@ -161,6 +161,10 @@ const meta = preview.meta({
   },
 });
 
+// More Details is on the page twice, beside the overview and below the cast, and one is always hidden
+const visible = (elements: HTMLElement[]) =>
+  elements.filter((element) => element.checkVisibility());
+
 //#region Movie stories
 //#region Unrequested movie
 export const UnrequestedMovie = meta.story({
@@ -235,6 +239,20 @@ UnrequestedMovie.test(
       "Digital Release:",
       "Physical Release:",
     ]);
+  },
+);
+
+UnrequestedMovie.test(
+  "Links who directed the movie and its cast to their pages",
+  async ({ canvas }) => {
+    const [director] = visible(
+      await canvas.findAllByRole("link", { name: "Andy Muschietti" }),
+    );
+
+    await expect(director).toHaveAttribute("href", "/details/person/1500004");
+    await expect(
+      await canvas.findByRole("link", { name: /jaeden martell/iu }),
+    ).toHaveAttribute("href", "/details/person/1500001");
   },
 );
 
@@ -490,10 +508,6 @@ CompletedMovie.test(
     ).toBeInTheDocument();
   },
 );
-
-// More Details is on the page twice, beside the overview and below the cast, and one is always hidden
-const visible = (elements: HTMLElement[]) =>
-  elements.filter((element) => element.checkVisibility());
 
 CompletedMovie.test(
   "Shows the file riven pulled for it",
@@ -753,9 +767,23 @@ UnrequestedShow.test(
       await expect(visible(canvas.getAllByText("Last aired"))).toHaveLength(1);
       await expect(visible(canvas.getAllByText("Netflix"))).toHaveLength(1);
       await expect(
-        visible(canvas.getAllByText("Christian Linke, Alex Yee")),
+        visible(canvas.getAllByRole("link", { name: "Christian Linke" })),
       ).toHaveLength(1);
     });
+  },
+);
+
+UnrequestedShow.test(
+  "Links each of the show's creators and cast to their page",
+  async ({ canvas }) => {
+    const [creator] = visible(
+      await canvas.findAllByRole("link", { name: "Alex Yee" }),
+    );
+
+    await expect(creator).toHaveAttribute("href", "/details/person/2140903");
+    await expect(
+      await canvas.findByRole("link", { name: /hailee steinfeld/iu }),
+    ).toHaveAttribute("href", "/details/person/1500102");
   },
 );
 //#endregion

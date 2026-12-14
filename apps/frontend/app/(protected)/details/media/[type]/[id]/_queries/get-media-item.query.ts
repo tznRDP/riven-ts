@@ -89,6 +89,10 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
         id
         name
       }
+      directors {
+        id
+        name
+      }
       mediaItem {
         ... on MediaItem {
           id

@@ -18,6 +18,7 @@ import { MovieCredits } from "../schemas/movie-credits.schema.ts";
 import { MovieDetails } from "../schemas/movie-details.schema.ts";
 import { MovieRecommendations } from "../schemas/movie-recommendations.schema.ts";
 import { MovieSimilarItems } from "../schemas/movie-similar-items.schema.ts";
+import { PersonDetails } from "../schemas/person-details.schema.ts";
 import { SearchMultiResponse } from "../schemas/search-multi.schema.ts";
 import { ShowAggregateCredits } from "../schemas/show-aggregate-credits.schema.ts";
 import { ShowContentRatings } from "../schemas/show-content-ratings.schema.ts";
@@ -170,6 +171,16 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
     });
 
     return ShowDetails.parse(response);
+  }
+
+  public async getPersonDetails(personId: string) {
+    const response = await this.get<unknown>(`person/${personId}`, {
+      params: {
+        append_to_response: "combined_credits",
+      },
+    });
+
+    return PersonDetails.parse(response);
   }
 
   public async getShowExternalIds(showId: string) {
