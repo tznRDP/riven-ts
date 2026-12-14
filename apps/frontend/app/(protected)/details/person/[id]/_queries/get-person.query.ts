@@ -22,6 +22,7 @@ export const GET_PERSON: TypedDocumentNode<
       profileUrl
       backdropUrl
       knownForDepartment
+      profession
       imdbId
       castCount: creditCount(role: cast)
       crewCount: creditCount(role: crew)

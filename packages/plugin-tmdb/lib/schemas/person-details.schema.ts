@@ -40,6 +40,8 @@ export const PersonDetails = z.object({
   place_of_birth: z.string().nullish(),
   profile_path: z.string().nullish(),
   known_for_department: z.string().nullish(),
+  /** 0 not set, 1 female, 2 male, 3 non-binary */
+  gender: z.int().nullish(),
   imdb_id: z.string().nullish(),
   combined_credits: z.object({
     cast: z.array(PersonCastCredit),

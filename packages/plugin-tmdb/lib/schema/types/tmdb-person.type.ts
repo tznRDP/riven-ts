@@ -49,6 +49,13 @@ export class TmdbPerson {
   })
   public knownForDepartment!: string | null;
 
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "What they're best known as, like Actress, Director or Writer. Departments without one word for what they do, like Sound, keep their name.",
+  })
+  public profession!: string | null;
+
   @Field(() => String, { nullable: true })
   public imdbId!: string | null;
 
