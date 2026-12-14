@@ -142,15 +142,9 @@ export function MoreDetailsAside({
         flex h-full flex-col border-l border-foreground/10 pl-8 text-sm
       "
     >
-      <h2
-        className="
-          border-b border-foreground/10 pb-3 text-xs font-semibold
-          tracking-wider text-muted-foreground uppercase
-        "
-      >
-        More Details
-      </h2>
-      {collection && <div className="pt-3">{collection}</div>}
+      {/* Beside the overview it's plain what this is, so only screen readers get a heading */}
+      <h2 className="sr-only">More Details</h2>
+      {collection}
       <div className={cn("grid", second && "grid-cols-2")}>
         {first && (
           <div
