@@ -10,17 +10,50 @@ import { Button } from "#components/_ui/button.tsx";
 import type { ItemImage, Trailer } from "#app/_types/__generated__/graphql.ts";
 
 export interface HeroBannerProps {
+  /** A new backdrop fades in over the one before it */
   backdropUrl: string | null | undefined;
   logo: ItemImage | null;
   trailer: Trailer | null | undefined;
 }
 
+interface BackdropLayer {
+  /** Counts up with each change, so a backdrop that comes round again fades in as a new layer */
+  key: number;
+  url: string;
+}
+
+/**
+ * The backdrop a banner opens with, and the ones it changes to after it. The
+ * first is the banner's own background, as it always was. Each later one is a
+ * layer that fades in over the one before it, which stays underneath until
+ * the next change.
+ */
+function useBackdrops(url: string | null | undefined) {
+  const [backdrops, setBackdrops] = useState<{
+    first: string | null | undefined;
+    layers: BackdropLayer[];
+  }>({ first: url, layers: [] });
+  const { first, layers } = backdrops;
+  const top = layers.at(-1);
+
+  if (url && url !== (top?.url ?? first)) {
+    setBackdrops({
+      first,
+      layers: [...layers.slice(-1), { key: (top?.key ?? 0) + 1, url }],
+    });
+  }
+
+  return backdrops;
+}
+
 /**
  * Details-page hero with a backdrop and logo that can play the YouTube trailer
- * inline. Renders nothing without a backdrop or trailer.
+ * inline. A new backdrop fades in over the one before it. Renders nothing
+ * without a backdrop or trailer.
  */
 export function HeroBanner({ backdropUrl, logo, trailer }: HeroBannerProps) {
   const [isTrailerVisible, setIsTrailerVisible] = useState(false);
+  const backdrops = useBackdrops(backdropUrl);
   const showTrailer = trailer && isTrailerVisible;
 
   if (!backdropUrl && !trailer) {
@@ -48,10 +81,27 @@ export function HeroBanner({ backdropUrl, logo, trailer }: HeroBannerProps) {
               md:p-12
             `,
         )}
+        data-slot="hero-banner"
         style={{
-          backgroundImage: backdropUrl ? `url('${backdropUrl}')` : undefined,
+          backgroundImage:
+            backdropUrl && backdrops.first
+              ? `url('${backdrops.first}')`
+              : undefined,
         }}
       >
+        {backdropUrl &&
+          backdrops.layers.map((layer) => (
+            <div
+              key={layer.key}
+              data-slot="hero-banner-backdrop"
+              className="
+                absolute inset-0 bg-cover bg-center transition-opacity
+                duration-1000 ease-in-out
+                starting:opacity-0
+              "
+              style={{ backgroundImage: `url('${layer.url}')` }}
+            />
+          ))}
         <div
           className="
             absolute inset-0 bg-linear-to-t from-black/90 via-black/40

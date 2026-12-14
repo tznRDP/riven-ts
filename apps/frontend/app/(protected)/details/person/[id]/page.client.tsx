@@ -12,12 +12,15 @@ import { lifeDates } from "./_components/life-dates.ts";
 import { PersonBiography } from "./_components/person-biography.tsx";
 import { toCreditItems } from "./_components/person-credit-items.ts";
 import { PersonCredits } from "./_components/person-credits.tsx";
+import { useRotatingBackdrop } from "./_hooks/use-rotating-backdrop.ts";
 
 import type { FetchCreditsPage } from "./_components/person-credit-items.ts";
 import type { GetPersonQuery } from "./_queries/get-person.query.typegen.ts";
 
 interface PersonPageProps {
   data: GetPersonQuery["tmdbPerson"];
+  /** Their backdrops in the order the banner shows them. Without it, best-known first. */
+  backdrops?: readonly string[] | undefined;
   /** Fetches a further page of the person's credits in one role */
   fetchCreditsPage: FetchCreditsPage;
 }
@@ -31,9 +34,15 @@ const linkClassName = `
 /**
  * A person on TMDB, like an actor or a director: who they are, and the movies
  * and shows they've worked on, newest first, each marked with its state in
- * the library.
+ * the library. The banner goes through the backdrops of what they're best
+ * known for.
  */
-export function PersonPage({ data, fetchCreditsPage }: PersonPageProps) {
+export function PersonPage({
+  data,
+  backdrops = data.backdropUrls,
+  fetchCreditsPage,
+}: PersonPageProps) {
+  const backdropUrl = useRotatingBackdrop(backdrops);
   const { born, died } = lifeDates(
     data.birthday,
     data.deathday,
@@ -45,17 +54,19 @@ export function PersonPage({ data, fetchCreditsPage }: PersonPageProps) {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip">
-      {data.backdropUrl && (
+      {backdropUrl && (
         <BackdropBackground
           image={
             <Image
+              // A new image, so each backdrop fades in like the first
+              key={backdropUrl}
               alt=""
               className="
                 size-full object-cover opacity-30 blur-3xl transition-opacity
                 duration-1000 ease-[easeOutCubic]
                 starting:opacity-0
               "
-              src={data.backdropUrl}
+              src={backdropUrl}
               loading="lazy"
               fill
             />
@@ -64,8 +75,8 @@ export function PersonPage({ data, fetchCreditsPage }: PersonPageProps) {
       )}
 
       <div className="z-10 mx-auto flex size-full max-w-600 flex-col">
-        {/* The backdrop of what they're best known for */}
-        <HeroBanner backdropUrl={data.backdropUrl} logo={null} trailer={null} />
+        {/* The backdrops of what they're best known for, one at a time */}
+        <HeroBanner backdropUrl={backdropUrl} logo={null} trailer={null} />
         <div
           className="
             px-8 pb-24

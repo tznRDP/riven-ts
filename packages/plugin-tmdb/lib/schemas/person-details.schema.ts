@@ -14,18 +14,23 @@ const CreditedItem = z.object({
   release_date: z.string().nullish(),
   first_air_date: z.string().nullish(),
   vote_count: z.number().nullish(),
+  /** How many episodes of a show they're in */
+  episode_count: z.number().nullish(),
 });
 
 export type CreditedItem = z.infer<typeof CreditedItem>;
 
 export const PersonCastCredit = CreditedItem.extend({
   character: z.string().nullish(),
+  /** Where they're billed in a movie's cast, from 0 for the first name */
+  order: z.number().nullish(),
 });
 
 export type PersonCastCredit = z.infer<typeof PersonCastCredit>;
 
 const PersonCrewCredit = CreditedItem.extend({
   job: z.string().nullish(),
+  department: z.string().nullish(),
 });
 
 /**

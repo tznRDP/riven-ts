@@ -36,12 +36,11 @@ export class TmdbPerson {
   @Field(() => String, { nullable: true })
   public profileUrl!: string | null;
 
-  @Field(() => String, {
-    nullable: true,
+  @Field(() => [String], {
     description:
-      "The backdrop of the movie or show they're best known for: the one in their credits with the most votes on TMDB.",
+      "Backdrops of up to five movies and shows they're best known for, best first: their parts with the most votes on TMDB, leaving out appearances as themselves, guest spots on shows, small parts in movies and work outside what they're known for.",
   })
-  public backdropUrl!: string | null;
+  public backdropUrls!: string[];
 
   @Field(() => String, {
     nullable: true,
