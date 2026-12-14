@@ -9,7 +9,7 @@ import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
-import { isShownRelease } from "./more-details.ts";
+import { shownReleaseDates } from "./more-details.ts";
 import { PackSourceFile } from "./source-file/pack-source-file.tsx";
 import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
 import { SourceFile } from "./source-file/source-file.tsx";
@@ -20,6 +20,9 @@ import type {
   MediaEntry,
   Stream,
   TmdbCollection,
+  TmdbIndexerData,
+  TmdbNetwork,
+  TmdbNextEpisode,
   TmdbReleaseDate,
 } from "#app/_types/__generated__/graphql.ts";
 
@@ -43,6 +46,16 @@ interface ItemMetadataProps {
       TmdbCollection,
       "__typename" | "id" | "name" | "backdropUrl"
     > | null;
+    /** Details only shows have: how it's airing, where, and who made it */
+    showStatus?: TmdbIndexerData["showStatus"];
+    firstAirDate?: TmdbIndexerData["firstAirDate"];
+    lastAirDate?: TmdbIndexerData["lastAirDate"];
+    nextEpisode?: Pick<
+      TmdbNextEpisode,
+      "__typename" | "seasonNumber" | "episodeNumber" | "airDate"
+    > | null;
+    networks?: Pick<TmdbNetwork, "__typename" | "id" | "name">[] | null;
+    createdBy?: TmdbIndexerData["createdBy"];
     /**
      * The item in riven's library, with the file riven pulled for it, if any.
      * A show riven grabbed in one release has that release, but no file.
@@ -65,7 +78,7 @@ interface ItemMetadataProps {
 
 export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
   const details = {
-    releaseDates: data.releaseDates?.filter(isShownRelease) ?? [],
+    releaseDates: shownReleaseDates(data.releaseDates ?? []),
     budget: data.budget ?? null,
     revenue: data.revenue ?? null,
     originCountry: data.originCountry ?? [],
@@ -74,6 +87,14 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     homepage: data.homepage ?? null,
     imdbId: data.imdbId ?? null,
     externalLinks: [],
+    showStatus: data.showStatus ?? null,
+    airDates: {
+      firstAired: data.firstAirDate ?? null,
+      lastAired: data.lastAirDate ?? null,
+      nextEpisode: data.nextEpisode ?? null,
+    },
+    networks: data.networks ?? [],
+    createdBy: data.createdBy ?? [],
   };
 
   const { mediaItem } = data;

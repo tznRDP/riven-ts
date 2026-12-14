@@ -1,6 +1,8 @@
+import { Settings } from "@repo/util-plugin-sdk/helpers/dates";
+
 import { HttpResponse, http } from "msw/http";
 import assert from "node:assert";
-import { expect } from "vitest";
+import { expect, onTestFinished } from "vitest";
 
 import { it } from "../../__tests__/tmdb.test-context.ts";
 
@@ -14,34 +16,36 @@ const findHandler = http.get("**/find/81189", ({ request }) => {
   return HttpResponse.json({ tv_results: [{ id: 1396 }] });
 });
 
+const breakingBad = {
+  id: 1396,
+  name: "Breaking Bad",
+  overview: "A chemistry teacher turned drug manufacturer.",
+  backdrop_path: "/backdrop.jpg",
+  poster_path: "/poster.jpg",
+  original_language: "en",
+  first_air_date: "2008-01-20",
+  episode_run_time: [],
+  last_episode_to_air: { runtime: 56 },
+  genres: [{ id: 18, name: "Drama" }],
+  homepage: "",
+  status: "Ended",
+  origin_country: ["US"],
+  production_companies: [
+    {
+      id: 11_073,
+      name: "Sony Pictures Television",
+      logo_path: null,
+      origin_country: "US",
+    },
+  ],
+  spoken_languages: [
+    { english_name: "English", iso_639_1: "en", name: "English" },
+  ],
+  external_ids: { imdb_id: "tt0903747", tvdb_id: 81_189 },
+};
+
 const detailsHandler = http.get("**/tv/1396", () =>
-  HttpResponse.json({
-    id: 1396,
-    name: "Breaking Bad",
-    overview: "A chemistry teacher turned drug manufacturer.",
-    backdrop_path: "/backdrop.jpg",
-    poster_path: "/poster.jpg",
-    original_language: "en",
-    first_air_date: "2008-01-20",
-    episode_run_time: [],
-    last_episode_to_air: { runtime: 56 },
-    genres: [{ id: 18, name: "Drama" }],
-    homepage: "",
-    status: "Ended",
-    origin_country: ["US"],
-    production_companies: [
-      {
-        id: 11_073,
-        name: "Sony Pictures Television",
-        logo_path: null,
-        origin_country: "US",
-      },
-    ],
-    spoken_languages: [
-      { english_name: "English", iso_639_1: "en", name: "English" },
-    ],
-    external_ids: { imdb_id: "tt0903747", tvdb_id: 81_189 },
-  }),
+  HttpResponse.json(breakingBad),
 );
 
 it("looks up a show by its TVDB ID", async ({
@@ -99,6 +103,107 @@ it("looks up a show by its TVDB ID", async ({
     genres: [{ name: "Drama" }],
     tmdbId: "1396",
     tvdbId: "81189",
+  });
+});
+
+const showDetailsQuery = `
+  query TmdbShowDetails {
+    tmdbItem(id: "81189", type: show) {
+      ... on TmdbIndexerData {
+        showStatus
+        firstAirDate
+        lastAirDate
+        nextEpisode {
+          seasonNumber
+          episodeNumber
+          airDate
+        }
+        networks {
+          id
+          name
+        }
+        createdBy
+      }
+    }
+  }
+`;
+
+it("gives a show's status, air dates, networks and creators", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  // East of UTC, where a date parsed in the server's time zone lands on the day before
+  const { defaultZone } = Settings;
+
+  Settings.defaultZone = "Europe/Stockholm";
+
+  onTestFinished(() => {
+    Settings.defaultZone = defaultZone;
+  });
+
+  server.use(
+    findHandler,
+    http.get("**/tv/1396", () =>
+      HttpResponse.json({
+        ...breakingBad,
+        status: "Returning Series",
+        last_air_date: "2013-08-11",
+        next_episode_to_air: {
+          air_date: "2013-08-18",
+          season_number: 5,
+          episode_number: 15,
+        },
+        networks: [{ id: 174, name: "AMC", logo_path: "/amc.png" }],
+        created_by: [{ id: 66_633, name: "Vince Gilligan" }],
+      }),
+    ),
+  );
+
+  const { body } = await gqlServer.executeOperation(
+    { query: showDetailsQuery },
+    { contextValue: gqlContext },
+  );
+
+  assert.ok(body.kind === "single");
+
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.["tmdbItem"])).toStrictEqual({
+    showStatus: "Returning Series",
+    firstAirDate: "2008-01-20T00:00:00.000Z",
+    lastAirDate: "2013-08-11T00:00:00.000Z",
+    nextEpisode: {
+      seasonNumber: 5,
+      episodeNumber: 15,
+      airDate: "2013-08-18T00:00:00.000Z",
+    },
+    networks: [{ id: "174", name: "AMC" }],
+    createdBy: ["Vince Gilligan"],
+  });
+});
+
+it("leaves out what TMDB doesn't give for a show", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  server.use(findHandler, detailsHandler);
+
+  const { body } = await gqlServer.executeOperation(
+    { query: showDetailsQuery },
+    { contextValue: gqlContext },
+  );
+
+  assert.ok(body.kind === "single");
+
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.["tmdbItem"])).toStrictEqual({
+    showStatus: "Ended",
+    firstAirDate: "2008-01-20T00:00:00.000Z",
+    lastAirDate: null,
+    nextEpisode: null,
+    networks: [],
+    createdBy: [],
   });
 });
 

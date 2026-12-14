@@ -72,6 +72,20 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
         name
         backdropUrl
       }
+      # Shows only: how it's airing, where, and who made it
+      showStatus
+      firstAirDate
+      lastAirDate
+      nextEpisode {
+        seasonNumber
+        episodeNumber
+        airDate
+      }
+      networks {
+        id
+        name
+      }
+      createdBy
       mediaItem {
         ... on MediaItem {
           id
