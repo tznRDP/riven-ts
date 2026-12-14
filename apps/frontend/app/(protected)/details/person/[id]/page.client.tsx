@@ -39,7 +39,7 @@ export function PersonPage({ data, fetchCreditsPage }: PersonPageProps) {
     data.deathday,
     DateTime.now(),
   );
-  const facts = [data.knownForDepartment, born, data.placeOfBirth, died].filter(
+  const facts = [data.profession, born, data.placeOfBirth, died].filter(
     (fact): fact is string => Boolean(fact),
   );
 

@@ -79,6 +79,7 @@ export const haileeSteinfeld: Person = {
   backdropUrl:
     "https://image.tmdb.org/t/p/original/sYXLeu5usz6yEz0k00FYvtEdodD.jpg",
   knownForDepartment: "Acting",
+  profession: "Actress",
   imdbId: `nm${vi.tmdbId.toString()}`,
   castCount: 13,
   crewCount: 1,
@@ -119,6 +120,7 @@ export const christianLinke: Person = {
   backdropUrl:
     "https://image.tmdb.org/t/p/original/sYXLeu5usz6yEz0k00FYvtEdodD.jpg",
   knownForDepartment: "Writing",
+  profession: "Writer",
   imdbId: null,
   castCount: 0,
   crewCount: 1,

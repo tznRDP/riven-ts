@@ -32,6 +32,7 @@ const bryanCranston = {
   place_of_birth: "Hollywood, California, USA",
   profile_path: "/cranston.jpg",
   known_for_department: "Acting",
+  gender: 2,
   imdb_id: "nm0186505",
   combined_credits: {
     cast: [
@@ -105,6 +106,7 @@ it("looks up a person's profile", async ({ gqlContext, gqlServer, server }) => {
             profileUrl
             backdropUrl
             knownForDepartment
+            profession
             imdbId
           }
         }
@@ -128,6 +130,7 @@ it("looks up a person's profile", async ({ gqlContext, gqlServer, server }) => {
       // From what they're best known for, rather than a talk show they were on
       backdropUrl: "https://image.tmdb.org/t/p/original/breaking-bad.jpg",
       knownForDepartment: "Acting",
+      profession: "Actor",
       imdbId: "nm0186505",
     },
   );

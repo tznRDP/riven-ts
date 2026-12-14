@@ -30,7 +30,7 @@ const meta = preview.meta({
 export const Default = meta.story();
 
 Default.test(
-  "Shows who the person is, and how old they are",
+  "Shows who the person is, what they're known as, and how old they are",
   async ({ canvas }) => {
     await expect(
       canvas.getByRole("heading", { level: 1, name: "Hailee Steinfeld" }),
@@ -38,7 +38,7 @@ Default.test(
     await expect(
       canvas.getByText(/^Born 11 Dec 1996 \(age \d+\)$/u).parentElement,
     ).toHaveTextContent(
-      /^Acting•Born 11 Dec 1996 \(age \d+\)•Los Angeles, California, USA$/u,
+      /^Actress•Born 11 Dec 1996 \(age \d+\)•Los Angeles, California, USA$/u,
     );
     await expect(canvas.getByText(/an American actress/u)).toBeVisible();
   },
@@ -82,6 +82,7 @@ BehindTheCamera.test(
     await expect(
       canvas.getByRole("heading", { level: 1, name: "Christian Linke" }),
     ).toBeVisible();
+    await expect(canvas.getByText("Writer")).toBeVisible();
     await expect(canvas.queryByText(/^Born/u)).not.toBeInTheDocument();
     await expect(
       canvas.queryByRole("link", { name: "IMDb" }),

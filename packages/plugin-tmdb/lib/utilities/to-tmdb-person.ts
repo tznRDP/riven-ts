@@ -26,6 +26,36 @@ function bestKnownBackdrop({ combined_credits: credits }: PersonDetails) {
   return formatImageUrl(bestKnown?.backdrop_path, "backdrop");
 }
 
+/** What someone is called in each of TMDB's departments that has one word for it, apart from Acting */
+const professions = new Map([
+  ["Directing", "Director"],
+  ["Writing", "Writer"],
+  ["Production", "Producer"],
+  ["Editing", "Editor"],
+  ["Creator", "Creator"],
+]);
+
+/** TMDB's gender for women */
+const female = 1;
+
+/**
+ * What someone is best known as, from the department they're best known
+ * for: Actress or Actor, Director, Writer... A department without one word,
+ * like Sound, keeps its name.
+ */
+function professionOf({
+  known_for_department: department,
+  gender,
+}: PersonDetails) {
+  const known = orNull(department);
+
+  if (known === "Acting") {
+    return gender === female ? "Actress" : "Actor";
+  }
+
+  return known && (professions.get(known) ?? known);
+}
+
 export function toTmdbPerson(details: PersonDetails): TmdbPerson {
   return {
     id: details.id.toString(),
@@ -37,6 +67,7 @@ export function toTmdbPerson(details: PersonDetails): TmdbPerson {
     profileUrl: formatImageUrl(details.profile_path, "profile", "w632"),
     backdropUrl: bestKnownBackdrop(details),
     knownForDepartment: orNull(details.known_for_department),
+    profession: professionOf(details),
     imdbId: orNull(details.imdb_id),
     details,
   };
