@@ -9,6 +9,7 @@ import {
   noneListed,
   releaseTypes,
 } from "./more-details.ts";
+import { PeopleLinks } from "./people-links.tsx";
 
 import type { MoreDetailsPanelProps } from "./more-details-panel.tsx";
 import type { ReactNode } from "react";
@@ -65,6 +66,7 @@ export function MoreDetailsAside({
   airDates,
   networks = noneListed,
   createdBy = noneListed,
+  directors = noneListed,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const airRows = airDates ? airDateRows(airDates) : [];
@@ -163,15 +165,23 @@ export function MoreDetailsAside({
   const creators = createdBy.length > 0 && (
     <dl key="creators" className="py-3">
       <Row label="Created by">
-        {createdBy.map(({ name }) => name).join(", ")}
+        <PeopleLinks people={createdBy} />
       </Row>
     </dl>
   );
 
-  // When it came out and what it cost, or how a show airs and who created it, on the left; where it's
-  // from, who made it and where it airs on the right. With nothing for the left, the right's groups get
-  // a column each.
-  const when = [dates, money, airing, creators].filter(Boolean);
+  const directing = directors.length > 0 && (
+    <dl key="directing" className="py-3">
+      <Row label="Directed by">
+        <PeopleLinks people={directors} />
+      </Row>
+    </dl>
+  );
+
+  // When it came out, what it cost and who directed it, or how a show airs and who created it, on the
+  // left; where it's from, who made it and where it airs on the right. With nothing for the left, the
+  // right's groups get a column each.
+  const when = [dates, money, directing, airing, creators].filter(Boolean);
   const where = [place, makers, airsOn].filter(Boolean);
   const [first, second] = (
     when.length > 0 ? [when, where] : [where.slice(0, 1), where.slice(1)]

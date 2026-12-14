@@ -34,8 +34,24 @@ export const Movie = meta.story({
     homepage: unrequestedMovie.homepage ?? null,
     imdbId: unrequestedMovie.imdbId ?? null,
     externalLinks: [],
+    directors: unrequestedMovie.directors ?? [],
   },
 });
+
+Movie.test(
+  "Lists who directed the movie under what it cost, linking to them",
+  async ({ canvas }) => {
+    const revenue = canvas.getByText("Revenue");
+    const directedBy = canvas.getByText("Directed by");
+
+    await expect(directedBy.getBoundingClientRect().top).toBeGreaterThan(
+      revenue.getBoundingClientRect().bottom,
+    );
+    await expect(
+      canvas.getByRole("link", { name: "Andy Muschietti" }),
+    ).toHaveAttribute("href", "/details/person/1500004");
+  },
+);
 
 Movie.test(
   "Shows each detail next to its label, with amounts in whole dollars",
@@ -119,9 +135,19 @@ Show.test(
     await expect(canvas.getByText("First aired")).toBeVisible();
     await expect(canvas.getByText("Last aired")).toBeVisible();
     await expect(canvas.getByText("Netflix")).toBeVisible();
-    await expect(canvas.getByText("Christian Linke, Alex Yee")).toBeVisible();
+    await expect(
+      canvas.getByText("Created by").nextElementSibling,
+    ).toHaveTextContent("Christian Linke, Alex Yee");
   },
 );
+
+Show.test("Links each creator to their page", async ({ canvas }) => {
+  await expect(
+    canvas
+      .getAllByRole("link", { name: /^(?:christian linke|alex yee)$/iu })
+      .map((link) => link.getAttribute("href")),
+  ).toStrictEqual(["/details/person/2140902", "/details/person/2140903"]);
+});
 
 Show.test(
   "Says Network for a show on one, and puts it under who made the show",
