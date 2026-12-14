@@ -3,9 +3,13 @@ import { cn } from "cn";
 import { providerName } from "./release-tags.ts";
 
 export interface SourceFileProps {
-  /** The file's name as riven got it. */
+  /** What it's called above the name: `Source file`, or `Source` for a pack. */
+  label?: string;
+  /** The file's name as riven got it, or a pack's release name. */
   filename: string;
-  /** The file's size, in `units`. */
+  /** How many files a pack gave the item's episodes. */
+  fileCount?: number;
+  /** The file's size, in `units`; for a pack, its files' total. */
   size: number;
   /** The units riven gave the size in, like `GiB`. */
   units: string;
@@ -24,10 +28,13 @@ export interface SourceFileProps {
 
 /**
  * The file riven pulled for an item: its name and size, tags for the release
- * it came from, and the debrid service it came through.
+ * it came from, and the debrid service it came through. For a show or season
+ * riven grabbed in one release (a pack), the release and its files instead.
  */
 export function SourceFile({
+  label = "Source file",
   filename,
+  fileCount,
   size,
   units,
   provider,
@@ -40,6 +47,8 @@ export function SourceFile({
   // Below the cast everything lines up on the left, so the size joins the rest
   const meta = [
     inSection && fileSize,
+    fileCount !== undefined &&
+      `${fileCount.toString()} ${fileCount === 1 ? "file" : "files"}`,
     group,
     provider && `via ${providerName(provider)}`,
   ].filter(Boolean);
@@ -53,7 +62,7 @@ export function SourceFile({
             inSection && "text-xs font-semibold tracking-wider uppercase",
           )}
         >
-          Source file
+          {label}
         </span>
         {!inSection && (
           <span className="text-foreground tabular-nums">{fileSize}</span>

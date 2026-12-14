@@ -67,6 +67,11 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
         type
         date
       }
+      collection {
+        id
+        name
+        backdropUrl
+      }
       mediaItem {
         ... on MediaItem {
           id

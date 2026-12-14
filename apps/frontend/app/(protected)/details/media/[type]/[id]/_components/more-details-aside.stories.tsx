@@ -6,7 +6,9 @@ import {
   unrequestedMovie,
   unrequestedShow,
 } from "../media-details.fixtures.ts";
+import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside.tsx";
+import { isShownRelease } from "./more-details.ts";
 
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / MoreDetailsAside",
@@ -23,7 +25,7 @@ const meta = preview.meta({
 
 export const Movie = meta.story({
   args: {
-    releaseDates: unrequestedMovie.releaseDates ?? [],
+    releaseDates: unrequestedMovie.releaseDates?.filter(isShownRelease) ?? [],
     budget: unrequestedMovie.budget ?? null,
     revenue: unrequestedMovie.revenue ?? null,
     originCountry: unrequestedMovie.originCountry ?? [],
@@ -60,6 +62,30 @@ Movie.test(
       "href",
       `https://www.imdb.com/title/${args.imdbId}/parentalguide/`,
     );
+  },
+);
+
+// A movie in a TMDB collection gets a link to it at the top
+export const MovieInACollection = Movie.extend({
+  args: {
+    collection: unrequestedMovie.collection && (
+      <CollectionBanner {...unrequestedMovie.collection} />
+    ),
+  },
+});
+
+MovieInACollection.test(
+  "Fits the link to its collection in as well",
+  async ({ canvas, canvasElement }) => {
+    const column = canvasElement.querySelector("section");
+
+    expect.assert(column);
+
+    await expect(
+      canvas.getByRole("link", { name: /it collection/iu }),
+    ).toBeVisible();
+    // Nothing spills out of the room the column has beside the poster
+    await expect(column.scrollHeight).toBeLessThanOrEqual(column.clientHeight);
   },
 );
 

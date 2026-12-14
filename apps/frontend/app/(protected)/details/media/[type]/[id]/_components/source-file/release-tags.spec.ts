@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 
-import { providerName, releaseGroup, releaseTags } from "./release-tags.ts";
+import {
+  providerName,
+  releaseGroup,
+  releaseName,
+  releaseTags,
+} from "./release-tags.ts";
 
 it("lists a release's resolution, quality, codec, bit depth, HDR and audio", () => {
   expect(
@@ -62,4 +67,17 @@ it.for([
   ["somedebrid", "somedebrid"],
 ] as const)("writes the %s provider as %s", ([provider, expected]) => {
   expect(providerName(provider)).toBe(expected);
+});
+
+it("names a release as its torrent is called", () => {
+  expect(
+    releaseName({
+      rawTitle:
+        "Ms.Marvel.S01.2160p.DSNP.WEB-DL.x265.10bit.HDR.DDP5.1.Atmos-KOGi[rartv]",
+    }),
+  ).toBe(
+    "Ms.Marvel.S01.2160p.DSNP.WEB-DL.x265.10bit.HDR.DDP5.1.Atmos-KOGi[rartv]",
+  );
+  expect(releaseName({})).toBeUndefined();
+  expect(releaseName(undefined)).toBeUndefined();
 });

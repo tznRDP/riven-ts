@@ -50,6 +50,7 @@ export function MoreDetailsAside({
   imdbId,
   externalLinks,
   source,
+  collection,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const languages =
@@ -141,14 +142,9 @@ export function MoreDetailsAside({
         flex h-full flex-col border-l border-foreground/10 pl-8 text-sm
       "
     >
-      <h2
-        className="
-          border-b border-foreground/10 pb-3 text-xs font-semibold
-          tracking-wider text-muted-foreground uppercase
-        "
-      >
-        More Details
-      </h2>
+      {/* Beside the overview it's plain what this is, so only screen readers get a heading */}
+      <h2 className="sr-only">More Details</h2>
+      {collection}
       <div className={cn("grid", second && "grid-cols-2")}>
         {first && (
           <div
@@ -172,7 +168,15 @@ export function MoreDetailsAside({
         )}
       </div>
       {source && (
-        <div className="border-t border-foreground/10 py-3">{source}</div>
+        // Hidden if a show's pack turns out to have no files, so no empty strip is left
+        <div
+          className="
+            border-t border-foreground/10 py-3
+            empty:hidden
+          "
+        >
+          {source}
+        </div>
       )}
       {hasLinks && (
         <div

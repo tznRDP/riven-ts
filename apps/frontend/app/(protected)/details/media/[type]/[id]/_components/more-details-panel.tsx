@@ -8,15 +8,16 @@ import { findDuplicateCompanyNames, releaseTypes } from "./more-details.ts";
 import type {
   SpokenLanguage,
   ProductionCompany,
-  TmdbReleaseDate,
 } from "#app/_types/__generated__/graphql.ts";
+import type { ShownReleaseDate } from "./more-details.ts";
 import type { ReactNode } from "react";
 
 export interface MoreDetailsPanelProps {
   /**
-   * When the movie comes out in each way, oldest first. Shows have none.
+   * When the movie comes out in cinemas, digitally and on disc, oldest
+   * first. Shows have none.
    */
-  releaseDates: Pick<TmdbReleaseDate, "__typename" | "type" | "date">[];
+  releaseDates: ShownReleaseDate[];
   budget?: number | null;
   revenue?: number | null;
   originCountry: string[];
@@ -27,6 +28,8 @@ export interface MoreDetailsPanelProps {
   externalLinks: { key: string; label: string; url: string }[];
   /** The file riven pulled for the item, if it has one. */
   source?: ReactNode;
+  /** A link to the collection the movie is part of, if it is in one. */
+  collection?: ReactNode;
 }
 
 export function MoreDetailsPanel({
@@ -40,6 +43,7 @@ export function MoreDetailsPanel({
   imdbId,
   externalLinks,
   source,
+  collection,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
 
@@ -47,6 +51,7 @@ export function MoreDetailsPanel({
     <div className="min-w-0 flex-1">
       <SectionHeading title="More Details" />
       <div className="flex flex-col gap-6 text-sm">
+        {collection && <div className="max-w-xl">{collection}</div>}
         {releaseDates.length > 0 && (
           <div className="flex flex-col gap-2">
             <span

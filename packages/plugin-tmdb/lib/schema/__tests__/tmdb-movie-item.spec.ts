@@ -121,3 +121,82 @@ it("defaults the details TMDB omits", async ({
     genres: [],
   });
 });
+
+const movieOriginQuery = `
+  query TmdbMovieOrigin {
+    tmdbItem(id: 603) {
+      originCountry
+      collection {
+        id
+        name
+        posterUrl
+        backdropUrl
+      }
+    }
+  }
+`;
+
+it("gives a movie its origin country and the collection it's in", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  server.use(
+    http.get("https://api.themoviedb.org/3/movie/603", () =>
+      HttpResponse.json({
+        id: 603,
+        genres: [],
+        origin_country: ["US"],
+        belongs_to_collection: {
+          id: 2344,
+          name: "The Matrix Collection",
+          poster_path: "/collection-poster.jpg",
+          backdrop_path: null,
+        },
+      }),
+    ),
+  );
+
+  const { body } = await gqlServer.executeOperation<{
+    tmdbItem: TmdbIndexerData;
+  }>({ query: movieOriginQuery }, { contextValue: gqlContext });
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.tmdbItem)).toStrictEqual({
+    originCountry: ["US"],
+    collection: {
+      id: "2344",
+      name: "The Matrix Collection",
+      posterUrl: "https://image.tmdb.org/t/p/original/collection-poster.jpg",
+      backdropUrl: null,
+    },
+  });
+});
+
+it("leaves out a collection TMDB describes some other way", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  server.use(
+    http.get("https://api.themoviedb.org/3/movie/603", () =>
+      HttpResponse.json({
+        id: 603,
+        genres: [],
+        belongs_to_collection: { id: "not a number" },
+      }),
+    ),
+  );
+
+  const { body } = await gqlServer.executeOperation<{
+    tmdbItem: TmdbIndexerData;
+  }>({ query: movieOriginQuery }, { contextValue: gqlContext });
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.tmdbItem)).toStrictEqual({
+    originCountry: null,
+    collection: null,
+  });
+});

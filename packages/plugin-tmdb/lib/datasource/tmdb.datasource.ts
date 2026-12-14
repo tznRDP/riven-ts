@@ -4,17 +4,18 @@ import { Duration } from "@repo/util-plugin-sdk/helpers/dates";
 import { findById200Schema } from "../__generated__/zod/findByIdSchema.ts";
 import { genreMovieList200Schema } from "../__generated__/zod/genreMovieListSchema.ts";
 import { movieAlternativeTitles200Schema } from "../__generated__/zod/movieAlternativeTitlesSchema.ts";
-import { movieDetails200Schema } from "../__generated__/zod/movieDetailsSchema.ts";
 import { movieExternalIds200Schema } from "../__generated__/zod/movieExternalIdsSchema.ts";
 import { movieNowPlayingList200Schema } from "../__generated__/zod/movieNowPlayingListSchema.ts";
 import { movieReleaseDates200Schema } from "../__generated__/zod/movieReleaseDatesSchema.ts";
 import { trendingMovies200Schema } from "../__generated__/zod/trendingMoviesSchema.ts";
+import { CollectionDetails } from "../schemas/collection-details.schema.ts";
 import { EpisodeCredits } from "../schemas/episode-credits.schema.ts";
 import { FindEpisodesByExternalId } from "../schemas/find-episodes-by-external-id.schema.ts";
 import { FindShowsByExternalId } from "../schemas/find-shows-by-external-id.schema.ts";
 import { MediaImages } from "../schemas/media-images.schema.ts";
 import { MediaVideos } from "../schemas/media-videos.schema.ts";
 import { MovieCredits } from "../schemas/movie-credits.schema.ts";
+import { MovieDetails } from "../schemas/movie-details.schema.ts";
 import { MovieRecommendations } from "../schemas/movie-recommendations.schema.ts";
 import { MovieSimilarItems } from "../schemas/movie-similar-items.schema.ts";
 import { SearchMultiResponse } from "../schemas/search-multi.schema.ts";
@@ -144,7 +145,13 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
   public async getMovieDetails(movieId: string) {
     const response = await this.get<unknown>(`movie/${movieId}`);
 
-    return movieDetails200Schema.parse(response);
+    return MovieDetails.parse(response);
+  }
+
+  public async getCollectionDetails(collectionId: string) {
+    const response = await this.get<unknown>(`collection/${collectionId}`);
+
+    return CollectionDetails.parse(response);
   }
 
   public async getMovieAlternativeTitles(movieId: string) {
