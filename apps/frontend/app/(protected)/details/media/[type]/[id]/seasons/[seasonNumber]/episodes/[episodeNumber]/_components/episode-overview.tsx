@@ -34,6 +34,7 @@ export function EpisodeOverview({ show, episode }: EpisodeOverviewProps) {
       className="
         grid grid-cols-1 gap-4
         lg:grid-cols-[auto_1fr] lg:gap-6
+        details-wide:grid-cols-[auto_minmax(0,1fr)_auto]
       "
     >
       <div
@@ -171,10 +172,22 @@ export function EpisodeOverview({ show, episode }: EpisodeOverviewProps) {
               showId={show.id}
               seasonNumber={episode.seasonNumber}
               episodeNumber={episode.number}
+              variant="section"
             />
           </Suspense>
         </ErrorFallback>
       </div>
+      {/* On a wide screen the file moves beside the overview, as a movie's More Details does */}
+      <ErrorFallback message="Failed to load the episode's source file.">
+        <Suspense fallback={null}>
+          <EpisodeSourceFile
+            showId={show.id}
+            seasonNumber={episode.seasonNumber}
+            episodeNumber={episode.number}
+            variant="aside"
+          />
+        </Suspense>
+      </ErrorFallback>
     </div>
   );
 }
