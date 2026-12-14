@@ -76,8 +76,12 @@ export const haileeSteinfeld: Person = {
   placeOfBirth: "Los Angeles, California, USA",
   profileUrl:
     "https://artworks.thetvdb.com/banners/v4/actor/327453/photo/673b757403cbb.jpg",
-  backdropUrl:
+  // Arcane's, then two backdrops the stories have copies of, standing in for her other parts
+  backdropUrls: [
     "https://image.tmdb.org/t/p/original/sYXLeu5usz6yEz0k00FYvtEdodD.jpg",
+    "https://image.tmdb.org/t/p/original/qVGpxnjrGlHaSTCqTQI6viBDSfp.jpg",
+    "https://image.tmdb.org/t/p/original/1CIaRYKf3zg2Xyce1CSfCMg2Vfw.jpg",
+  ],
   knownForDepartment: "Acting",
   profession: "Actress",
   imdbId: `nm${vi.tmdbId.toString()}`,
@@ -117,8 +121,9 @@ export const christianLinke: Person = {
   deathday: null,
   placeOfBirth: null,
   profileUrl: null,
-  backdropUrl:
+  backdropUrls: [
     "https://image.tmdb.org/t/p/original/sYXLeu5usz6yEz0k00FYvtEdodD.jpg",
+  ],
   knownForDepartment: "Writing",
   profession: "Writer",
   imdbId: null,
