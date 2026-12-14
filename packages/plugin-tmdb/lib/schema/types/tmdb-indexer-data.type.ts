@@ -3,6 +3,8 @@ import { IndexerData } from "@repo/util-plugin-sdk/dto/types/indexer-data.type";
 
 import { Field, ID, ObjectType } from "type-graphql";
 
+import { TmdbCollection } from "./tmdb-collection.type.ts";
+
 import type { IndexerDataStatus } from "@repo/util-plugin-sdk/dto/enums/indexer-data-status.enum";
 import type { MediaItemType } from "@repo/util-plugin-sdk/dto/enums/media-item-type.enum";
 import type { Genre } from "@repo/util-plugin-sdk/dto/types/genre.type";
@@ -87,4 +89,11 @@ export class TmdbIndexerData
   public productionCompanies?: ProductionCompany[] | null;
 
   public originCountry?: string[] | null;
+
+  @Field(() => TmdbCollection, {
+    nullable: true,
+    description:
+      "The collection a movie is part of, when looked up on its own. Shows are never in one.",
+  })
+  public collection?: TmdbCollection | null;
 }

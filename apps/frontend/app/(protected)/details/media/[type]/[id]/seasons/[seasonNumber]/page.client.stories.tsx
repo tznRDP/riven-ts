@@ -4,10 +4,11 @@ import { expect, waitFor, within } from "storybook/test";
 import preview from "#.storybook/preview.tsx";
 import { GET_ITEM_SEASONS } from "#app/(protected)/details/media/[type]/[id]/_components/item-seasons/_queries/get-item-seasons.query.ts";
 import { api } from "#mocks/graphql.ts";
+import { createPackSourceHandler } from "#mocks/handlers/pack-source.handler.ts";
 import { createSeasonStateHandlers } from "#mocks/handlers/season-state.handler.ts";
 
 import { SeasonDetailsPage } from "./page.client.tsx";
-import { season, show } from "./season.fixtures.ts";
+import { episodeSource, season, show } from "./season.fixtures.ts";
 
 import type { MockedSeasonState } from "#mocks/handlers/season-state.handler.ts";
 
@@ -137,6 +138,121 @@ EpisodeStateChanged.test(
       await expect(
         canvas.getAllByRole("status", { name: /^completed$/iu }),
       ).toHaveLength(4);
+    });
+  },
+);
+
+/**
+ * The elements on show: the page has a copy of the source for beside the
+ * overview and one for under it, and hides one of them.
+ */
+const visible = (elements: HTMLElement[]) =>
+  elements.filter((element) => element.checkVisibility());
+
+const createCompletedSeasonState = (): MockedSeasonState => {
+  const seasonState = createIndexedSeasonState();
+
+  for (const episode of seasonState.episodes.values()) {
+    episode.state = "completed";
+  }
+
+  return { ...seasonState, state: "completed" };
+};
+
+/**
+ * The season as riven grabbed it in the pack from `episodeSource`, with a
+ * 2.1 GiB file for each episode.
+ */
+const toSeasonPack = ({ id, episodes }: MockedSeasonState) => ({
+  __typename: "Season" as const,
+  id,
+  activeStream: episodeSource.activeStream,
+  episodes: [...episodes].map(([number, episode]) => ({
+    __typename: "Episode" as const,
+    id: episode.id,
+    activeStream: episodeSource.activeStream,
+    mediaEntries: [
+      {
+        __typename: "MediaEntry" as const,
+        id: `episode-${number.toString()}-file`,
+        fileSize: {
+          __typename: "FileSize" as const,
+          size: Math.round(2.1 * 1024 ** 3),
+        },
+        provider: "torbox",
+      },
+    ],
+  })),
+});
+
+export const CompletedFromAPack = meta.story({
+  beforeEach({ msw }) {
+    const seasonState = createCompletedSeasonState();
+
+    msw.use(...createSeasonStateHandlers(seasonState));
+    msw.use(createPackSourceHandler([toSeasonPack(seasonState)]));
+  },
+});
+
+CompletedFromAPack.test(
+  "Shows the pack riven grabbed the season in",
+  async ({ canvas }) => {
+    // Retried, as the pack loads after the page
+    await waitFor(async () => {
+      await expect(
+        visible(
+          canvas.getAllByText(
+            "Arcane.S01.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          ),
+        ),
+      ).toHaveLength(1);
+      await expect(visible(canvas.getAllByText("18.9 GiB"))).toHaveLength(1);
+      await expect(
+        visible(canvas.getAllByText("9 files · FLUX · via TorBox")),
+      ).toHaveLength(1);
+    });
+  },
+);
+
+export const CompletedFromAPackOnWideScreen = CompletedFromAPack.extend({
+  globals: {
+    viewport: {
+      value: "wide",
+    },
+  },
+  parameters: {
+    viewport: {
+      options: {
+        wide: {
+          name: "Wide screen",
+          styles: { width: "2560px", height: "1440px" },
+          type: "desktop",
+        },
+      },
+    },
+  },
+});
+
+CompletedFromAPackOnWideScreen.test(
+  "Shows the pack beside the overview, as an episode's file",
+  async ({ canvas }) => {
+    await waitFor(async () => {
+      const [shown] = visible(
+        canvas.getAllByText(
+          "Arcane.S01.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+        ),
+      );
+
+      expect.assert(shown);
+
+      const column = shown.closest("section");
+      const title = canvas.getByRole("heading", { level: 1 });
+
+      expect.assert(column);
+
+      await expect(column.getBoundingClientRect().left).toBeGreaterThan(
+        title.getBoundingClientRect().right,
+      );
     });
   },
 );

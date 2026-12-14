@@ -80,7 +80,13 @@ export const unrequestedMovie: MediaDetailsData = {
       url: "https://www.themoviedb.org/movie/1",
     },
   },
+  // The API also sends limited and TV releases, which More Details leaves out
   releaseDates: [
+    {
+      __typename: "TmdbReleaseDate",
+      type: "limited_theatrical",
+      date: "2026-10-16T00:00:00.000Z",
+    },
     {
       __typename: "TmdbReleaseDate",
       type: "theatrical",
@@ -96,7 +102,19 @@ export const unrequestedMovie: MediaDetailsData = {
       type: "physical",
       date: "2027-01-12T00:00:00.000Z",
     },
+    {
+      __typename: "TmdbReleaseDate",
+      type: "tv",
+      date: "2027-06-01T00:00:00.000Z",
+    },
   ],
+  collection: {
+    __typename: "TmdbCollection",
+    id: "477208",
+    name: "It Collection",
+    backdropUrl:
+      "https://image.tmdb.org/t/p/original/qVGpxnjrGlHaSTCqTQI6viBDSfp.jpg",
+  },
   status: "released",
   budget: 35_000_000,
   revenue: 719_766_009,
@@ -264,6 +282,22 @@ export const movieSource: MediaItemSource = {
       fileSize: { __typename: "FileSize", size: 58.3, units: "GiB" },
     },
   ],
+};
+
+/** The release riven grabbed the whole show in: both seasons, in one pack */
+export const showPack: NonNullable<MediaItemSource["activeStream"]> = {
+  __typename: "Stream",
+  infoHash: "2b7e151628aed2a6abf7158809cf4f3c762e7160",
+  parsedData: {
+    rawTitle: "Arcane.S01-S02.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+    resolution: "1080p",
+    quality: "WEB-DL",
+    codec: "avc",
+    audio: ["DDP", "Atmos"],
+    channels: ["5.1"],
+    group: "FLUX",
+    seasons: [1, 2],
+  },
 };
 
 export const movieCast: Cast = [

@@ -60,6 +60,11 @@ export function releaseGroup(parsedData: Record<string, unknown> | undefined) {
   return text(parsedData?.["group"]);
 }
 
+/** The release's full name, as its torrent is called. */
+export function releaseName(parsedData: Record<string, unknown> | undefined) {
+  return text(parsedData?.["rawTitle"]);
+}
+
 /** How a debrid service is usually written, e.g. `TorBox` for `torbox`. */
 export function providerName(provider: string) {
   return providerNames[provider.toLowerCase()] ?? provider;

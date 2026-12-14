@@ -1,10 +1,16 @@
 import { cn } from "cn";
+import { Suspense } from "react";
 
 import { fly } from "#components/_animations/fly.ts";
+import { Skeleton } from "#components/_ui/skeleton.tsx";
+import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 // import { FileInformationPanel } from "#components/media/file-information-panel/file-information-panel.tsx";
 
+import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
+import { isShownRelease } from "./more-details.ts";
+import { PackSourceFile } from "./source-file/pack-source-file.tsx";
 import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
 import { SourceFile } from "./source-file/source-file.tsx";
 
@@ -13,6 +19,7 @@ import type {
   IndexerData,
   MediaEntry,
   Stream,
+  TmdbCollection,
   TmdbReleaseDate,
 } from "#app/_types/__generated__/graphql.ts";
 
@@ -31,8 +38,18 @@ interface ItemMetadataProps {
     releaseDates?:
       | Pick<TmdbReleaseDate, "__typename" | "type" | "date">[]
       | null;
-    /** The item in riven's library, with the file riven pulled for it, if any */
+    /** The collection the movie is part of, if any */
+    collection?: Pick<
+      TmdbCollection,
+      "__typename" | "id" | "name" | "backdropUrl"
+    > | null;
+    /**
+     * The item in riven's library, with the file riven pulled for it, if any.
+     * A show riven grabbed in one release has that release, but no file.
+     */
     mediaItem?: {
+      __typename?: string;
+      id?: string;
       activeStream?: Pick<Stream, "parsedData"> | null;
       mediaEntries?: (Pick<MediaEntry, "originalFilename" | "provider"> & {
         fileSize: Pick<FileSize, "size" | "units">;
@@ -48,7 +65,7 @@ interface ItemMetadataProps {
 
 export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
   const details = {
-    releaseDates: data.releaseDates ?? [],
+    releaseDates: data.releaseDates?.filter(isShownRelease) ?? [],
     budget: data.budget ?? null,
     revenue: data.revenue ?? null,
     originCountry: data.originCountry ?? [],
@@ -59,9 +76,15 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     externalLinks: [],
   };
 
-  const [entry] = data.mediaItem?.mediaEntries ?? [];
-  const parsedData = data.mediaItem?.activeStream?.parsedData;
-  const source = entry && (
+  const { mediaItem } = data;
+  const [entry] = mediaItem?.mediaEntries ?? [];
+  const parsedData = mediaItem?.activeStream?.parsedData;
+  // A show's files are on its episodes, so its pack is looked up from them
+  const showPackId =
+    mediaItem?.__typename === "Show" && mediaItem.activeStream
+      ? mediaItem.id
+      : undefined;
+  const source = entry ? (
     <SourceFile
       filename={entry.originalFilename}
       size={entry.fileSize.size}
@@ -71,12 +94,32 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
       group={releaseGroup(parsedData)}
       variant={variant}
     />
+  ) : (
+    showPackId && (
+      <ErrorFallback message="Failed to load the show's source.">
+        <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+          <PackSourceFile mediaItemId={showPackId} variant={variant} />
+        </Suspense>
+      </ErrorFallback>
+    )
+  );
+
+  const collection = data.collection && (
+    <CollectionBanner
+      id={data.collection.id}
+      name={data.collection.name}
+      backdropUrl={data.collection.backdropUrl}
+    />
   );
 
   if (variant === "aside") {
     return (
       <div className={cn("h-full delay-400 animation-duration-400", fly)}>
-        <MoreDetailsAside {...details} source={source} />
+        <MoreDetailsAside
+          {...details}
+          source={source}
+          collection={collection}
+        />
       </div>
     );
   }
@@ -97,7 +140,11 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
           lg:flex-row lg:gap-12
         "
       >
-        <MoreDetailsPanel {...details} source={source} />
+        <MoreDetailsPanel
+          {...details}
+          source={source}
+          collection={collection}
+        />
         {
           // data.mediaDetails.type === "movie" &&
           //   data.mediaDetails.filesystemEntries.length > 0 && (

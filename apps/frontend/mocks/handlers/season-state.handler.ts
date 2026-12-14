@@ -7,6 +7,7 @@ import { ON_SEASON_EPISODES_UPDATED } from "#app/(protected)/details/media/[type
 import { GET_EPISODE_SOURCE } from "#app/(protected)/details/media/[type]/[id]/seasons/[seasonNumber]/episodes/[episodeNumber]/_queries/get-episode-source.query.ts";
 import { ON_MEDIA_ITEM_STATE_CHANGED } from "#components/item-state-badge/_subscriptions/on-media-item-state-changed.subscription.ts";
 import { api } from "#mocks/graphql.ts";
+import { createPackSourceHandler } from "#mocks/handlers/pack-source.handler.ts";
 
 import type { GetMediaItemActionsQueryVariables } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/_queries/get-media-item-actions.query.typegen.ts";
 import type { GetEpisodeSourceQuery } from "#app/(protected)/details/media/[type]/[id]/seasons/[seasonNumber]/episodes/[episodeNumber]/_queries/get-episode-source.query.typegen.ts";
@@ -192,6 +193,25 @@ export function createSeasonStateHandlers(
       }),
     ),
     createEpisodeSourceHandler(seasonState),
+    // A season riven grabbed episode by episode, unless the story gives it a pack
+    createPackSourceHandler(
+      seasonState
+        ? [
+            {
+              __typename: "Season",
+              id: seasonState.id,
+              activeStream: null,
+              // The same episodes as the season's state, as Apollo caches both lists as one
+              episodes: [...seasonState.episodes.values()].map(({ id }) => ({
+                __typename: "Episode",
+                id,
+                activeStream: null,
+                mediaEntries: [],
+              })),
+            },
+          ]
+        : [],
+    ),
     api.query(GET_MEDIA_ITEM_ACTIONS, ({ variables }) => {
       if (!seasonState) {
         return HttpResponse.json({ data: { itemRequestByExternalIds: null } });

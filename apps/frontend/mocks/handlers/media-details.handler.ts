@@ -362,6 +362,8 @@ export const mockMediaItemQuery = (
     HttpResponse.json({
       data: {
         tmdbItem: {
+          // Riven always answers this; a query missing it couldn't refresh the page
+          collection: null,
           ...data,
           __typename: "TmdbIndexerData",
           // No file unless the story gives one
