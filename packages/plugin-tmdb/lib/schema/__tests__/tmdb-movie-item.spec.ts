@@ -200,3 +200,70 @@ it("leaves out a collection TMDB describes some other way", async ({
     collection: null,
   });
 });
+
+const crewMember = (id: number, name: string, job: string) => ({
+  adult: false,
+  gender: 1,
+  id,
+  known_for_department: "Directing",
+  name,
+  original_name: name,
+  popularity: 1,
+  profile_path: null,
+  credit_id: `credit-${id.toString()}-${job}`,
+  department: job === "Director" ? "Directing" : "Writing",
+  job,
+});
+
+it("gives a movie its directors, each once", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  server.use(
+    http.get("https://api.themoviedb.org/3/movie/603", () =>
+      HttpResponse.json({ id: 603, genres: [] }),
+    ),
+    http.get("https://api.themoviedb.org/3/movie/603/credits", () =>
+      HttpResponse.json({
+        id: 603,
+        cast: [],
+        crew: [
+          crewMember(9340, "Lana Wachowski", "Director"),
+          crewMember(9340, "Lana Wachowski", "Writer"),
+          crewMember(9339, "Lilly Wachowski", "Director"),
+          crewMember(9339, "Lilly Wachowski", "Director"),
+        ],
+      }),
+    ),
+  );
+
+  const { body } = await gqlServer.executeOperation<{
+    tmdbItem: TmdbIndexerData;
+  }>(
+    {
+      query: `
+        query TmdbMovieDirectors {
+          tmdbItem(id: 603) {
+            ... on TmdbIndexerData {
+              directors {
+                id
+                name
+              }
+            }
+          }
+        }
+      `,
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.tmdbItem)).toStrictEqual({
+    directors: [
+      { id: "9340", name: "Lana Wachowski" },
+      { id: "9339", name: "Lilly Wachowski" },
+    ],
+  });
+});

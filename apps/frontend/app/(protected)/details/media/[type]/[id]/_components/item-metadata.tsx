@@ -27,6 +27,9 @@ import type {
   TmdbReleaseDate,
 } from "#app/_types/__generated__/graphql.ts";
 
+/** People named on the page, like a show's creators, who link to their pages */
+type PersonRefs = Pick<TmdbPersonRef, "__typename" | "id" | "name">[] | null;
+
 interface ItemMetadataProps {
   data: Pick<
     IndexerData,
@@ -56,7 +59,9 @@ interface ItemMetadataProps {
       "__typename" | "seasonNumber" | "episodeNumber" | "airDate"
     > | null;
     networks?: Pick<TmdbNetwork, "__typename" | "id" | "name">[] | null;
-    createdBy?: Pick<TmdbPersonRef, "__typename" | "id" | "name">[] | null;
+    createdBy?: PersonRefs;
+    /** Who directed a movie */
+    directors?: PersonRefs;
     /**
      * The item in riven's library, with the file riven pulled for it, if any.
      * A show riven grabbed in one release has that release, but no file.
@@ -96,6 +101,7 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     },
     networks: data.networks ?? [],
     createdBy: data.createdBy ?? [],
+    directors: data.directors ?? [],
   };
 
   const { mediaItem } = data;

@@ -8,6 +8,7 @@ import {
   noneListed,
   releaseTypes,
 } from "./more-details.ts";
+import { PeopleLinks } from "./people-links.tsx";
 
 import type {
   SpokenLanguage,
@@ -42,6 +43,8 @@ export interface MoreDetailsPanelProps {
   networks?: { id: string; name: string }[];
   /** The people who created a show. */
   createdBy?: { id: string; name: string }[];
+  /** The people who directed a movie. */
+  directors?: { id: string; name: string }[];
 }
 
 const factLabelClassName = `
@@ -79,6 +82,7 @@ export function MoreDetailsPanel({
   airDates,
   networks = noneListed,
   createdBy = noneListed,
+  directors = noneListed,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const airRows = airDates ? airDateRows(airDates) : [];
@@ -139,12 +143,19 @@ export function MoreDetailsPanel({
             </ul>
           </div>
         )}
-        {(Boolean(showStatus) || createdBy.length > 0) && (
+        {(Boolean(showStatus) ||
+          createdBy.length > 0 ||
+          directors.length > 0) && (
           <div className="flex flex-wrap gap-12">
             {showStatus && <Fact label="Status">{showStatus}</Fact>}
             {createdBy.length > 0 && (
               <Fact label="Created by">
-                {createdBy.map(({ name }) => name).join(", ")}
+                <PeopleLinks people={createdBy} />
+              </Fact>
+            )}
+            {directors.length > 0 && (
+              <Fact label="Directed by">
+                <PeopleLinks people={directors} />
               </Fact>
             )}
           </div>

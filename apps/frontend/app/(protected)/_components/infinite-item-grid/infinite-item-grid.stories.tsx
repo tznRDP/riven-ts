@@ -259,3 +259,60 @@ Empty.test(
     await expect(args.fetchPage).not.toHaveBeenCalled();
   },
 );
+
+export const WithCaptions = meta.story({
+  args: {
+    getItemCaption: (item) =>
+      item.year === 2000 ? null : `as Character ${item.title.slice(7)}`,
+  },
+});
+
+WithCaptions.test(
+  "Puts each item's caption under its card",
+  async ({ canvas }) => {
+    const link = await canvas.findByRole("link", { name: /result 2\b/iu });
+
+    await expect(link.nextElementSibling).toHaveTextContent("as Character 2");
+    await expect(
+      canvas.getByRole("link", { name: /result 1\b/iu }).nextElementSibling,
+    ).toBeNull();
+  },
+);
+
+export const WithAKnownTotal = meta.story({
+  args: {
+    totalItems: pageSize + 5,
+    fetchPage: fn((_page: number) =>
+      Promise.resolve(new Map([...(pages[1] ?? [])].slice(0, 5))),
+    ),
+  },
+});
+
+WithAKnownTotal.test(
+  "Stops offering more once every item has loaded",
+  async ({ args, canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /load more/iu }));
+
+    await expect(
+      await canvas.findByRole("link", { name: /result 25\b/iu }),
+    ).toBeVisible();
+    await waitFor(async () => {
+      await expect(
+        canvas.queryByRole("button", { name: /load more|loading/iu }),
+      ).not.toBeInTheDocument();
+    });
+    await expect(args.fetchPage).toHaveBeenCalledOnce();
+  },
+);
+
+WithAKnownTotal.test(
+  "Offers no more when the first page holds every item",
+  { args: { totalItems: pageSize } },
+  async ({ args, canvas }) => {
+    await expect(await canvas.findAllByRole("link")).toHaveLength(pageSize);
+    await expect(
+      canvas.queryByRole("button", { name: /load more/iu }),
+    ).not.toBeInTheDocument();
+    await expect(args.fetchPage).not.toHaveBeenCalled();
+  },
+);
