@@ -37,6 +37,7 @@ import {
   mockRequestedShow,
   mockSimilarItems,
 } from "#mocks/handlers/media-details.handler.ts";
+import { createMediaItemStatesHandler } from "#mocks/handlers/media-item-states.handler.ts";
 import { createPackSourceHandler } from "#mocks/handlers/pack-source.handler.ts";
 
 import { BLACKLIST_ACTIVE_STREAM } from "./_components/item-action-toolbar/actions/blacklist-active-stream/_mutations/blacklist-active-stream.mutation";
@@ -243,6 +244,56 @@ UnrequestedMovie.test(
     await expect(
       await canvas.findByRole("link", { name: /it collection/iu }),
     ).toHaveAttribute("href", "/details/collection/477208");
+  },
+);
+//#endregion
+
+//#region Movie with recommendations in the library
+export const RecommendationsInTheLibrary = UnrequestedMovie.extend({
+  beforeEach({ msw }) {
+    msw.use(
+      createMediaItemStatesHandler([
+        {
+          __typename: "Movie",
+          id: crypto.randomUUID(),
+          type: "movie",
+          state: "completed",
+          isRequested: true,
+          primaryExternalId: "clown-in-a-cornfield",
+        },
+        {
+          __typename: "Movie",
+          id: crypto.randomUUID(),
+          type: "movie",
+          state: "scraped",
+          isRequested: true,
+          primaryExternalId: "it-chapter-2",
+        },
+      ]),
+    );
+  },
+});
+
+/** The section under a heading, like Recommendations */
+const sectionOf = async (canvas: StoryContext["canvas"], heading: string) => {
+  const sectionHeading = await canvas.findByRole("heading", { name: heading });
+  const section = sectionHeading.closest("section");
+
+  expect.assert(section);
+
+  return within(section);
+};
+
+RecommendationsInTheLibrary.test(
+  "Marks the recommendations and similar items in the library",
+  async ({ canvas }) => {
+    const recommendations = await sectionOf(canvas, "Recommendations");
+    const similarItems = await sectionOf(canvas, "Similar Items");
+
+    await expect(
+      await recommendations.findByText("Completed"),
+    ).toBeInTheDocument();
+    await expect(await similarItems.findByText("Scraped")).toBeInTheDocument();
   },
 );
 //#endregion
@@ -690,6 +741,21 @@ UnrequestedShow.test(
     await expect(
       await canvas.findByRole("link", { name: /season 2/iu }),
     ).toHaveAttribute("href", "/details/media/show/unrequested-show/seasons/2");
+  },
+);
+
+UnrequestedShow.test(
+  "Shows the show's status, when it aired, where, and who made it",
+  async ({ canvas }) => {
+    // Retried, as the page can be hidden for a moment while it loads
+    await waitFor(async () => {
+      await expect(visible(canvas.getAllByText("Ended"))).toHaveLength(1);
+      await expect(visible(canvas.getAllByText("Last aired"))).toHaveLength(1);
+      await expect(visible(canvas.getAllByText("Netflix"))).toHaveLength(1);
+      await expect(
+        visible(canvas.getAllByText("Christian Linke, Alex Yee")),
+      ).toHaveLength(1);
+    });
   },
 );
 //#endregion

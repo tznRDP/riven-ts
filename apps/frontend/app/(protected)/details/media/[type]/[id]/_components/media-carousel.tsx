@@ -6,7 +6,9 @@ import {
   CarouselContent,
   CarouselItem,
 } from "#components/_ui/carousel.tsx";
+import { LibraryStateMarker } from "#components/media/item-state-marker/library-state-marker.tsx";
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
+import { MediaItemStatesProvider } from "#components/providers/media-item-states/media-item-states-provider.tsx";
 
 import type { IndexerData } from "#app/_types/__generated__/graphql.ts";
 
@@ -29,6 +31,10 @@ function formatSubtitle({
     .join(" • ");
 }
 
+/**
+ * A row of posters, like the recommendations on a details page, each marked
+ * with its state when it's in the library.
+ */
 export function MediaCarousel({ items }: MediaCarouselProps) {
   function renderCardContents(item: MediaCarouselProps["items"][number]) {
     return (
@@ -36,6 +42,7 @@ export function MediaCarousel({ items }: MediaCarouselProps) {
         title={item.title}
         subtitle={formatSubtitle(item)}
         image={item.posterUrl}
+        topRight={<LibraryStateMarker item={item} />}
         className="
           w-36
           md:w-44
@@ -46,34 +53,37 @@ export function MediaCarousel({ items }: MediaCarouselProps) {
   }
 
   return (
-    <Carousel opts={{ dragFree: true, slidesToScroll: "auto" }}>
-      <CarouselContent className="-ml-3">
-        {items.map((item) => (
-          <React.Fragment key={`${item.type}-${item.id}`}>
-            <CarouselItem className="basis-auto pl-3">
-              {item.isRequestable ? (
-                <Link
-                  href={`/details/media/${item.type}/${item.id}`}
-                  className="
-                    group relative block opacity-80 transition-all duration-300
-                    hover:opacity-100
-                  "
-                >
-                  {renderCardContents(item)}
-                </Link>
-              ) : (
-                // Items that can't be requested (e.g. shows without a TVDB ID) have no details page
-                <div
-                  aria-disabled="true"
-                  className="group relative block opacity-50"
-                >
-                  {renderCardContents(item)}
-                </div>
-              )}
-            </CarouselItem>
-          </React.Fragment>
-        ))}
-      </CarouselContent>
-    </Carousel>
+    <MediaItemStatesProvider items={items}>
+      <Carousel opts={{ dragFree: true, slidesToScroll: "auto" }}>
+        <CarouselContent className="-ml-3">
+          {items.map((item) => (
+            <React.Fragment key={`${item.type}-${item.id}`}>
+              <CarouselItem className="basis-auto pl-3">
+                {item.isRequestable ? (
+                  <Link
+                    href={`/details/media/${item.type}/${item.id}`}
+                    className="
+                      group relative block opacity-80 transition-all
+                      duration-300
+                      hover:opacity-100
+                    "
+                  >
+                    {renderCardContents(item)}
+                  </Link>
+                ) : (
+                  // Items that can't be requested (e.g. shows without a TVDB ID) have no details page
+                  <div
+                    aria-disabled="true"
+                    className="group relative block opacity-50"
+                  >
+                    {renderCardContents(item)}
+                  </div>
+                )}
+              </CarouselItem>
+            </React.Fragment>
+          ))}
+        </CarouselContent>
+      </Carousel>
+    </MediaItemStatesProvider>
   );
 }

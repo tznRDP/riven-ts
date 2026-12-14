@@ -247,6 +247,15 @@ export const unrequestedShow: MediaDetailsData = {
       name: "English",
     },
   ],
+  showStatus: "Ended",
+  firstAirDate: "2021-11-06T00:00:00.000Z",
+  lastAirDate: "2024-11-23T00:00:00.000Z",
+  nextEpisode: null,
+  networks: [{ __typename: "TmdbNetwork", id: "213", name: "Netflix" }],
+  createdBy: [
+    { __typename: "TmdbPersonRef", id: "2140902", name: "Christian Linke" },
+    { __typename: "TmdbPersonRef", id: "2140903", name: "Alex Yee" },
+  ],
   mediaItem: null,
 };
 

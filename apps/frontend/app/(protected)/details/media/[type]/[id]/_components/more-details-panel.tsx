@@ -1,15 +1,19 @@
-import { DateTime } from "luxon";
-
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
-import { findDuplicateCompanyNames, releaseTypes } from "./more-details.ts";
+import {
+  airDateRows,
+  findDuplicateCompanyNames,
+  formatCalendarDate,
+  noneListed,
+  releaseTypes,
+} from "./more-details.ts";
 
 import type {
   SpokenLanguage,
   ProductionCompany,
 } from "#app/_types/__generated__/graphql.ts";
-import type { ShownReleaseDate } from "./more-details.ts";
+import type { ShowAirDates, ShownReleaseDate } from "./more-details.ts";
 import type { ReactNode } from "react";
 
 export interface MoreDetailsPanelProps {
@@ -30,6 +34,33 @@ export interface MoreDetailsPanelProps {
   source?: ReactNode;
   /** A link to the collection the movie is part of, if it is in one. */
   collection?: ReactNode;
+  /** TMDB's status for a show, like Returning Series or Canceled. */
+  showStatus?: string | null;
+  /** When a show aired. Movies have no air dates. */
+  airDates?: ShowAirDates;
+  /** The networks and services a show airs on. */
+  networks?: { id: string; name: string }[];
+  /** The people who created a show. */
+  createdBy?: { id: string; name: string }[];
+}
+
+const factLabelClassName = `
+  text-xs font-semibold tracking-wider text-muted-foreground uppercase
+`;
+
+const chipClassName = `
+  rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
+  text-muted-foreground
+`;
+
+/** A label in small capitals over its value. */
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-30 flex-col gap-1">
+      <span className={factLabelClassName}>{label}</span>
+      <span className="text-foreground">{children}</span>
+    </div>
+  );
 }
 
 export function MoreDetailsPanel({
@@ -44,8 +75,13 @@ export function MoreDetailsPanel({
   externalLinks,
   source,
   collection,
+  showStatus,
+  airDates,
+  networks = noneListed,
+  createdBy = noneListed,
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
+  const airRows = airDates ? airDateRows(airDates) : [];
 
   return (
     <div className="min-w-0 flex-1">
@@ -77,16 +113,40 @@ export function MoreDetailsPanel({
                       className="size-4 shrink-0 text-muted-foreground"
                     />
                     <span className="sr-only">{label}:</span>
-                    <time dateTime={date}>
-                      {/* Release dates are calendar dates, so are formatted in UTC */}
-                      {DateTime.fromISO(date, { zone: "utc" }).toLocaleString(
-                        DateTime.DATE_FULL,
-                      )}
-                    </time>
+                    <time dateTime={date}>{formatCalendarDate(date)}</time>
                   </li>
                 );
               })}
             </ul>
+          </div>
+        )}
+        {airRows.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className={factLabelClassName}>Air Dates</span>
+            <ul className="flex flex-col gap-1.5">
+              {airRows.map(({ label, episode, date }) => (
+                <li key={label} className="flex items-center gap-2">
+                  <span className="text-muted-foreground">{label}</span>
+                  <span className="text-foreground">
+                    {episode}
+                    {episode && date && " · "}
+                    {date && (
+                      <time dateTime={date}>{formatCalendarDate(date)}</time>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {(Boolean(showStatus) || createdBy.length > 0) && (
+          <div className="flex flex-wrap gap-12">
+            {showStatus && <Fact label="Status">{showStatus}</Fact>}
+            {createdBy.length > 0 && (
+              <Fact label="Created by">
+                {createdBy.map(({ name }) => name).join(", ")}
+              </Fact>
+            )}
           </div>
         )}
         {Boolean(budget ?? revenue) && (
@@ -189,6 +249,20 @@ export function MoreDetailsPanel({
                   </span>
                 );
               })}
+            </div>
+          </div>
+        )}
+        {networks.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <span className={factLabelClassName}>
+              {networks.length === 1 ? "Network" : "Networks"}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {networks.map((network) => (
+                <span key={network.id} className={chipClassName}>
+                  {network.name}
+                </span>
+              ))}
             </div>
           </div>
         )}
