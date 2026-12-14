@@ -1,7 +1,5 @@
-import { cn } from "cn";
 import { io } from "next/cache";
 
-import { fly } from "#components/_animations/fly.ts";
 import { query } from "#lib/graphql/client.ts";
 
 import {
@@ -9,8 +7,11 @@ import {
   releaseTags,
 } from "../../../../../_components/source-file/release-tags.ts";
 import { SourceFile } from "../../../../../_components/source-file/source-file.tsx";
+import { SourceFileFrame } from "../../../_components/source-file-frame.tsx";
 import { fetchSeasonState } from "../../../_data-access/fetch-season-state";
 import { GET_EPISODE_SOURCE } from "../_queries/get-episode-source.query.ts";
+
+import type { ComponentProps } from "react";
 
 /**
  * Fetches the file riven pulled for an episode.
@@ -38,11 +39,7 @@ interface EpisodeSourceFileProps {
   showId: string;
   seasonNumber: number;
   episodeNumber: number;
-  /**
-   * `aside` for the More Details column beside the overview on a wide
-   * screen, as movies have; `section` for under the overview otherwise.
-   */
-  variant: "aside" | "section";
+  variant: ComponentProps<typeof SourceFileFrame>["variant"];
 }
 
 /**
@@ -72,54 +69,17 @@ export async function EpisodeSourceFile({
   }
 
   const parsedData = source?.activeStream?.parsedData;
-  const file = (
-    <SourceFile
-      filename={entry.originalFilename}
-      size={entry.fileSize.size}
-      units={entry.fileSize.units}
-      provider={entry.provider}
-      tags={releaseTags(parsedData)}
-      group={releaseGroup(parsedData)}
-    />
-  );
-
-  if (variant === "aside") {
-    return (
-      <div
-        className="
-          hidden
-          details-wide:ml-6 details-wide:block details-wide:w-160
-        "
-      >
-        <section
-          className={cn(
-            `
-              border-l border-foreground/10 pl-8 text-sm delay-300
-              animation-duration-400
-            `,
-            fly,
-          )}
-        >
-          {/* Only for screen readers, as beside a movie's overview */}
-          <h2 className="sr-only">More Details</h2>
-          {file}
-        </section>
-      </div>
-    );
-  }
 
   return (
-    <div
-      className={cn(
-        `
-          max-w-4xl border-t border-foreground/10 pt-4 text-sm delay-300
-          animation-duration-400
-          details-wide:hidden
-        `,
-        fly,
-      )}
-    >
-      {file}
-    </div>
+    <SourceFileFrame variant={variant}>
+      <SourceFile
+        filename={entry.originalFilename}
+        size={entry.fileSize.size}
+        units={entry.fileSize.units}
+        provider={entry.provider}
+        tags={releaseTags(parsedData)}
+        group={releaseGroup(parsedData)}
+      />
+    </SourceFileFrame>
   );
 }

@@ -168,7 +168,15 @@ export function MoreDetailsAside({
         )}
       </div>
       {source && (
-        <div className="border-t border-foreground/10 py-3">{source}</div>
+        // Hidden if a show's pack turns out to have no files, so no empty strip is left
+        <div
+          className="
+            border-t border-foreground/10 py-3
+            empty:hidden
+          "
+        >
+          {source}
+        </div>
       )}
       {hasLinks && (
         <div
