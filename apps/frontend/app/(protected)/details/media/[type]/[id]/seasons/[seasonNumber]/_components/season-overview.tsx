@@ -10,6 +10,7 @@ import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 
 import { ItemActionToolbar } from "../../../_components/item-action-toolbar/item-action-toolbar.tsx";
 import { formatSeasonTitle } from "../_utilities/format-season-title.ts";
+import { SeasonSourceFile } from "./season-source-file.tsx";
 import { SeasonStateBadge } from "./season-state-badge.tsx";
 
 import type { GetSeasonQuery } from "../_queries/get-season.query.typegen.ts";
@@ -34,6 +35,7 @@ export function SeasonOverview({ show, season }: SeasonOverviewProps) {
       className="
         grid grid-cols-1 gap-4
         lg:grid-cols-[auto_1fr] lg:gap-6
+        details-wide:grid-cols-[auto_minmax(0,1fr)_auto]
       "
     >
       <div
@@ -134,7 +136,26 @@ export function SeasonOverview({ show, season }: SeasonOverviewProps) {
             {season.overview}
           </p>
         )}
+        <ErrorFallback message="Failed to load the season's source.">
+          <Suspense fallback={null}>
+            <SeasonSourceFile
+              showId={show.id}
+              seasonNumber={season.number}
+              variant="section"
+            />
+          </Suspense>
+        </ErrorFallback>
       </div>
+      {/* On a wide screen the source moves beside the overview, as an episode's does */}
+      <ErrorFallback message="Failed to load the season's source.">
+        <Suspense fallback={null}>
+          <SeasonSourceFile
+            showId={show.id}
+            seasonNumber={season.number}
+            variant="aside"
+          />
+        </Suspense>
+      </ErrorFallback>
     </div>
   );
 }

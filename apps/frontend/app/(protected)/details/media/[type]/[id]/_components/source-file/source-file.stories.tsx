@@ -70,3 +70,39 @@ InTheSection.test(
     ).toBeVisible();
   },
 );
+
+// A season riven grabbed in one release: the pack, its files' total size and how many there are
+export const Pack = meta.story({
+  args: {
+    label: "Source",
+    filename: "Arcane.S01.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+    fileCount: 9,
+    size: 18.9,
+    units: "GiB",
+    provider: "torbox",
+    tags: ["1080p", "WEB-DL", "AVC", "DDP Atmos 5.1"],
+    group: "FLUX",
+  },
+});
+
+Pack.test(
+  "Shows the pack's name, its size and how many files it gave",
+  async ({ args, canvas }) => {
+    await expect(canvas.getByText("Source")).toBeVisible();
+    await expect(canvas.getByText(args.filename)).toBeVisible();
+    await expect(canvas.getByText("18.9 GiB")).toBeVisible();
+    await expect(canvas.getByText("9 files · FLUX · via TorBox")).toBeVisible();
+  },
+);
+
+// A pack of which one episode is still from it, as the rest were grabbed again since
+export const PackWithOneFile = Pack.extend({
+  args: {
+    fileCount: 1,
+    size: 2.1,
+  },
+});
+
+PackWithOneFile.test("Counts a single file as one", async ({ canvas }) => {
+  await expect(canvas.getByText("1 file · FLUX · via TorBox")).toBeVisible();
+});

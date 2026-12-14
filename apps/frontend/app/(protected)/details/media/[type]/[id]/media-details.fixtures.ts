@@ -284,6 +284,22 @@ export const movieSource: MediaItemSource = {
   ],
 };
 
+/** The release riven grabbed the whole show in: both seasons, in one pack */
+export const showPack: NonNullable<MediaItemSource["activeStream"]> = {
+  __typename: "Stream",
+  infoHash: "2b7e151628aed2a6abf7158809cf4f3c762e7160",
+  parsedData: {
+    rawTitle: "Arcane.S01-S02.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+    resolution: "1080p",
+    quality: "WEB-DL",
+    codec: "avc",
+    audio: ["DDP", "Atmos"],
+    channels: ["5.1"],
+    group: "FLUX",
+    seasons: [1, 2],
+  },
+};
+
 export const movieCast: Cast = [
   {
     __typename: "CastMember",

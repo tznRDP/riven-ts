@@ -18,6 +18,7 @@ import {
   movieSource,
   movieSimilarItems,
   showCast,
+  showPack,
   unrequestedMovie,
   unrequestedShow,
 } from "#app/(protected)/details/media/[type]/[id]/media-details.fixtures.ts";
@@ -36,6 +37,7 @@ import {
   mockRequestedShow,
   mockSimilarItems,
 } from "#mocks/handlers/media-details.handler.ts";
+import { createPackSourceHandler } from "#mocks/handlers/pack-source.handler.ts";
 
 import { BLACKLIST_ACTIVE_STREAM } from "./_components/item-action-toolbar/actions/blacklist-active-stream/_mutations/blacklist-active-stream.mutation";
 
@@ -820,6 +822,81 @@ CompletedShow.test(
       await expect(
         canvas.queryByRole("status", { name: /completed/iu }),
       ).not.toBeInTheDocument();
+    });
+  },
+);
+//#endregion
+
+//#region Completed show from a pack
+/**
+ * The show as riven grabbed it in `showPack`: two seasons of nine episodes,
+ * each with a 2.1 GiB file from the pack.
+ */
+const toShowPack = (id: string) => ({
+  __typename: "Show" as const,
+  id,
+  activeStream: showPack,
+  seasons: [1, 2].map((season) => ({
+    __typename: "Season" as const,
+    id: `season-${season.toString()}`,
+    episodes: Array.from({ length: 9 }, (_, index) => {
+      const episodeId = `season-${season.toString()}-episode-${(index + 1).toString()}`;
+
+      return {
+        __typename: "Episode" as const,
+        id: episodeId,
+        activeStream: showPack,
+        mediaEntries: [
+          {
+            __typename: "MediaEntry" as const,
+            id: `${episodeId}-file`,
+            fileSize: {
+              __typename: "FileSize" as const,
+              size: Math.round(2.1 * 1024 ** 3),
+            },
+            provider: "torbox",
+          },
+        ],
+      };
+    }),
+  })),
+});
+
+export const CompletedShowFromAPack = CompletedShow.extend({
+  args: {
+    data: {
+      ...CompletedShow.input.args.data,
+      mediaItem: {
+        ...CompletedShow.input.args.data.mediaItem,
+        __typename: "Show",
+        activeStream: showPack,
+      },
+    },
+  },
+  beforeEach({ args, msw }) {
+    expect.assert(args.data.mediaItem?.id);
+
+    msw.use(createPackSourceHandler([toShowPack(args.data.mediaItem.id)]));
+  },
+});
+
+CompletedShowFromAPack.test(
+  "Shows the pack riven grabbed the whole show in",
+  async ({ canvas }) => {
+    // Retried, as the pack loads after the page
+    await waitFor(async () => {
+      await expect(
+        visible(
+          canvas.getAllByText(
+            "Arcane.S01-S02.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
+          ),
+        ),
+      ).toHaveLength(1);
+      await expect(
+        visible(
+          canvas.getAllByText(/37\.8 GiB · 18 files · FLUX · via TorBox/u),
+        ),
+      ).toHaveLength(1);
     });
   },
 );
