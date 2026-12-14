@@ -31,6 +31,15 @@ interface InfiniteItemGridProps<T extends ListItemProps["mediaItem"]> {
    * Flies each page's items in with a staggered delay as they load.
    */
   isAnimated?: boolean;
+  /**
+   * A line under an item's card, like the character an actor played.
+   */
+  getItemCaption?: (item: T) => string | null | undefined;
+  /**
+   * How many items the list holds in all, when it's known, so Load More only
+   * shows while there are more to load.
+   */
+  totalItems?: number;
 }
 
 const getDefaultItemHref = (item: ListItemProps["mediaItem"]) =>
@@ -48,6 +57,8 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
   getItemHref = getDefaultItemHref,
   isSelectable = false,
   isAnimated = false,
+  getItemCaption,
+  totalItems,
 }: InfiniteItemGridProps<T>) {
   // Kept per page so each page's animation is staggered from its own first item
   const [loadedPages, setLoadedPages] = useState<Map<string, T>[]>([
@@ -55,7 +66,9 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
   ]);
   const [page, setPage] = useState(1);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(
+    totalItems === undefined || initialData.size < totalItems,
+  );
   // Each page looks up its own items' states, so loading a page asks only about its items
   const pages = useMemo(
     () =>
@@ -76,26 +89,41 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
     <>
       {pages.map(({ key: pageKey, entries, items }) => (
         <MediaItemStatesProvider key={pageKey} items={items}>
-          {entries.map(([key, item], index) => (
-            <div
-              key={key}
-              className={cn(
-                "aspect-2/3 w-full",
-                isAnimated && ["animation-duration-700", fly],
-              )}
-              style={
-                isAnimated
-                  ? { animationDelay: `${(index * 30).toString()}ms` }
-                  : undefined
-              }
-            >
-              <ListItem
-                mediaItem={item}
-                href={getItemHref(item)}
-                isSelectable={isSelectable}
-              />
-            </div>
-          ))}
+          {entries.map(([key, item], index) => {
+            const caption = getItemCaption?.(item);
+
+            return (
+              <div
+                key={key}
+                className={cn(
+                  "w-full",
+                  isAnimated && ["animation-duration-700", fly],
+                )}
+                style={
+                  isAnimated
+                    ? { animationDelay: `${(index * 30).toString()}ms` }
+                    : undefined
+                }
+              >
+                {/* The card keeps its own 2:3 shape, so a caption goes under it */}
+                <ListItem
+                  mediaItem={item}
+                  href={getItemHref(item)}
+                  isSelectable={isSelectable}
+                />
+                {caption && (
+                  <p
+                    title={caption}
+                    className="
+                      mt-2 truncate text-center text-xs text-muted-foreground
+                    "
+                  >
+                    {caption}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </MediaItemStatesProvider>
       ))}
       {isFetchingMore &&
@@ -120,8 +148,15 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
                   ),
                 );
                 const hasResults = newItems.size > 0;
+                const loadedCount = loadedPages.reduce(
+                  (count, pageItems) => count + pageItems.size,
+                  newItems.size,
+                );
 
-                setHasMore(hasResults);
+                setHasMore(
+                  hasResults &&
+                    (totalItems === undefined || loadedCount < totalItems),
+                );
 
                 if (hasResults) {
                   setLoadedPages((prevPages) => [...prevPages, newItems]);

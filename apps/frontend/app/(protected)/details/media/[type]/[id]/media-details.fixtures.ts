@@ -115,6 +115,9 @@ export const unrequestedMovie: MediaDetailsData = {
     backdropUrl:
       "https://image.tmdb.org/t/p/original/qVGpxnjrGlHaSTCqTQI6viBDSfp.jpg",
   },
+  directors: [
+    { __typename: "TmdbPersonRef", id: "1500004", name: "Andy Muschietti" },
+  ],
   status: "released",
   budget: 35_000_000,
   revenue: 719_766_009,
@@ -312,8 +315,8 @@ export const showPack: NonNullable<MediaItemSource["activeStream"]> = {
 export const movieCast: Cast = [
   {
     __typename: "CastMember",
-    character: "Bill Denbrough",
-    id: "1",
+    character: movieFixture.cast[0].character,
+    id: movieFixture.cast[0].tmdbId.toString(),
     name: movieFixture.cast[0].name,
     profileUrl:
       "https://image.tmdb.org/t/p/w185/oR7ZJsOHMNFzM1HeugV4a4qCMSF.jpg",
@@ -349,17 +352,17 @@ export const movieSimilarItems: SimilarItems = [
 export const showCast: Cast = [
   {
     __typename: "CastMember",
-    character: "Jinx",
+    character: showFixture.cast[0].character,
     name: showFixture.cast[0].name,
-    id: "cast-1",
+    id: showFixture.cast[0].tmdbId.toString(),
     profileUrl:
       "https://artworks.thetvdb.com/banners/v4/actor/599610/photo/673af66279aeb.jpg",
   },
   {
     __typename: "CastMember",
-    character: "Vi",
+    character: showFixture.cast[1].character,
     name: showFixture.cast[1].name,
-    id: "cast-2",
+    id: showFixture.cast[1].tmdbId.toString(),
     profileUrl:
       "https://artworks.thetvdb.com/banners/v4/actor/327453/photo/673b757403cbb.jpg",
   },

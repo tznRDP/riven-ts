@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { headers } from "next/headers";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { fly } from "#components/_animations/fly.ts";
@@ -29,16 +30,24 @@ function CastMemberCarousel({ cast }: CastMemberCarouselProps) {
       <CarouselContent className="-ml-3">
         {cast.map((member) => (
           <CarouselItem key={member.id} className="basis-auto pl-3">
-            <PortraitCard
-              title={member.name}
-              subtitle={member.character}
-              image={member.profileUrl}
+            <Link
+              href={`/details/person/${member.id}`}
               className="
-                w-32
-                md:w-36
-                lg:w-40
+                group block rounded-xl ring-offset-2 outline-none
+                focus-visible:ring-2 focus-visible:ring-primary
               "
-            />
+            >
+              <PortraitCard
+                title={member.name}
+                subtitle={member.character}
+                image={member.profileUrl}
+                className="
+                  w-32
+                  md:w-36
+                  lg:w-40
+                "
+              />
+            </Link>
           </CarouselItem>
         ))}
       </CarouselContent>
