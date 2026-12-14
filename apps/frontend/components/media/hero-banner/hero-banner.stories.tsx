@@ -142,6 +142,9 @@ ChangingBackdrop.test(
     // Back round to the first, which fades in over the second
     await userEvent.click(nextBackdrop);
 
+    // Whether the pressed button shows its focus ring differs from run to run
+    nextBackdrop.blur();
+
     await expect(
       layers().map(({ style }) => style.backgroundImage),
     ).toStrictEqual([`url("${backdrops[1]}")`, `url("${backdrops[0]}")`]);
