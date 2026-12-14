@@ -1,4 +1,11 @@
-import { Cloud, Disc3, Ticket } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarClock,
+  Cloud,
+  Disc3,
+  Ticket,
+} from "lucide-react";
+import { DateTime } from "luxon";
 
 import type {
   ProductionCompany,
@@ -7,12 +14,18 @@ import type {
 } from "#app/_types/__generated__/graphql.ts";
 import type { LucideIcon } from "lucide-react";
 
+interface ReleaseKind {
+  icon: LucideIcon;
+  label: string;
+  short: string;
+}
+
 /**
- * The kinds of release More Details shows, as Seerr does: its icon, its full
- * name, and a short name for rows with little room. Limited and TV releases
- * are left out.
+ * The kinds of release from TMDB More Details shows, as Seerr does: its icon,
+ * its full name, and a short name for rows with little room. Limited and TV
+ * releases are left out.
  */
-export const releaseTypes = {
+const tmdbReleaseKinds = {
   theatrical: {
     icon: Ticket,
     label: "Theatrical Release",
@@ -20,9 +33,21 @@ export const releaseTypes = {
   },
   digital: { icon: Cloud, label: "Digital Release", short: "Digital" },
   physical: { icon: Disc3, label: "Physical Release", short: "Physical" },
-} as const satisfies Partial<
-  Record<TmdbReleaseType, { icon: LucideIcon; label: string; short: string }>
->;
+} as const satisfies Partial<Record<TmdbReleaseType, ReleaseKind>>;
+
+/**
+ * Every kind of release More Details shows: those from TMDB, and for a movie
+ * with none of them, the date it first came out, or comes out.
+ */
+export const releaseTypes = {
+  ...tmdbReleaseKinds,
+  released: { icon: CalendarCheck, label: "Released", short: "Released" },
+  upcoming: {
+    icon: CalendarClock,
+    label: "Release Date",
+    short: "Release date",
+  },
+} as const satisfies Record<string, ReleaseKind>;
 
 /** A release of one of the kinds More Details shows. */
 export type ShownReleaseDate = Pick<TmdbReleaseDate, "date"> & {
@@ -30,12 +55,52 @@ export type ShownReleaseDate = Pick<TmdbReleaseDate, "date"> & {
 };
 
 /**
- * Whether More Details shows a release of this kind.
+ * Whether More Details shows a release of this kind from TMDB.
  */
 export const isShownRelease = <T extends Pick<TmdbReleaseDate, "type">>(
   release: T,
-): release is T & Pick<ShownReleaseDate, "type"> =>
-  Object.hasOwn(releaseTypes, release.type);
+): release is T & { type: keyof typeof tmdbReleaseKinds } =>
+  Object.hasOwn(tmdbReleaseKinds, release.type);
+
+/**
+ * The release dates More Details shows for a movie: its theatrical, digital
+ * and physical releases. With none of those (only a limited release, say), it
+ * shows the date the movie first came out instead, as Seerr does.
+ *
+ * @param releaseDates The movie's release dates of every kind
+ * @param now When "first came out" is compared against, for whether it has yet
+ */
+export function shownReleaseDates(
+  releaseDates: Pick<TmdbReleaseDate, "type" | "date">[],
+  now = DateTime.now(),
+): ShownReleaseDate[] {
+  const shown = releaseDates.filter(isShownRelease);
+
+  if (shown.length > 0) {
+    return shown.map(({ type, date }) => ({ type, date }));
+  }
+
+  const [first] = releaseDates.toSorted((a, b) => a.date.localeCompare(b.date));
+
+  if (!first) {
+    return [];
+  }
+
+  const hasCome = DateTime.fromISO(first.date, { zone: "utc" }) <= now;
+
+  return [{ type: hasCome ? "released" : "upcoming", date: first.date }];
+}
+
+/** Formats a date TMDB gives as a calendar day, the same day in any time zone. */
+export const formatCalendarDate = (date: string) =>
+  DateTime.fromISO(date, { zone: "utc" }).toLocaleString(DateTime.DATE_FULL);
+
+/** An episode's code, like `S02E04`, as episode pages write it. */
+export const formatEpisodeCode = (
+  seasonNumber: number,
+  episodeNumber: number,
+) =>
+  `S${seasonNumber.toString().padStart(2, "0")}E${episodeNumber.toString().padStart(2, "0")}`;
 
 /**
  * The names (lowercased) that more than one production company has, so
@@ -52,4 +117,65 @@ export function findDuplicateCompanyNames(
       )
       .map(({ name }) => name.toLowerCase()),
   );
+}
+
+/**
+ * An empty list for More Details' layouts to default to, so neither makes a
+ * new one each render.
+ */
+export const noneListed: never[] = [];
+
+/** When a show aired: its first episode, its latest one, and the next. */
+export interface ShowAirDates {
+  firstAired: string | null;
+  lastAired: string | null;
+  nextEpisode: {
+    seasonNumber: number;
+    episodeNumber: number;
+    airDate?: string | null | undefined;
+  } | null;
+}
+
+/** One of a show's air dates, as More Details lists it. */
+export interface AirDateRow {
+  label: "Premieres" | "First aired" | "Next episode" | "Last aired";
+  /** The episode it's for, like `S02E04` */
+  episode?: string;
+  date: string | null;
+}
+
+/**
+ * The air dates More Details shows for a show: when it first aired (or
+ * premieres), then its next episode while one is scheduled, or else when its
+ * latest one aired.
+ */
+export function airDateRows(
+  { firstAired, lastAired, nextEpisode }: ShowAirDates,
+  now = DateTime.now(),
+): AirDateRow[] {
+  const rows: AirDateRow[] = [];
+
+  if (firstAired) {
+    const hasAired = DateTime.fromISO(firstAired, { zone: "utc" }) <= now;
+
+    rows.push({
+      label: hasAired ? "First aired" : "Premieres",
+      date: firstAired,
+    });
+  }
+
+  if (nextEpisode) {
+    rows.push({
+      label: "Next episode",
+      episode: formatEpisodeCode(
+        nextEpisode.seasonNumber,
+        nextEpisode.episodeNumber,
+      ),
+      date: nextEpisode.airDate ?? null,
+    });
+  } else if (lastAired && lastAired !== firstAired) {
+    rows.push({ label: "Last aired", date: lastAired });
+  }
+
+  return rows;
 }

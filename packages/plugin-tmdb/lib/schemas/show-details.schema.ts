@@ -13,6 +13,14 @@ export const ShowDetails = z.object({
   poster_path: z.string().nullable(),
   original_language: z.string(),
   first_air_date: z.string().nullish(),
+  last_air_date: z.string().nullish(),
+  next_episode_to_air: z
+    .object({
+      air_date: z.string().nullish(),
+      season_number: z.int(),
+      episode_number: z.int(),
+    })
+    .nullish(),
   episode_run_time: z.array(z.int()),
   last_episode_to_air: z
     .object({
@@ -27,6 +35,22 @@ export const ShowDetails = z.object({
   ),
   homepage: z.string().nullish(),
   status: z.string(),
+  networks: z
+    .array(
+      z.object({
+        id: z.int(),
+        name: z.string(),
+      }),
+    )
+    .optional(),
+  created_by: z
+    .array(
+      z.object({
+        id: z.int(),
+        name: z.string(),
+      }),
+    )
+    .optional(),
   origin_country: z.array(z.string()),
   production_companies: z.array(
     z.object({
