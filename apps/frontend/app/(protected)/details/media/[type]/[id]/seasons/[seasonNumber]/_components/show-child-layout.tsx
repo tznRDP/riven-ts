@@ -46,7 +46,7 @@ export function ShowChildLayout({
         />
         <div
           className="
-            px-8 pb-24
+            @container/details px-8 pb-24
             md:px-20
             lg:px-24
           "

@@ -229,6 +229,13 @@ export const Completed = meta.story({
   },
 });
 
+/**
+ * The elements on show: the page has a copy of the file for beside the
+ * overview and one for under it, and hides one of them.
+ */
+const visible = (elements: HTMLElement[]) =>
+  elements.filter((element) => element.checkVisibility());
+
 Completed.test(
   "Shows the file riven pulled for the episode",
   async ({ canvas }) => {
@@ -236,9 +243,60 @@ Completed.test(
 
     expect.assert(file);
 
-    await expect(await canvas.findByText(file.originalFilename)).toBeVisible();
-    await expect(canvas.getByText("2.1 GiB")).toBeVisible();
-    await expect(canvas.getByText("FLUX · via TorBox")).toBeVisible();
+    // Retried, as the file loads after the page
+    await waitFor(async () => {
+      await expect(
+        visible(canvas.getAllByText(file.originalFilename)),
+      ).toHaveLength(1);
+      await expect(visible(canvas.getAllByText("2.1 GiB"))).toHaveLength(1);
+      await expect(
+        visible(canvas.getAllByText("FLUX · via TorBox")),
+      ).toHaveLength(1);
+    });
+  },
+);
+
+export const CompletedOnWideScreen = Completed.extend({
+  globals: {
+    viewport: {
+      value: "wide",
+    },
+  },
+  parameters: {
+    viewport: {
+      options: {
+        wide: {
+          name: "Wide screen",
+          styles: { width: "2560px", height: "1440px" },
+          type: "desktop",
+        },
+      },
+    },
+  },
+});
+
+CompletedOnWideScreen.test(
+  "Shows the file beside the overview, as a movie's More Details",
+  async ({ canvas }) => {
+    const [file] = episodeSource.mediaEntries;
+
+    expect.assert(file);
+
+    await waitFor(async () => {
+      const [shown] = visible(canvas.getAllByText(file.originalFilename));
+
+      expect.assert(shown);
+
+      const column = shown.closest("section");
+      const title = canvas.getByRole("heading", { level: 1 });
+
+      expect.assert(column);
+
+      await expect(column).toHaveTextContent(/^More Details/u);
+      await expect(column.getBoundingClientRect().left).toBeGreaterThan(
+        title.getBoundingClientRect().right,
+      );
+    });
   },
 );
 
@@ -259,9 +317,13 @@ CompletedForNonAdmin.test(
 
     expect.assert(file);
 
-    await expect(await canvas.findByText(file.originalFilename)).toBeVisible();
-    await expect(canvas.getByText("via TorBox")).toBeVisible();
-    await expect(canvas.queryByText("1080p")).not.toBeInTheDocument();
+    await waitFor(async () => {
+      await expect(
+        visible(canvas.getAllByText(file.originalFilename)),
+      ).toHaveLength(1);
+      await expect(visible(canvas.getAllByText("via TorBox"))).toHaveLength(1);
+    });
+    await expect(canvas.queryAllByText("1080p")).toHaveLength(0);
     await expect(
       await canvas.findByRole("status", { name: /completed/iu }),
     ).toBeInTheDocument();
