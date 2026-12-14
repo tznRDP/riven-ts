@@ -20,7 +20,7 @@ export const GET_PERSON: TypedDocumentNode<
       deathday
       placeOfBirth
       profileUrl
-      backdropUrl
+      backdropUrls
       knownForDepartment
       profession
       imdbId

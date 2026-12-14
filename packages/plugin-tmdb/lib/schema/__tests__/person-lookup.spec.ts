@@ -104,7 +104,7 @@ it("looks up a person's profile", async ({ gqlContext, gqlServer, server }) => {
             deathday
             placeOfBirth
             profileUrl
-            backdropUrl
+            backdropUrls
             knownForDepartment
             profession
             imdbId
@@ -126,9 +126,9 @@ it("looks up a person's profile", async ({ gqlContext, gqlServer, server }) => {
       birthday: "1956-03-07T00:00:00.000Z",
       deathday: null,
       placeOfBirth: "Hollywood, California, USA",
-      profileUrl: "https://image.tmdb.org/t/p/w632/cranston.jpg",
+      profileUrl: "https://image.tmdb.org/t/p/h632/cranston.jpg",
       // From what they're best known for, rather than a talk show they were on
-      backdropUrl: "https://image.tmdb.org/t/p/original/breaking-bad.jpg",
+      backdropUrls: ["https://image.tmdb.org/t/p/original/breaking-bad.jpg"],
       knownForDepartment: "Acting",
       profession: "Actor",
       imdbId: "nm0186505",

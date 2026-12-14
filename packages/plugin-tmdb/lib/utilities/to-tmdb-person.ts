@@ -17,13 +17,68 @@ import type { GroupedCredit } from "./group-person-credits.ts";
 const orNull = (value: string | null | undefined) =>
   value === "" ? null : (value ?? null);
 
-/** The backdrop of the credit with the most votes, leaving out talk and news shows */
-function bestKnownBackdrop({ combined_credits: credits }: PersonDetails) {
-  const [bestKnown] = [...credits.cast, ...credits.crew]
-    .filter((credit) => credit.backdrop_path && !isTalkOrNewsShow(credit))
-    .toSorted((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0));
+/** How many backdrops the banner goes through, from what someone is best known for */
+const bannerBackdropCount = 5;
 
-  return formatImageUrl(bestKnown?.backdrop_path, "backdrop");
+/** On a show, fewer episodes than this is a guest spot */
+const guestSpotEpisodes = 3;
+
+/** How many names at the top of a movie's cast are its leads. Parts billed below them are small ones. */
+const leadBilling = 6;
+
+/** A part as themselves, like Self, Herself or Himself - Guest */
+const asThemselves = /^(?:self|himself|herself|themselves|themself)\b/iu;
+
+/** Whether a credit is a guest spot on a show: only an episode or two */
+const isGuestSpot = (credit: CreditedItem) =>
+  credit.media_type === "tv" &&
+  (credit.episode_count ?? guestSpotEpisodes) < guestSpotEpisodes;
+
+/**
+ * The backdrops of what someone is best known for, best first: the credits
+ * with the most votes in the department they're known for, leaving out talk
+ * and news shows, appearances as themselves, guest spots and small parts in
+ * movies. Someone with none of those gets the backdrop of their credit with
+ * the most votes, so they still have a banner.
+ */
+function bestKnownBackdrops({
+  combined_credits: credits,
+  known_for_department: knownForDepartment,
+}: PersonDetails) {
+  const department = orNull(knownForDepartment);
+  const credited = [
+    ...credits.cast.map((credit) => ({
+      credit,
+      isKnownFor:
+        (department === null || department === "Acting") &&
+        !asThemselves.test(credit.character ?? "") &&
+        !(
+          credit.media_type === "movie" && (credit.order ?? 0) >= leadBilling
+        ) &&
+        !isGuestSpot(credit),
+    })),
+    ...credits.crew.map((credit) => ({
+      credit,
+      isKnownFor:
+        (department === null || credit.department === department) &&
+        !isGuestSpot(credit),
+    })),
+  ].filter(({ credit }) => credit.backdrop_path && !isTalkOrNewsShow(credit));
+  const knownFor = credited.filter(({ isKnownFor }) => isKnownFor);
+  const [candidates, count] =
+    knownFor.length > 0 ? [knownFor, bannerBackdropCount] : [credited, 1];
+  // A movie or show they had several parts in has the same backdrop for each
+  const backdrops = new Set(
+    candidates
+      .toSorted(
+        (a, b) => (b.credit.vote_count ?? 0) - (a.credit.vote_count ?? 0),
+      )
+      .map(({ credit }) => credit.backdrop_path),
+  );
+
+  return [...backdrops]
+    .slice(0, count)
+    .flatMap((path) => formatImageUrl(path, "backdrop") ?? []);
 }
 
 /** What someone is called in each of TMDB's departments that has one word for it, apart from Acting */
@@ -64,8 +119,8 @@ export function toTmdbPerson(details: PersonDetails): TmdbPerson {
     birthday: parseTmdbCalendarDate(details.birthday),
     deathday: parseTmdbCalendarDate(details.deathday),
     placeOfBirth: orNull(details.place_of_birth),
-    profileUrl: formatImageUrl(details.profile_path, "profile", "w632"),
-    backdropUrl: bestKnownBackdrop(details),
+    profileUrl: formatImageUrl(details.profile_path, "profile", "h632"),
+    backdropUrls: bestKnownBackdrops(details),
     knownForDepartment: orNull(details.known_for_department),
     profession: professionOf(details),
     imdbId: orNull(details.imdb_id),
