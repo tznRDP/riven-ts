@@ -100,15 +100,9 @@ export async function EpisodeSourceFile({
             fly,
           )}
         >
-          <h2
-            className="
-              border-b border-foreground/10 pb-3 text-xs font-semibold
-              tracking-wider text-muted-foreground uppercase
-            "
-          >
-            More Details
-          </h2>
-          <div className="py-3">{file}</div>
+          {/* Only for screen readers, as beside a movie's overview */}
+          <h2 className="sr-only">More Details</h2>
+          {file}
         </section>
       </div>
     );
