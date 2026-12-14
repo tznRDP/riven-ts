@@ -16,6 +16,7 @@ import { redisCache } from "#utilities/redis-cache.ts";
 import { blacklistStream } from "./utilities/blacklist-stream.ts";
 import { calculateItemsToReprocess } from "./utilities/calculate-items-to-reprocess.ts";
 import { isFatalStatusCode } from "./utilities/is-fatal-status-code.ts";
+import { isRefreshableStatusCode } from "./utilities/is-refreshable-status-code.ts";
 
 import type { FilterObject } from "@mikro-orm/core";
 import type { MediaItem } from "@repo/util-plugin-sdk/dto/entities";
@@ -24,6 +25,10 @@ import type { UUID } from "node:crypto";
 export class StreamService extends BaseService {
   public isFatalStatusCode(statusCode: number) {
     return isFatalStatusCode(statusCode);
+  }
+
+  public isRefreshableStatusCode(statusCode: number) {
+    return isRefreshableStatusCode(statusCode);
   }
 
   public async saveStreamLink(entryId: UUID, streamUrl: string, ttl: number) {

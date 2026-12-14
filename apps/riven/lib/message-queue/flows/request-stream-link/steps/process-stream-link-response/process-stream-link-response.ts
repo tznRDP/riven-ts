@@ -54,6 +54,22 @@ export async function processStreamLinkResponse({
       return;
     }
 
+    // The debrid service most likely lost the torrent riven saved, rather than the release
+    // being gone, so add the same release again and retry. Only once: if the link still
+    // fails after that, it fails as it always has.
+    if (
+      streamService.isRefreshableStatusCode(data.statusCode) &&
+      job.data.refreshStatusCode === undefined
+    ) {
+      await job.updateData({
+        ...job.data,
+        step: "refresh-download",
+        refreshStatusCode: data.statusCode,
+      });
+
+      return;
+    }
+
     throw new UnrecoverableError(
       `Plugin failed to generate stream link for ${mediaEntry.path} with status code ${data.statusCode.toString()}`,
     );
