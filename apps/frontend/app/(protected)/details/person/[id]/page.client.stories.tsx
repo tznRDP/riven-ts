@@ -27,7 +27,23 @@ const meta = preview.meta({
   },
 });
 
+/** The backdrop the banner opens with: its own background */
+const bannerBackdropOf = (canvasElement: HTMLElement) =>
+  canvasElement.querySelector<HTMLElement>('[data-slot="hero-banner"]')?.style
+    .backgroundImage;
+
 export const Default = meta.story();
+
+Default.test(
+  "Opens the banner on the backdrop of what they're best known for",
+  async ({ args, canvasElement }) => {
+    const [bestKnown] = args.data.backdropUrls;
+
+    expect.assert(bestKnown);
+
+    await expect(bannerBackdropOf(canvasElement)).toBe(`url("${bestKnown}")`);
+  },
+);
 
 Default.test(
   "Shows who the person is, what they're known as, and how old they are",
@@ -68,6 +84,22 @@ Default.test(
     await expect(
       within(filmography.getByRole("tabpanel")).getAllByRole("link"),
     ).toHaveLength(13);
+  },
+);
+
+// A visit that picked a different order for the banner's backdrops, as each visit does
+export const ShuffledBackdrops = meta.story({
+  args: { backdrops: haileeSteinfeld.backdropUrls.toReversed() },
+});
+
+ShuffledBackdrops.test(
+  "Opens the banner on the first of the backdrops picked for the visit",
+  async ({ args, canvasElement }) => {
+    const [first] = args.backdrops ?? [];
+
+    expect.assert(first);
+
+    await expect(bannerBackdropOf(canvasElement)).toBe(`url("${first}")`);
   },
 );
 

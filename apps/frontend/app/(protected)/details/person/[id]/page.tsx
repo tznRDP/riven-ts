@@ -1,3 +1,4 @@
+import { shuffle } from "es-toolkit";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
@@ -49,6 +50,8 @@ async function Person({
   return (
     <PersonPageClient
       data={data.tmdbPerson}
+      // A new order for every visit, so the banner doesn't always open on the same one
+      backdrops={shuffle(data.tmdbPerson.backdropUrls)}
       fetchCreditsPage={fetchCreditsPage.bind(null, id)}
     />
   );

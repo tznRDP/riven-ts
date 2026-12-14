@@ -1,6 +1,8 @@
-import { expect } from "storybook/test";
+import { useState } from "react";
+import { expect, waitFor } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
+import { Button } from "#components/_ui/button.tsx";
 import { HeroBanner } from "#components/media/hero-banner/hero-banner.tsx";
 
 const meta = preview.meta({
@@ -79,3 +81,78 @@ export const Empty = meta.story({
     trailer: null,
   },
 });
+
+const backdrops = [
+  "https://image.tmdb.org/t/p/w1920/9E2y5Q7WlCVNEhP5GiVTjhEhx1o.jpg",
+  "https://image.tmdb.org/t/p/original/sYXLeu5usz6yEz0k00FYvtEdodD.jpg",
+] as const;
+
+/** A banner whose backdrop changes, as the person page's does every few seconds */
+export const ChangingBackdrop = meta.story({
+  args: { logo: null },
+  render: (args) => {
+    const [index, setIndex] = useState(0);
+
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <div className="w-full">
+          <HeroBanner {...args} backdropUrl={backdrops[index]} />
+        </div>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setIndex((current) => (current + 1) % backdrops.length);
+          }}
+          type="button"
+        >
+          Next backdrop
+        </Button>
+      </div>
+    );
+  },
+});
+
+ChangingBackdrop.test(
+  "Fades each next backdrop in over the one before it",
+  async ({ canvas, canvasElement, userEvent }) => {
+    // Both backdrops have loaded, as the person page waits for the next one to
+    await Promise.all(
+      backdrops.map(async (url) => {
+        const image = new globalThis.Image();
+
+        image.src = url;
+
+        await image.decode();
+      }),
+    );
+
+    const nextBackdrop = canvas.getByRole("button", { name: "Next backdrop" });
+    const layers = () => [
+      ...canvasElement.querySelectorAll<HTMLElement>(
+        '[data-slot="hero-banner-backdrop"]',
+      ),
+    ];
+
+    await userEvent.click(nextBackdrop);
+
+    await expect(
+      layers().map(({ style }) => style.backgroundImage),
+    ).toStrictEqual([`url("${backdrops[1]}")`]);
+
+    // Back round to the first, which fades in over the second
+    await userEvent.click(nextBackdrop);
+
+    await expect(
+      layers().map(({ style }) => style.backgroundImage),
+    ).toStrictEqual([`url("${backdrops[1]}")`, `url("${backdrops[0]}")`]);
+
+    const top = layers().at(-1);
+
+    expect.assert(top);
+
+    // The fade takes a second
+    await waitFor(() => expect(getComputedStyle(top).opacity).toBe("1"), {
+      timeout: 2000,
+    });
+  },
+);
