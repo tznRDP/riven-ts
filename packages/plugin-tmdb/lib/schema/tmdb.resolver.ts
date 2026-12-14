@@ -10,6 +10,7 @@ import { pluginConfig } from "../tmdb-plugin.config.ts";
 import { createTmdbMovie } from "../utilities/create-tmdb-indexer-data.ts";
 import { formatImageUrl } from "../utilities/format-image-url.ts";
 import { parseTmdbDate } from "../utilities/parse-tmdb-date.ts";
+import { toTmdbCollection } from "../utilities/to-tmdb-collection.ts";
 import { movieListItemToTmdbMovie } from "../utilities/to-tmdb-movie.ts";
 import { toTmdbRating } from "../utilities/to-tmdb-rating.ts";
 import {
@@ -17,6 +18,7 @@ import {
   showListItemsToTmdbShows,
 } from "../utilities/to-tmdb-show.ts";
 import { TmdbTrendingTimeWindow } from "./enums/trending-time-window.enum.ts";
+import { TmdbCollection } from "./types/tmdb-collection.type.ts";
 import { TmdbIndexerData } from "./types/tmdb-indexer-data.type.ts";
 
 import type { ProductionCompany } from "@repo/util-plugin-sdk/dto/types/production-company.type";
@@ -45,6 +47,19 @@ export class TmdbResolver {
     return type === "show"
       ? this.#getShowByTvdbId(api, id)
       : this.#getMovieByTmdbId(api, id);
+  }
+
+  @Query(() => TmdbCollection, {
+    description: "Look up a collection of movies by its TMDB ID.",
+  })
+  public async tmdbCollection(
+    @Arg("id", () => ID) id: string,
+    @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
+  ): Promise<TmdbCollection> {
+    const details = await api.getCollectionDetails(id);
+
+    // Passed along, so its overview and movies don't look it up again
+    return Object.assign(toTmdbCollection(details), { details });
   }
 
   @Query(() => [TmdbIndexerData])
@@ -152,6 +167,10 @@ export class TmdbResolver {
           logoPath: formatImageUrl(company.logo_path, "logo") ?? null,
           originCountry: company.origin_country ?? "",
         })) ?? null,
+      originCountry: item.origin_country ?? null,
+      collection: item.belongs_to_collection
+        ? toTmdbCollection(item.belongs_to_collection)
+        : null,
       voteAverage: item.vote_average ?? null,
       ratings: {
         tmdb: toTmdbRating("movie", id, {
