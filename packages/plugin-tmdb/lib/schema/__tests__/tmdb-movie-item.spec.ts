@@ -267,3 +267,39 @@ it("gives a movie its directors, each once", async ({
     ],
   });
 });
+
+const movieMoneyQuery = `
+  query TmdbMovieMoney {
+    tmdbItem(id: 299534) {
+      budget
+      revenue
+    }
+  }
+`;
+
+it("gives a movie's budget and revenue, even past what a 32-bit number holds", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  server.use(
+    movieDetailsHandler({
+      id: 299_534,
+      title: "Avengers: Endgame",
+      budget: 356_000_000,
+      revenue: 2_799_439_100,
+      genres: [],
+    }),
+  );
+
+  const { body } = await gqlServer.executeOperation<{
+    tmdbItem: Pick<TmdbIndexerData, "budget" | "revenue">;
+  }>({ query: movieMoneyQuery }, { contextValue: gqlContext });
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.tmdbItem)).toStrictEqual({
+    budget: 356_000_000,
+    revenue: 2_799_439_100,
+  });
+});
