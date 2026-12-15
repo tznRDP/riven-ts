@@ -383,7 +383,7 @@ export function NowPlaying({
                           border border-white/10 bg-white/10 px-8 text-sm
                           font-bold text-white shadow-sm backdrop-blur-md
                           transition-all
-                          hover:scale-[1.02] hover:bg-white/20
+                          hover:bg-white/20
                           md:h-12 md:text-base
                         "
                         type="button"
