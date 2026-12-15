@@ -16,6 +16,7 @@ import {
 import { parseMagnetLink } from "#database/services/stream/utilities/parse-magnet-link.ts";
 import { mediaItemActionPermissions } from "#graphql/auth/media-item-action-permissions.ts";
 import { CoreContext } from "#graphql/decorators/core-context.ts";
+import { RequestItemInput } from "#graphql/resolvers/item-request/inputs/request-item.input.ts";
 import { clearDeduplicationJob } from "#message-queue/utilities/clear-deduplication-job.ts";
 
 import { StartManualScrapeInput } from "./inputs/start-manual-scrape.input.ts";
@@ -23,6 +24,13 @@ import { ManualScrapeRelease } from "./types/manual-scrape-release.type.ts";
 
 import type { ApolloServerContext } from "#graphql/context.ts";
 import type { UUID } from "node:crypto";
+
+/**
+ * How long to wait for an item added for a manual scrape to be indexed:
+ * enough for a long show, and short of the 100 seconds a Cloudflare Tunnel
+ * waits for an answer.
+ */
+const INDEX_TIMEOUT_MS = 75_000;
 
 /** Lowercases an info hash, checking that it is one */
 function toInfoHash(value: string) {
@@ -88,6 +96,108 @@ export class ManualScrapingResolver {
           b.stream.parsedData.rawTitle,
         ),
     );
+  }
+
+  @RequirePermissions({ item: ["request", "scrape"] })
+  @Mutation(() => ID, {
+    description:
+      "Adds a movie or a show that isn't in the library yet for a manual scrape: Riven indexes it, then leaves it paused, so nothing is scraped or downloaded until a release is picked for it by hand, or it's resumed. A show is added whole, or with the seasons asked for. Returns the ID of the movie or the show, or of the season or episode given.",
+  })
+  public async requestItemForManualScrape(
+    @Arg("input", () => RequestItemInput) input: RequestItemInput,
+    @Arg("seasonNumber", () => Int, { nullable: true })
+    seasonNumber: number | null | undefined,
+    @Arg("episodeNumber", () => Int, { nullable: true })
+    episodeNumber: number | null | undefined,
+    @CoreContext() { services: { itemRequestService } }: CoreContext,
+    @Ctx() { logger }: ApolloServerContext,
+  ) {
+    const externalIds = {
+      tmdbId: input.tmdbId ?? null,
+      imdbId: input.imdbId ?? null,
+      tvdbId: input.tvdbId ?? null,
+    };
+
+    assert.ok(
+      !(await itemRequestService.getItemRequestByExternalIds(externalIds)),
+      "It's already in the library",
+    );
+
+    const { item: itemRequest } =
+      input.type === "movie"
+        ? await itemRequestService.requestMovie(
+            { ...externalIds, requestedBy: input.requestedBy },
+            "paused",
+          )
+        : await itemRequestService.requestShow(
+            {
+              ...externalIds,
+              requestedBy: input.requestedBy,
+              seasons: input.requestedSeasons ?? null,
+            },
+            "paused",
+          );
+
+    // Loaded when needed, as the queue connects to Redis when it's loaded
+    const [{ enqueueProcessItemRequest }, { runSingleJob }] = await Promise.all(
+      [
+        import("#message-queue/flows/process-item-request/enqueue-process-item-request.ts"),
+        import("#message-queue/utilities/run-single-job.ts"),
+      ],
+    );
+
+    try {
+      const node = await enqueueProcessItemRequest({ item: itemRequest });
+
+      await runSingleJob(node.job, INDEX_TIMEOUT_MS);
+
+      const rootItem = await itemRequestService.getRequestedMediaItem(
+        itemRequest.id,
+        {},
+      );
+      const mediaItem = await itemRequestService.getRequestedMediaItem(
+        itemRequest.id,
+        { seasonNumber, episodeNumber },
+      );
+
+      logger.info(
+        `Manual scrape: added ${chalk.bold(rootItem.fullTitle)} to the library, paused`,
+      );
+
+      return mediaItem.id;
+    } catch (error) {
+      const label = itemRequest.externalIdsLabel.join(" | ");
+
+      logger.warn(
+        `Manual scrape: couldn't add [${label}] to the library: ${String(error)}`,
+      );
+
+      // Nothing is left behind, so it can be added again, or requested
+      await Promise.all([
+        itemRequestService
+          .getItemRequestById(itemRequest.id)
+          .then(async (request) =>
+            itemRequestService.removeItemRequest(request),
+          )
+          .catch((cleanupError: unknown) => {
+            logger.error(
+              `Manual scrape: couldn't take [${label}] out of the library again`,
+              { err: cleanupError },
+            );
+          }),
+        clearDeduplicationJob(
+          "process-item-request",
+          `process-item-request-${itemRequest.id}`,
+        ).catch((cleanupError: unknown) => {
+          logger.error(
+            `Manual scrape: couldn't remove the job indexing [${label}]`,
+            { err: cleanupError },
+          );
+        }),
+      ]);
+
+      throw error;
+    }
   }
 
   @RequirePermissions(mediaItemActionPermissions.manualScrape)

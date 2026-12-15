@@ -12,6 +12,8 @@ import type {
   MediaItemResolverSpecGetProcessingQueryVariables,
   MediaItemResolverSpecResetMutation,
   MediaItemResolverSpecResetMutationVariables,
+  MediaItemResolverSpecResumeMutation,
+  MediaItemResolverSpecResumeMutationVariables,
 } from "./processing.spec.typegen.ts";
 import type { TypedDocumentNode } from "@apollo/client";
 
@@ -37,6 +39,20 @@ const RESET_MEDIA_ITEM: TypedDocumentNode<
     resetMediaItem(mediaItemId: $mediaItemId) {
       ... on MediaItem {
         id
+      }
+    }
+  }
+`;
+
+const RESUME_MEDIA_ITEM: TypedDocumentNode<
+  MediaItemResolverSpecResumeMutation,
+  MediaItemResolverSpecResumeMutationVariables
+> = gql`
+  mutation MediaItemResolverSpecResume($mediaItemId: ID!) {
+    resumeMediaItem(mediaItemId: $mediaItemId) {
+      ... on MediaItem {
+        id
+        state
       }
     }
   }
@@ -92,6 +108,75 @@ it("resetMediaItem removes the item's streams and files and enqueues it for proc
   expect(processingBody.singleResult.data?.mediaItemById).toMatchObject({
     processorJobId: expect.any(String),
   });
+});
+
+it("resumeMediaItem hands a paused item back to Riven and enqueues it for processing", async ({
+  em,
+  gqlContext,
+  gqlServer,
+  services: { mediaItemService },
+  indexedMovieContext: { indexedMovie },
+}) => {
+  createQueue("process-media-item");
+
+  await mediaItemService.pauseIndexedItem(indexedMovie.id);
+
+  const { body } = await gqlServer.executeOperation<
+    MediaItemResolverSpecResumeMutation,
+    MediaItemResolverSpecResumeMutationVariables
+  >(
+    {
+      query: RESUME_MEDIA_ITEM,
+      variables: { mediaItemId: indexedMovie.id },
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(body.singleResult.data?.resumeMediaItem).toMatchObject({
+    id: indexedMovie.id,
+    state: "indexed",
+  });
+
+  await expect(
+    em.fork().findOneOrFail(Movie, indexedMovie.id),
+  ).resolves.toHaveProperty("state", "indexed");
+
+  const { body: processingBody } = await gqlServer.executeOperation<
+    MediaItemResolverSpecGetProcessingQuery,
+    MediaItemResolverSpecGetProcessingQueryVariables
+  >(
+    { query: GET_PROCESSING, variables: { id: indexedMovie.id } },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(processingBody.kind === "single");
+  expect(processingBody.singleResult.data?.mediaItemById).toMatchObject({
+    processorJobId: expect.any(String),
+  });
+});
+
+it("resumeMediaItem refuses an item that isn't paused", async ({
+  gqlContext,
+  gqlServer,
+  indexedMovieContext: { indexedMovie },
+}) => {
+  const { body } = await gqlServer.executeOperation<
+    MediaItemResolverSpecResumeMutation,
+    MediaItemResolverSpecResumeMutationVariables
+  >(
+    {
+      query: RESUME_MEDIA_ITEM,
+      variables: { mediaItemId: indexedMovie.id },
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors?.[0]?.message).toBe(
+    `${indexedMovie.fullTitle} isn't paused`,
+  );
 });
 
 it("processing fields are empty when the item is not being processed", async ({

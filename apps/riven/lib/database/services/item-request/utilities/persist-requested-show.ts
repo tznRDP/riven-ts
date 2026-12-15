@@ -8,6 +8,7 @@ import { getValidationErrorMessage } from "#database/services/core/utilities/get
 import { RequestType } from "#message-queue/flows/request-content-service/request-content-service.schema.ts";
 
 import type { EntityManager } from "@mikro-orm/core";
+import type { ItemRequestState } from "@repo/util-plugin-sdk/dto/enums/item-request-state.enum";
 import type { ContentServiceRequestedResponse } from "@repo/util-plugin-sdk/schemas/events/content-service-requested.event";
 
 function mergeRequestedSeasons(
@@ -52,6 +53,11 @@ async function markSeasonsAsRequested(
 export async function persistRequestedShow(
   em: EntityManager,
   item: ContentServiceRequestedResponse["shows"][number],
+  /**
+   * Paused for a manual scrape: Riven indexes the show, and leaves it at that.
+   * Only a new request starts paused.
+   */
+  state: Extract<ItemRequestState, "requested" | "paused"> = "requested",
 ) {
   const existingItem = await em.findOne(ItemRequest, {
     $or: [
@@ -89,7 +95,7 @@ export async function persistRequestedShow(
   const itemRequest =
     existingItem ??
     em.create(ItemRequest, {
-      state: "requested",
+      state,
       requestedBy: item.requestedBy ?? null,
       type: "show",
       imdbId: item.imdbId ?? null,

@@ -23,9 +23,11 @@ export async function persistMovieIndexerData(
     id: item.id,
   });
 
+  // A paused request is one made for a manual scrape, which is indexed once
   const processableStates = ItemRequestState.extract([
     "requested",
     "unreleased",
+    "paused",
   ]);
 
   assert.ok(

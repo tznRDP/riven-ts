@@ -1,3 +1,4 @@
+import { DateTime } from "luxon";
 import { setTimeout } from "node:timers/promises";
 
 import { createQueueEvents } from "./create-queue-events.ts";
@@ -17,14 +18,17 @@ const POLL_INTERVAL_MS = 250;
  * so this function serves as a fallback to catch those edge cases.
  *
  * @param job The job whose status should be checked
- * @returns The result of the completed job, or undefined if the polling was aborted
+ * @param deadline When to stop polling, as a timestamp in milliseconds
+ * @returns The result of the completed job
  */
 async function pollUntilSettled<DataType, ResultType, JobName extends string>(
   job: Job<DataType, ResultType, JobName>,
+  deadline: number,
 ) {
   const queue = createQueue(job.queueName);
 
-  while (true) {
+  // A job that never settles, like one put off for a day, isn't polled forever
+  while (DateTime.utc().toMillis() < deadline) {
     const state = await job.getState();
 
     if (state === "completed" || state === "failed") {
@@ -41,6 +45,8 @@ async function pollUntilSettled<DataType, ResultType, JobName extends string>(
 
     await setTimeout(POLL_INTERVAL_MS);
   }
+
+  throw new Error(`Job ${job.id ?? "unknown"} didn't settle in time`);
 }
 
 export const runSingleJob = async <
@@ -54,7 +60,7 @@ export const runSingleJob = async <
   const queueEvents = createQueueEvents(job.queueName);
 
   return Promise.race([
-    pollUntilSettled(job),
+    pollUntilSettled(job, DateTime.utc().toMillis() + timeout),
     job.waitUntilFinished(queueEvents, timeout),
   ]);
 };

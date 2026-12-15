@@ -28,7 +28,8 @@ export class RetryLibraryService extends BaseService {
   public async getItemRequestsToRetry() {
     return this.em.getRepository(ItemRequest).find({
       state: {
-        $ne: "completed",
+        // A paused request is one made for a manual scrape, which Riven leaves alone
+        $nin: ["completed", "paused"],
       },
     });
   }

@@ -88,6 +88,29 @@ it("sets the item request's state to 'completed' if processed successfully", asy
   );
 });
 
+it("indexes a request made for a manual scrape, which is paused", async ({
+  factories: { movieItemRequestFactory },
+  services: { indexerService },
+}) => {
+  const itemRequest = await movieItemRequestFactory.createOne({
+    imdbId: "tt1234567",
+    state: "paused",
+  });
+
+  const { item: result } = await indexerService.indexItem({
+    id: itemRequest.id,
+    title: "Test Movie",
+    imdbId: "tt1234567",
+    contentRating: "g",
+    genres: [],
+    type: "movie",
+    runtime: 40,
+    releaseDate: DateTime.utc().toISO(),
+  });
+
+  expect(result).instanceOf(Movie);
+});
+
 it("throws a MediaItemIndexErrorIncorrectState error if the item request is in an incorrect state", async ({
   services: { indexerService },
   factories: { movieItemRequestFactory },

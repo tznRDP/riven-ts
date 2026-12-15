@@ -214,14 +214,40 @@ export class MediaItemResolver {
   }
 
   @RequirePermissions(mediaItemActionPermissions.resume)
-  @Mutation(() => MediaItemUnion)
-  public resumeMediaItem(
+  @Mutation(() => MediaItemUnion, {
+    description:
+      "Hands a paused media item, with its paused seasons and episodes, back to Riven, which works out their states afresh and gets what's missing.",
+  })
+  public async resumeMediaItem(
     @Arg("mediaItemId", () => ID) mediaItemId: UUID,
+    @CoreContext() { services: { mediaItemService } }: CoreContext,
     @Ctx() { logger }: ApolloServerContext,
-  ) {
-    logger.warn(`[PLACEHOLDER]: Resuming media item with ID: ${mediaItemId}`);
+  ): Promise<MediaItem> {
+    const item = await mediaItemService.getMediaItemById(mediaItemId);
 
-    return null;
+    assert.ok(item.state === "paused", `${item.fullTitle} isn't paused`);
+
+    const resumedItem = await mediaItemService.resumeMediaItem(item.id);
+
+    const { enqueueProcessMediaItem } =
+      await import("#message-queue/flows/process-media-item/enqueue-process-media-item.ts");
+
+    await clearDeduplicationJob(
+      "process-media-item",
+      `process-${item.type}-${item.id}`,
+    );
+
+    await enqueueProcessMediaItem({
+      id: item.id,
+      isRootItem: mediaItemService.rootItemTypes.has(item.type),
+      fanOut: false,
+    });
+
+    logger.info(
+      `Resumed ${chalk.bold(item.fullTitle)} and enqueued it for processing.`,
+    );
+
+    return resumedItem;
   }
 
   @RequirePermissions(mediaItemActionPermissions.blacklistActiveStream)
