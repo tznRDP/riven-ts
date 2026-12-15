@@ -7,6 +7,7 @@ import { query } from "#lib/graphql/client.ts";
 import { fetchItemSeasons } from "../item-seasons/_data-access/fetch-item-seasons.ts";
 import { RefreshOnItemRequestChange } from "./_components/refresh-on-item-request-change.tsx";
 import { GET_MEDIA_ITEM_ACTIONS } from "./_queries/get-media-item-actions.query.ts";
+import { formatFullTitle } from "./_utilities/format-full-title.ts";
 import { ConfirmItemAction } from "./actions/_components/confirm-item-action.tsx";
 import { ManualScrapeAction } from "./actions/manual-scrape/manual-scrape-action.tsx";
 import { RequestMovieAction } from "./actions/request-item/request-movie-action.tsx";
@@ -18,6 +19,8 @@ import type { MediaItemAction } from "@repo/util-plugin-sdk/dto/enums/media-item
 
 type ItemActionToolbarProps = {
   title: string;
+  /** The show's title, for a season or an episode, so Manual Scrape names the item in full */
+  showTitle?: string;
   externalId: string;
   mediaType: MediaItemType;
   episodeNumber?: number;
@@ -45,8 +48,16 @@ export async function ItemActionToolbar({
   episodeNumber,
   seasonNumber,
   title,
+  showTitle,
 }: ItemActionToolbarProps) {
   await io();
+
+  const fullTitle = formatFullTitle({
+    title,
+    showTitle,
+    seasonNumber,
+    episodeNumber,
+  });
 
   const externalIds =
     mediaType === "movie" ? { tmdbId: externalId } : { tvdbId: externalId };
@@ -118,7 +129,7 @@ export async function ItemActionToolbar({
           {availableActions.has("manual_scrape") && targetIds.mediaItem && (
             <ManualScrapeAction
               mediaItemId={targetIds.mediaItem}
-              title={title}
+              title={fullTitle}
             />
           )}
         </div>
