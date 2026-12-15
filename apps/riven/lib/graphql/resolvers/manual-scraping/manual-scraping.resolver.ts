@@ -1,0 +1,171 @@
+import { RequirePermissions } from "@repo/util-plugin-sdk";
+
+import chalk from "chalk";
+import assert from "node:assert";
+import {
+  Arg,
+  Authorized,
+  Ctx,
+  ID,
+  Mutation,
+  Query,
+  Resolver,
+} from "type-graphql";
+
+import { parseMagnetLink } from "#database/services/stream/utilities/parse-magnet-link.ts";
+import { mediaItemActionPermissions } from "#graphql/auth/media-item-action-permissions.ts";
+import { CoreContext } from "#graphql/decorators/core-context.ts";
+import { clearDeduplicationJob } from "#message-queue/utilities/clear-deduplication-job.ts";
+
+import { StartManualScrapeInput } from "./inputs/start-manual-scrape.input.ts";
+import { ManualScrapeRelease } from "./types/manual-scrape-release.type.ts";
+import { rankReleases } from "./utilities/rank-releases.ts";
+
+import type { ApolloServerContext } from "#graphql/context.ts";
+import type { UUID } from "node:crypto";
+
+/** Lowercases an info hash, checking that it is one */
+function toInfoHash(value: string) {
+  const infoHash = value.trim().toLowerCase();
+
+  assert.ok(
+    /^[\da-f]{40}$/u.test(infoHash),
+    `${value} isn't a valid info hash`,
+  );
+
+  return infoHash;
+}
+
+@Authorized()
+@Resolver()
+export class ManualScrapingResolver {
+  @RequirePermissions(mediaItemActionPermissions.manualScrape)
+  @Query(() => [ManualScrapeRelease], {
+    description:
+      "The releases Riven has for a media item, to pick from when scraping by hand: the one in use first, then the cached ones in the order Riven ranks them, then the rest.",
+  })
+  public async manualScrapeReleases(
+    @Arg("mediaItemId", () => ID) mediaItemId: UUID,
+    @CoreContext() { services }: CoreContext,
+    @Ctx() { plugins }: ApolloServerContext,
+  ): Promise<ManualScrapeRelease[]> {
+    const { mediaItem, streams, blacklistedInfoHashes, activeInfoHash } =
+      await services.streamService.getMediaItemReleases(mediaItemId);
+    // Loaded when needed, as the queue connects to Redis when it's loaded
+    const { checkCachedReleases } =
+      await import("./utilities/check-cached-releases.ts");
+    const cachedFiles = await checkCachedReleases(
+      streams.map(({ infoHash }) => infoHash),
+      plugins,
+      mediaItem.id,
+    );
+    const ranks = await rankReleases(streams, mediaItem, services);
+
+    const releases = streams.map((stream) => {
+      const files = cachedFiles?.get(stream.infoHash);
+
+      return {
+        stream,
+        isCurrent: stream.infoHash === activeInfoHash,
+        isBlacklisted: blacklistedInfoHashes.has(stream.infoHash),
+        isCached: cachedFiles ? files !== undefined : null,
+        size: files ? files.reduce((total, { size }) => total + size, 0) : null,
+        rank: ranks.get(stream.infoHash)?.rank ?? null,
+        filteredReason: ranks.get(stream.infoHash)?.filteredReason ?? null,
+      };
+    });
+
+    return releases.toSorted(
+      (a, b) =>
+        Number(b.isCurrent) - Number(a.isCurrent) ||
+        Number(a.isCached === false) - Number(b.isCached === false) ||
+        Number(a.rank === null) - Number(b.rank === null) ||
+        (b.rank ?? 0) - (a.rank ?? 0) ||
+        a.stream.parsedData.rawTitle.localeCompare(
+          b.stream.parsedData.rawTitle,
+        ),
+    );
+  }
+
+  @RequirePermissions(mediaItemActionPermissions.manualScrape)
+  @Mutation(() => Boolean, {
+    description:
+      "Downloads a release picked by hand for a media item, whether Riven would pick it or not. It replaces the files the item has for the episodes it covers, and takes the release off the blacklist. Anything Riven is already doing for the item is stopped.",
+  })
+  public async startManualScrape(
+    @Arg("input", () => StartManualScrapeInput)
+    { mediaItemId, infoHash: rawInfoHash }: StartManualScrapeInput,
+    @CoreContext() {
+      services: { mediaItemService, streamService },
+    }: CoreContext,
+    @Ctx() { logger }: ApolloServerContext,
+  ) {
+    const infoHash = toInfoHash(rawInfoHash);
+    const item = await mediaItemService.getMediaItemById(mediaItemId);
+
+    assert.ok(item.isRequested, `${item.fullTitle} hasn't been requested`);
+
+    const stream = await streamService.prepareManualScrape(item.id, infoHash);
+
+    const { enqueueProcessMediaItem } =
+      await import("#message-queue/flows/process-media-item/enqueue-process-media-item.ts");
+
+    await clearDeduplicationJob(
+      "process-media-item",
+      `process-${item.type}-${item.id}`,
+    );
+
+    await enqueueProcessMediaItem({
+      id: item.id,
+      step: "download",
+      isRootItem: mediaItemService.rootItemTypes.has(item.type),
+      fanOut: false,
+      manualScrape: { infoHash },
+    });
+
+    logger.info(
+      `Manual scrape: getting ${chalk.bold(stream.parsedData.rawTitle)} (${infoHash}) for ${chalk.bold(item.fullTitle)}`,
+    );
+
+    return true;
+  }
+
+  @RequirePermissions(mediaItemActionPermissions.manualScrape)
+  @Mutation(() => ID, {
+    description:
+      "Adds a release from a magnet link, or a bare info hash, to a media item's releases, and returns its info hash.",
+  })
+  public async addMagnetRelease(
+    @Arg("mediaItemId", () => ID) mediaItemId: UUID,
+    @Arg("magnet", () => String) magnet: string,
+    @CoreContext() { services: { streamService } }: CoreContext,
+  ) {
+    const stream = await streamService.addMediaItemRelease(
+      mediaItemId,
+      parseMagnetLink(magnet),
+    );
+
+    return stream.infoHash;
+  }
+
+  @RequirePermissions(mediaItemActionPermissions.manualScrape)
+  @Mutation(() => Boolean, {
+    description:
+      "Takes a release off the blacklist, for every item it was blacklisted for.",
+  })
+  public async unblacklistStream(
+    @Arg("infoHash", () => ID) infoHash: string,
+    @CoreContext() { services: { streamService } }: CoreContext,
+    @Ctx() { logger }: ApolloServerContext,
+  ) {
+    const removedCount = await streamService.unblacklistStream(
+      toInfoHash(infoHash),
+    );
+
+    logger.info(
+      `Took ${infoHash} off the blacklist (${removedCount.toString()} ${removedCount === 1 ? "entry" : "entries"})`,
+    );
+
+    return true;
+  }
+}

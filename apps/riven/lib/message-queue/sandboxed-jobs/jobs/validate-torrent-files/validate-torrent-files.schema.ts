@@ -27,6 +27,8 @@ export const ValidateTorrentFilesSandboxedJob = createSandboxedJobSchema(
       id: UUID,
       infoHash: z.hash("sha1"),
       isCacheCheck: z.boolean(),
+      /** Whether the release was picked by hand, which gets lighter checks */
+      isManualScrape: z.literal(true).optional(),
     }),
   },
 );

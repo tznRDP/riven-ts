@@ -455,3 +455,124 @@ it("does not attempt to re-download blacklisted streams", async ({
     expect(jobArg.data.infoHash).not.toBe(blacklistedStream.infoHash);
   }
 });
+
+it("tries only a release picked by hand, unranked, in jobs of its own", async ({
+  createMockJob,
+  createFlowWorker,
+  createPluginWorker,
+  mockFlowProcessorContext,
+  mockSentryScope,
+  scrapedMovieContext: {
+    scrapedMovie,
+    streams: [pickedStream],
+  },
+}) => {
+  expect.assert(pickedStream);
+
+  const file = {
+    name: "Picked.Release.mkv",
+    size: 123_456_789,
+    path: "/Picked.Release.mkv",
+    link: "https://example.com/Picked.Release.mkv",
+  } satisfies DebridFile;
+
+  const downloadRequestedSpy = vi
+    .fn<
+      (
+        job: TypedJobNode<ParamsFor<MediaItemDownloadRequestedEvent>>["job"],
+      ) => Promise<MediaItemDownloadRequestedResponse>
+    >()
+    .mockResolvedValue({
+      success: true,
+      data: { torrentId: "mock-torrent-id", files: [file] },
+    });
+
+  createPluginWorker(
+    "riven.media-item.download.requested",
+    "@repo/plugin-test",
+    downloadRequestedSpy,
+  );
+
+  const validateSpy = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+
+  validateSpy.mockResolvedValue({
+    success: true,
+    files: [
+      { ...file, matchedMediaItemId: scrapedMovie.id, isCachedFile: false },
+    ],
+  });
+
+  createFlowWorker(ValidateTorrentFilesSandboxedJob, validateSpy);
+  createFlowWorker(
+    MapItemsToFilesSandboxedJob,
+    vi.fn().mockResolvedValue({ movies: { "0": file }, episodes: {} }),
+  );
+
+  const job = await createMockJob({
+    failedInfoHashes: [],
+    id: scrapedMovie.id,
+    itemTitle: scrapedMovie.title,
+    manualScrape: { infoHash: pickedStream.infoHash, attemptId: "attempt-1" },
+  });
+
+  // No ranking job ran for it
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({});
+
+  const result = await findValidTorrentProcessor(
+    { job, scope: mockSentryScope, token: "test-token" },
+    mockFlowProcessorContext,
+  );
+
+  expect(result).toMatchObject({
+    plugin: "@repo/plugin-test",
+    result: { infoHash: pickedStream.infoHash, torrentId: "mock-torrent-id" },
+  });
+  expect(downloadRequestedSpy).toHaveBeenCalledOnce();
+  expect(downloadRequestedSpy.mock.calls[0]?.[0].id).toBe(
+    `${pickedStream.infoHash}-@repo/plugin-test-manual-attempt-1`,
+  );
+  expect(validateSpy.mock.calls[0]?.[0]).toMatchObject({
+    job: {
+      id: `${scrapedMovie.id}-${pickedStream.infoHash}-validate-torrent-files-downloaded-manual-attempt-1`,
+      data: { isManualScrape: true },
+    },
+  });
+});
+
+it("doesn't blacklist a release picked by hand that a downloader says is gone", async ({
+  em,
+  createMockJob,
+  createPluginWorker,
+  mockFlowProcessorContext,
+  mockSentryScope,
+  scrapedMovieContext: {
+    scrapedMovie,
+    streams: [pickedStream],
+  },
+}) => {
+  expect.assert(pickedStream);
+
+  createPluginWorker(
+    "riven.media-item.download.requested",
+    "@repo/plugin-test",
+    vi.fn().mockResolvedValue({ success: false, statusCode: 404 }),
+  );
+
+  const job = await createMockJob({
+    failedInfoHashes: [],
+    id: scrapedMovie.id,
+    itemTitle: scrapedMovie.title,
+    manualScrape: { infoHash: pickedStream.infoHash, attemptId: "attempt-1" },
+  });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({});
+
+  await expect(
+    findValidTorrentProcessor(
+      { job, scope: mockSentryScope, token: "test-token" },
+      mockFlowProcessorContext,
+    ),
+  ).resolves.toBeNull();
+
+  await expect(em.fork().count(BlacklistedStream, {})).resolves.toBe(0);
+});

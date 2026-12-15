@@ -14,6 +14,45 @@ import type { ValidTorrent } from "#message-queue/flows/process-media-item/steps
 import type { RivenPlugin } from "@repo/util-plugin-sdk";
 
 /**
+ * Blacklists a release the downloader says is dead, unless it was picked by
+ * hand: the picker is told why it can't be used instead.
+ */
+async function handleFailedDownload(
+  { job, mediaItem, streamService, manualScrape }: FindValidTorrentContext,
+  infoHash: string,
+  pluginName: string,
+  provider: string | null,
+  statusCode: number,
+) {
+  if (manualScrape) {
+    logger.info(
+      `${pluginName}${describeProvider("via", provider)} couldn't get ${infoHash} for ${chalk.bold(mediaItem.fullTitle)} (status ${statusCode.toString()})`,
+    );
+
+    return;
+  }
+
+  if (!streamService.isFatalStatusCode(statusCode)) {
+    return;
+  }
+
+  await streamService.blacklistStreamByInfoHash(
+    mediaItem.id,
+    infoHash,
+    pluginName,
+    provider,
+  );
+
+  logger.info(
+    `Blacklisted ${infoHash} on ${pluginName}${describeProvider("via", provider)} for ${mediaItem.fullTitle} due to failed download attempt`,
+  );
+
+  await job.log(
+    `${infoHash}:${pluginName}${describeProvider("via", provider)} Download attempt failed; stream blacklisted`,
+  );
+}
+
+/**
  * Attempts to download and validate a torrent from a single plugin provider.
  *
  * @returns The valid torrent, or `null` if the provider could not provide it
@@ -26,8 +65,15 @@ export async function attemptProviderDownload(
   pluginName: string,
   provider: string | null,
 ): Promise<ValidTorrent | null> {
-  const { job, scope, mediaItem, parent, rivenContext, streamService } =
-    context;
+  const {
+    job,
+    scope,
+    mediaItem,
+    parent,
+    rivenContext,
+    streamService,
+    manualScrape,
+  } = context;
 
   const isBlacklisted = await streamService.isStreamBlacklisted({
     mediaItem,
@@ -68,29 +114,17 @@ export async function attemptProviderDownload(
       provider,
       parent,
       rivenContext,
+      manualScrape?.attemptId,
     );
 
     if (!pluginDownloadResult.success) {
-      const isDeadTorrent = streamService.isFatalStatusCode(
+      await handleFailedDownload(
+        context,
+        infoHash,
+        pluginName,
+        provider,
         pluginDownloadResult.statusCode,
       );
-
-      if (isDeadTorrent) {
-        await streamService.blacklistStreamByInfoHash(
-          mediaItem.id,
-          infoHash,
-          pluginName,
-          provider,
-        );
-
-        logger.info(
-          `Blacklisted ${infoHash} on ${pluginName}${describeProvider("via", provider)} for ${mediaItem.fullTitle} due to failed download attempt`,
-        );
-
-        await job.log(
-          `${infoHash}:${pluginName}${describeProvider("via", provider)} Download attempt failed; stream blacklisted`,
-        );
-      }
 
       return null;
     }
@@ -103,6 +137,7 @@ export async function attemptProviderDownload(
       pluginDownloadResult.data.files,
       false,
       parent,
+      manualScrape?.attemptId,
     );
 
     await job.log(`${infoHash}: Downloaded files are valid`);
@@ -121,7 +156,10 @@ export async function attemptProviderDownload(
     const errorMessage =
       error instanceof ZodError ? z.prettifyError(error) : String(error);
 
-    logger.debug(`${mediaItem.type} ${mediaItem.fullTitle} - ${errorMessage}`);
+    logger.log(
+      manualScrape ? "info" : "debug",
+      `${mediaItem.type} ${mediaItem.fullTitle} - ${errorMessage}`,
+    );
 
     return null;
   }

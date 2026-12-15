@@ -12,6 +12,8 @@ export async function getValidTorrentFiles(
   files: DebridFile[],
   isCachedFiles: boolean,
   parent: ParentOptions,
+  /** Set for a release picked by hand, which gets lighter checks */
+  manualScrapeAttemptId?: string,
 ) {
   const validateTorrentFilesNode = await enqueueValidateTorrentFiles({
     parent,
@@ -19,6 +21,7 @@ export async function getValidTorrentFiles(
     files,
     mediaItemId: item.id,
     isCacheCheck: isCachedFiles,
+    ...(manualScrapeAttemptId !== undefined && { manualScrapeAttemptId }),
   });
 
   const result = await runSingleJob(validateTorrentFilesNode.job);

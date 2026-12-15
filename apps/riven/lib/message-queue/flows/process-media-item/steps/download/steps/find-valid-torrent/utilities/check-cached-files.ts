@@ -15,7 +15,14 @@ import type { FindValidTorrentContext } from "#message-queue/flows/process-media
  * @returns Whether a download should be attempted
  */
 export async function checkCachedFiles(
-  { job, mediaItem, infoHashes, parent, rivenContext }: FindValidTorrentContext,
+  {
+    job,
+    mediaItem,
+    infoHashes,
+    parent,
+    rivenContext,
+    manualScrape,
+  }: FindValidTorrentContext,
   infoHash: string,
   pluginName: string,
   provider: string | null,
@@ -32,6 +39,7 @@ export async function checkCachedFiles(
     parent,
     provider,
     rivenContext,
+    manualScrape?.attemptId,
   );
 
   if (cachedFiles[infoHash]?.length) {
@@ -45,6 +53,7 @@ export async function checkCachedFiles(
       cachedFiles[infoHash],
       true,
       parent,
+      manualScrape?.attemptId,
     );
 
     await job.log(`${infoHash}: Cached files are valid`);
@@ -58,7 +67,8 @@ export async function checkCachedFiles(
 
   await job.log(`${infoHash}: No cached files found`);
 
-  logger.verbose(
+  logger.log(
+    manualScrape ? "info" : "verbose",
     `${infoHash} is not immediately available on ${pluginName}${describeProvider("via", provider)} for ${mediaItem.fullTitle}; skipping...`,
   );
 

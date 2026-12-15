@@ -30,6 +30,7 @@ export default createSandboxedJobProcessor(
         job.data.infoHash,
         mapItemsToFilesResult,
         job.data.isCacheCheck,
+        job.data.isManualScrape ?? false,
       );
 
       return {

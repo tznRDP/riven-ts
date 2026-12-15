@@ -8,6 +8,7 @@ import { IndexerQueryResolver } from "./indexer-query.resolver.ts";
 import { IndexerSeasonResolver } from "./indexer-season.resolver.ts";
 import { InstanceResolver } from "./instance/instance.resolver.ts";
 import { ItemRequestResolver } from "./item-request/item-request.resolver.ts";
+import { ManualScrapingResolver } from "./manual-scraping/manual-scraping.resolver.ts";
 import { MediaEntryResolver } from "./media-entry.resolver.ts";
 import { MediaItemResolver } from "./media-item/media-item.resolver.ts";
 import { MovieResolver } from "./movie.resolver.ts";
@@ -25,6 +26,7 @@ import type { Constructor } from "type-graphql";
 
 export const resolvers = [
   MediaItemResolver,
+  ManualScrapingResolver,
   MediaEntryResolver,
   EpisodeResolver,
   FileSystemEntryResolver,

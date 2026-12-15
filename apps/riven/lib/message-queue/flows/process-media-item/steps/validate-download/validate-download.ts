@@ -1,4 +1,4 @@
-import { DelayedError } from "bullmq";
+import { DelayedError, UnrecoverableError } from "bullmq";
 import chalk from "chalk";
 import { DateTime } from "luxon";
 
@@ -21,6 +21,15 @@ export async function validateDownload(
     });
 
     return;
+  }
+
+  // A release picked by hand isn't swapped for one Riven picks
+  if (job.data.manualScrape) {
+    const failures = Object.values(await job.getIgnoredChildrenFailures());
+
+    throw new UnrecoverableError(
+      `Couldn't get the release picked for ${chalk.bold(job.data.mediaItem.fullTitle)} (${job.data.manualScrape.infoHash}): ${failures.join("; ") || "the download failed"}`,
+    );
   }
 
   const nextScrapeAttemptTimestamp = DateTime.utc().plus({

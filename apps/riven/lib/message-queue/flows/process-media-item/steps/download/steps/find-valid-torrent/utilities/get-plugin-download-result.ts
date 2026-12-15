@@ -15,6 +15,8 @@ export async function getPluginDownloadResult(
   provider: string | null,
   parent: ParentOptions,
   context: JobContext,
+  /** Set for a release picked by hand, so the download request runs afresh */
+  manualScrapeAttemptId?: string,
 ) {
   const pluginDownloadNode = await flow.addPluginJob(
     MediaItemDownloadRequestedEvent,
@@ -25,7 +27,14 @@ export async function getPluginDownloadResult(
     pluginName,
     { infoHash, provider },
     {
-      jobId: [infoHash, pluginName, provider].filter(Boolean).join("-"),
+      jobId: [
+        infoHash,
+        pluginName,
+        provider,
+        manualScrapeAttemptId && `manual-${manualScrapeAttemptId}`,
+      ]
+        .filter(Boolean)
+        .join("-"),
       removeDependencyOnFailure: true,
       parent,
     },

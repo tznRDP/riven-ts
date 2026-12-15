@@ -43,10 +43,37 @@ export interface FindValidTorrentContext {
    * we use this to delay the job until the rate limit is expected to be lifted, to avoid unnecessary attempts that are likely to fail.
    */
   rateLimitReattemptDatetime: DateTime | null;
+  /**
+   * A release picked by hand, which gets lighter checks on its files and
+   * isn't blacklisted when a downloader refuses it.
+   */
+  manualScrape: FindValidTorrentJob["data"]["manualScrape"];
 }
 
 export interface InfoHashAttemptState {
   didEncounterRateLimit: boolean;
+}
+
+/**
+ * The info hashes of the item's releases, best first, from the job that ranked them.
+ *
+ * @throws {UnrecoverableError} If none of them passed the ranking
+ */
+async function getRankedInfoHashes(job: FindValidTorrentJob) {
+  const childrenValues = filterChildrenValues(
+    await job.getChildrenValues(),
+    "download-item.rank-streams",
+  );
+
+  const [rankedStreams] = Object.values(childrenValues);
+
+  if (!rankedStreams?.length) {
+    throw new UnrecoverableError(
+      `No streams found that match the ranking criteria for ${job.data.itemTitle}`,
+    );
+  }
+
+  return rankedStreams.map((stream) => stream.hash);
 }
 
 export const findValidTorrentProcessor =
@@ -57,26 +84,15 @@ export const findValidTorrentProcessor =
     ) => {
       assert.ok(token);
 
-      const childrenValues = filterChildrenValues(
-        await job.getChildrenValues(),
-        "download-item.rank-streams",
-      );
-
-      const [rankedStreams] = Object.values(childrenValues);
-
-      if (!rankedStreams?.length) {
-        throw new UnrecoverableError(
-          `No streams found that match the ranking criteria for ${job.data.itemTitle}`,
-        );
-      }
-
       const {
-        data: { id: mediaItemId, failedInfoHashes },
+        data: { id: mediaItemId, failedInfoHashes, manualScrape },
       } = job;
 
-      const mediaItem = await mediaItemService.getMediaItemById(mediaItemId);
+      const infoHashes = manualScrape
+        ? [manualScrape.infoHash]
+        : await getRankedInfoHashes(job);
 
-      const infoHashes = rankedStreams.map((stream) => stream.hash);
+      const mediaItem = await mediaItemService.getMediaItemById(mediaItemId);
       const uncheckedInfoHashes = new Set(infoHashes).difference(
         new Set(failedInfoHashes),
       );
@@ -95,6 +111,7 @@ export const findValidTorrentProcessor =
           plugins,
         ),
         rateLimitReattemptDatetime: null,
+        manualScrape,
       };
 
       for (const infoHash of uncheckedInfoHashes) {

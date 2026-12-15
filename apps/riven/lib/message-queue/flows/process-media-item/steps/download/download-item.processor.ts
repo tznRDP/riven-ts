@@ -28,11 +28,15 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
         "No valid torrent found after trying all downloaders",
       );
 
-      sendEvent({
-        type: "riven.media-item.download.error",
-        item,
-        error,
-      });
+      // A release picked by hand that can't be used leaves the item as it was,
+      // instead of having Riven get its episodes one by one
+      if (!job.data.isManualScrape) {
+        sendEvent({
+          type: "riven.media-item.download.error",
+          item,
+          error,
+        });
+      }
 
       throw new UnrecoverableError(
         `Failed to download ${chalk.bold(item.fullTitle)}: ${error.message}`,
@@ -44,6 +48,7 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
         job.data.id,
         finalResult.result,
         finalResult.plugin,
+        job.data.isManualScrape ?? false,
       );
 
       const incompleteItems = await updatedItem.getIncompleteItems();
@@ -72,7 +77,9 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
         error instanceof MediaItemDownloadError ||
         error instanceof MediaItemDownloadErrorIncorrectState
       ) {
-        sendEvent(error.payload);
+        if (!job.data.isManualScrape) {
+          sendEvent(error.payload);
+        }
 
         throw new UnrecoverableError(
           `Failed to persist download results for ${item.fullTitle}: ${error.message}`,

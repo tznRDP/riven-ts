@@ -20,11 +20,57 @@ import type { ValidTorrent } from "#message-queue/flows/process-media-item/steps
 import type { EntityManager } from "@mikro-orm/core";
 import type { UUID } from "node:crypto";
 
+/**
+ * Lets a release picked by hand complete an item that failed or was paused,
+ * along with the episodes it covers and their seasons, as an item's state is
+ * only worked out afresh when it isn't one of those.
+ *
+ * The cleared states are saved straight away: working out the states of a
+ * season's episodes loads them, which reverts any unsaved state.
+ */
+async function clearFixedStates(
+  em: EntityManager,
+  item: MediaItem,
+  torrent: ValidTorrent,
+) {
+  const items = [item];
+
+  if (item instanceof Show || item instanceof Season) {
+    const episodes = await em
+      .getRepository(Episode)
+      .find(
+        { id: { $in: torrent.files.map((file) => file.matchedMediaItemId) } },
+        { populate: ["season"] },
+      );
+
+    items.push(
+      ...episodes,
+      ...episodes.map((episode) => episode.season.getEntity()),
+    );
+  }
+
+  for (const itemToClear of items) {
+    itemToClear.failedScrapeAttempts = 0;
+
+    if (itemToClear.state === "failed" || itemToClear.state === "paused") {
+      itemToClear.state = "indexed";
+    }
+  }
+
+  await em.flush();
+}
+
 export async function persistDownloadResults(
   em: EntityManager,
   id: UUID,
   torrent: ValidTorrent,
   processedBy: string,
+  /**
+   * Whether the release was picked by hand. It's saved whatever state the
+   * item is in, and its files replace those of the item, or of the episodes
+   * it covers.
+   */
+  isManualScrape = false,
 ) {
   const existingItem = await em.getRepository(MediaItem).findOne(
     {
@@ -51,7 +97,8 @@ export async function persistDownloadResults(
   ]);
 
   assert.ok(
-    processableMediaItemStates.safeParse(existingItem.state).success,
+    isManualScrape ||
+      processableMediaItemStates.safeParse(existingItem.state).success,
     new MediaItemDownloadErrorIncorrectState({
       item: existingItem,
     }),
@@ -69,6 +116,10 @@ export async function persistDownloadResults(
       ),
     );
 
+    if (isManualScrape) {
+      await clearFixedStates(em, existingItem, torrent);
+    }
+
     existingItem.activeStream = ref(matchedStream);
 
     if (existingItem instanceof Show) {
@@ -81,6 +132,10 @@ export async function persistDownloadResults(
       const [file] = torrent.files;
 
       assert.ok(file?.link, "Download URL is missing for the matched file");
+
+      if (isManualScrape) {
+        existingItem.filesystemEntries.removeAll();
+      }
 
       existingItem.filesystemEntries.add(
         em.create(MediaEntry, {
@@ -123,7 +178,11 @@ export async function persistDownloadResults(
           ),
         );
 
-        if (!processableItemStates.safeParse(episode.state).success) {
+        if (isManualScrape) {
+          await episode.filesystemEntries.loadItems();
+
+          episode.filesystemEntries.removeAll();
+        } else if (!processableItemStates.safeParse(episode.state).success) {
           const { logger } = await import("#utilities/logger/logger.ts");
 
           logger.debug(

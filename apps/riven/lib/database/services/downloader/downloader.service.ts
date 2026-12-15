@@ -47,8 +47,15 @@ export class DownloaderService extends BaseService {
     id: UUID,
     torrent: ValidTorrent,
     processedBy: string,
+    isManualScrape = false,
   ) {
-    return persistDownloadResults(this.em, id, torrent, processedBy);
+    return persistDownloadResults(
+      this.em,
+      id,
+      torrent,
+      processedBy,
+      isManualScrape,
+    );
   }
 
   @EnsureRequestContext()

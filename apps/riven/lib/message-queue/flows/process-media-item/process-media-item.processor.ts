@@ -20,12 +20,40 @@ import { validateDownload } from "./steps/validate-download/validate-download.ts
 import { assertScrapeSucceeded } from "./steps/validate-scrape/assert-scrape-succeeded.ts";
 import { assertMediaItemExists } from "./utilities/assert-media-item-exists.ts";
 
+import type { DownloaderService } from "#database/services/downloader/downloader.service.ts";
+import type { MediaItemService } from "#database/services/media-item/media-item.service.ts";
 import type { ProcessMediaItemFlow } from "./process-media-item.schema.ts";
 import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
+import type { ParentOptions } from "bullmq";
 
 export type ProcessMediaItemJob = Parameters<
   ProcessMediaItemFlow["processor"]
 >[0]["job"];
+
+/**
+ * Enqueues the item's download: of the release Riven ranks highest, or of the
+ * one picked by hand, which is downloaded whatever state the item is in.
+ */
+async function enqueueDownload(
+  { data: { mediaItem, manualScrape } }: ProcessMediaItemJob,
+  parent: ParentOptions,
+  downloaderService: DownloaderService,
+  mediaItemService: MediaItemService,
+) {
+  if (!manualScrape) {
+    return enqueueDownloadItem({
+      item: await downloaderService.getItemToDownload(mediaItem.id),
+      opts: { parent },
+    });
+  }
+
+  return enqueueDownloadItem({
+    item: await mediaItemService.getMediaItemById(mediaItem.id),
+    opts: { parent },
+    // The job's id is unique to the pick
+    manualScrape: { infoHash: manualScrape.infoHash, attemptId: parent.id },
+  });
+}
 
 export const processMediaItemProcessor =
   processMediaItemProcessorSchema.implementAsync(
@@ -93,14 +121,12 @@ export const processMediaItemProcessor =
               break;
             }
             case "download": {
-              const itemToDownload = await downloaderService.getItemToDownload(
-                job.data.mediaItem.id,
+              await enqueueDownload(
+                job,
+                parent,
+                downloaderService,
+                mediaItemService,
               );
-
-              await enqueueDownloadItem({
-                item: itemToDownload,
-                opts: { parent },
-              });
 
               await job.updateData({
                 ...job.data,

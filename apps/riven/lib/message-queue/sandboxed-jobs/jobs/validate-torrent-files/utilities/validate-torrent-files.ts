@@ -130,6 +130,7 @@ function getValidMovieFiles(
   itemId: UUID,
   groupMap: Map<string, TorrentFile>,
   isCacheCheck: boolean,
+  isManualScrape: boolean,
 ): MatchedFile[] {
   const { scraping } = getRuntimeSettings().general;
   const files = groupMap
@@ -144,6 +145,7 @@ function getValidMovieFiles(
       assert.ok(parseData.type === "movie", "File must be a movie");
 
       if (
+        !isManualScrape &&
         item.runtime &&
         (scraping.minimumAverageBitrateMovies ||
           scraping.maximumAverageBitrateMovies)
@@ -206,6 +208,7 @@ function getLookupKeys(item: ShowLikeValidateTorrentFilesItem) {
 async function getMatchedEpisodeId(
   item: ShowLikeValidateTorrentFilesItem,
   file: TorrentFile,
+  isManualScrape: boolean,
 ) {
   const { scraping } = getRuntimeSettings().general;
   const parseData = parseFilePath(file.path);
@@ -252,6 +255,7 @@ async function getMatchedEpisodeId(
   }
 
   if (
+    !isManualScrape &&
     episode.runtime &&
     (scraping.minimumAverageBitrateEpisodes ||
       scraping.maximumAverageBitrateEpisodes)
@@ -280,6 +284,7 @@ async function getValidEpisodeFiles(
   item: ShowLikeValidateTorrentFilesItem,
   groupMap: Map<string, TorrentFile>,
   isCacheCheck: boolean,
+  isManualScrape: boolean,
 ) {
   const validFiles: MatchedFile[] = [];
   const fileSource = isCacheCheck ? "cached files" : "torrent files";
@@ -296,7 +301,11 @@ async function getValidEpisodeFiles(
     );
 
     try {
-      const matchedEpisodeId = await getMatchedEpisodeId(item, file);
+      const matchedEpisodeId = await getMatchedEpisodeId(
+        item,
+        file,
+        isManualScrape,
+      );
 
       validFiles.push(
         MatchedFile.parse({
@@ -313,11 +322,54 @@ async function getValidEpisodeFiles(
   return validFiles;
 }
 
+/**
+ * For a release picked by hand for a movie or an episode, when none of its
+ * files is named like one: its biggest video file, if it's a movie, or its
+ * only one, if it's an episode.
+ */
+function getFallbackFile(
+  item: ValidateTorrentFilesItem,
+  itemId: UUID,
+  { episodes, movies }: MapItemsToFilesSandboxedJob["output"],
+  isCacheCheck: boolean,
+): MatchedFile[] {
+  const files = [...Object.values(movies), ...Object.values(episodes)];
+  const [biggestFile] = files.toSorted((a, b) => b.size - a.size);
+
+  if (
+    !biggestFile ||
+    (item.__typename === "Episode" && files.length > 1) ||
+    (item.__typename !== "Movie" && item.__typename !== "Episode")
+  ) {
+    return [];
+  }
+
+  const matchedFile = MatchedFile.safeParse({
+    ...biggestFile,
+    matchedMediaItemId: itemId,
+    isCachedFile: isCacheCheck,
+  });
+
+  if (!matchedFile.success) {
+    logFileValidationFailure(biggestFile, matchedFile.error);
+
+    return [];
+  }
+
+  return [matchedFile.data];
+}
+
 export const validateTorrentFiles = async (
   itemId: UUID,
   infoHash: string,
   { episodes, movies }: MapItemsToFilesSandboxedJob["output"],
   isCacheCheck: boolean,
+  /**
+   * Whether the release was picked by hand. Its files are used whether or
+   * not there are enough of them or their bitrate is within the limits, and
+   * a movie or an episode falls back to its biggest or only video file.
+   */
+  isManualScrape = false,
 ): Promise<MatchedFile[]> => {
   try {
     const itemResult = await client.query({
@@ -342,6 +394,24 @@ export const validateTorrentFiles = async (
       item.type.slice(0, 1).toUpperCase() + item.type.slice(1);
     const fileTypeLabel = isMovie ? "movies" : "episodes";
 
+    if (isManualScrape) {
+      const matchedFiles =
+        item.__typename === "Movie"
+          ? getValidMovieFiles(item, itemId, groupMap, isCacheCheck, true)
+          : await getValidEpisodeFiles(item, groupMap, isCacheCheck, true);
+      const validFiles =
+        matchedFiles.length > 0
+          ? matchedFiles
+          : getFallbackFile(item, itemId, { episodes, movies }, isCacheCheck);
+
+      assert.ok(
+        validFiles.length > 0,
+        `None of the release's video files could be matched to ${item.fullTitle}`,
+      );
+
+      return validFiles;
+    }
+
     assert.ok(
       groupMap.size >= item.expectedFileCount,
       `${itemTypeLabel} torrent must have at least ${item.expectedFileCount.toString()} ${fileTypeLabel}, but has ${groupMap.size.toString()}`,
@@ -349,8 +419,8 @@ export const validateTorrentFiles = async (
 
     const validFiles =
       item.__typename === "Movie"
-        ? getValidMovieFiles(item, itemId, groupMap, isCacheCheck)
-        : await getValidEpisodeFiles(item, groupMap, isCacheCheck);
+        ? getValidMovieFiles(item, itemId, groupMap, isCacheCheck, false)
+        : await getValidEpisodeFiles(item, groupMap, isCacheCheck, false);
 
     assert.ok(
       item.expectedFileCount <= validFiles.length,

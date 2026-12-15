@@ -39,8 +39,9 @@ export async function attemptInfoHashDownload(
 
       // If we receive a torrent validation error, it means we've actually checked its contents.
       // We can skip all processing of other providers & plugins, because the contents won't change.
-      logger.debug(
-        `Skipping all further processing of ${infoHash} due to failed files validation for ${context.mediaItem.fullTitle}`,
+      logger.log(
+        context.manualScrape ? "info" : "debug",
+        `Skipping all further processing of ${infoHash} due to failed files validation for ${context.mediaItem.fullTitle}: ${error.message}`,
       );
 
       await context.job.log(`${infoHash} failed validation: ${error.message}`);
