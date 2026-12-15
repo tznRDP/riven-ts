@@ -7,6 +7,8 @@ on:
       - main
       # main plus the wide-screen layout for the details page, published as :details
       - details
+      # details plus manual scraping, published as :manual-scrape while it's being built
+      - manual-scrape
   pull_request:
     branches:
       - main
