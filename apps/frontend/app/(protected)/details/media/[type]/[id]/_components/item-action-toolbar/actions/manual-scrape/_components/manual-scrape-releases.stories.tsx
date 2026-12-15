@@ -170,16 +170,27 @@ export const NoReleases = meta.story({
   },
 });
 
-NoReleases.test("Suggests a re-scrape or a magnet link", async ({ canvas }) => {
+NoReleases.test("Suggests a scrape or a magnet link", async ({ canvas }) => {
   await expect(
     canvas.getByText("Riven hasn't found any releases for this yet"),
   ).toBeVisible();
   await expect(
-    canvas.getByText(
-      "Re-scrape to ask the scrapers again, or paste a magnet link.",
-    ),
+    canvas.getByText("Scrape to ask the scrapers, or paste a magnet link."),
   ).toBeVisible();
 });
+
+NoReleases.test(
+  "Calls the button Scrape, as there's nothing to scrape again",
+  async ({ args, canvas, userEvent }) => {
+    await expect(
+      canvas.queryByRole("button", { name: "Re-scrape" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Scrape" }));
+
+    await expect(mocked(args.onRescrape)).toHaveBeenCalledOnce();
+  },
+);
 
 /** No downloader could be asked which releases it has cached. */
 export const CacheUnknown = meta.story({

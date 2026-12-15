@@ -230,6 +230,15 @@ UnrequestedMovie.test(
 );
 
 UnrequestedMovie.test(
+  "Offers a manual scrape, which adds the movie paused, beside Request",
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("button", { name: "Manual Scrape" }),
+    ).toBeVisible();
+  },
+);
+
+UnrequestedMovie.test(
   "Lists only its theatrical, digital and physical release dates",
   async ({ canvas }) => {
     const releases = await canvas.findAllByText(/^[a-z]+ release:$/iu);
