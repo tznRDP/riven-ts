@@ -49,6 +49,18 @@
     cubic-bezier(0.25, 1, 0.5, 1);
   --animate-fly-in: fly-in var(--tw-animation-duration, 0.4s) easeOutCubic
     backwards;
+  /* The hero's slide timer; its duration is set on the bar, from the autoplay delay */
+  --animate-hero-progress: hero-progress 5s linear;
+
+  @keyframes hero-progress {
+    from {
+      width: 0%;
+    }
+
+    to {
+      width: 100%;
+    }
+  }
 
   @keyframes fly-in {
     from {
