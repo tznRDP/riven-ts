@@ -17,6 +17,7 @@ import { expect, mocked, sb } from "storybook/test";
 import { themes } from "storybook/theming";
 
 import { i18n } from "#.storybook/i18n.ts";
+import { rescrapeReleases } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/actions/manual-scrape/_actions/rescrape-releases.action.ts";
 import { startManualScrapeFromMagnet } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/actions/manual-scrape/_actions/start-manual-scrape-from-magnet.action.ts";
 import { startManualScrape } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/actions/manual-scrape/_actions/start-manual-scrape.action.ts";
 import { unblacklistRelease } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/actions/manual-scrape/_actions/unblacklist-release.action.ts";
@@ -91,6 +92,10 @@ sb.mock(
 );
 sb.mock(
   import("../app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/actions/manual-scrape/_actions/unblacklist-release.action.ts"),
+  { spy: true },
+);
+sb.mock(
+  import("../app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/actions/manual-scrape/_actions/rescrape-releases.action.ts"),
   { spy: true },
 );
 
@@ -263,6 +268,7 @@ export const preview = definePreview({
       startManualScrape,
       startManualScrapeFromMagnet,
       unblacklistRelease,
+      rescrapeReleases,
     ]) {
       mocked(action).mockReset();
     }

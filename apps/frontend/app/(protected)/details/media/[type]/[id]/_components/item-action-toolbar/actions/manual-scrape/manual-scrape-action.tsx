@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { Loader2, Search } from "lucide-react";
+import { List, Loader2, Search } from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -24,10 +24,11 @@ import {
 import { Skeleton } from "#components/_ui/skeleton.tsx";
 import { ErrorDisplay } from "#components/error-display/error-display.tsx";
 
+import { rescrapeReleases } from "./_actions/rescrape-releases.action.ts";
 import { startManualScrapeFromMagnet } from "./_actions/start-manual-scrape-from-magnet.action.ts";
 import { startManualScrape } from "./_actions/start-manual-scrape.action.ts";
 import { unblacklistRelease } from "./_actions/unblacklist-release.action.ts";
-import { ManualScrapeReleaseList } from "./_components/manual-scrape-release-list.tsx";
+import { ManualScrapeReleases } from "./_components/manual-scrape-releases.tsx";
 import { GET_MANUAL_SCRAPE_RELEASES } from "./_queries/get-manual-scrape-releases.query.ts";
 
 export interface ManualScrapeActionProps {
@@ -38,29 +39,32 @@ export interface ManualScrapeActionProps {
 }
 
 /**
- * Scrapes an item by hand: lists the releases Riven has for it, to pick one
- * to download, and takes a magnet link of the reader's own.
+ * Scrapes an item by hand: takes a magnet link of the reader's own, or shows
+ * the releases Riven has for the item, once asked, to select one from.
  */
 export function ManualScrapeAction({
   mediaItemId,
   title,
 }: ManualScrapeActionProps) {
   const [isOpen, setIsOpen] = useState(false);
+  // Nothing is asked of Riven, or the downloader, until the releases are wanted
+  const [isListShown, setIsListShown] = useState(false);
   const [magnet, setMagnet] = useState("");
   const magnetErrorId = useId();
 
   const releases = useQuery(GET_MANUAL_SCRAPE_RELEASES, {
     variables: { mediaItemId },
-    skip: !isOpen,
+    skip: !isOpen || !isListShown,
     fetchPolicy: "network-only",
   });
 
   const onStarted = () => {
     setIsOpen(false);
+    setIsListShown(false);
     setMagnet("");
 
     toast.success("Manual scrape started", {
-      description: `Riven is getting the release you picked for "${title}".`,
+      description: `Riven is getting the release you selected for "${title}".`,
     });
   };
 
@@ -82,6 +86,25 @@ export function ManualScrapeAction({
     },
   });
 
+  const rescrape = useAction(rescrapeReleases, {
+    async onSuccess({ data: { newCount } }) {
+      let description = `Found ${newCount.toLocaleString("en-GB")} new releases.`;
+
+      if (newCount === 0) {
+        description = "The scrapers found nothing new.";
+      } else if (newCount === 1) {
+        description = "Found 1 new release.";
+      }
+
+      toast.success("Re-scrape finished", { description });
+
+      await releases.refetch();
+    },
+    onError() {
+      toast.error("Couldn't re-scrape the releases");
+    },
+  });
+
   const fromMagnet = useAction(startManualScrapeFromMagnet, {
     onSuccess: onStarted,
     onError({ error }) {
@@ -99,14 +122,30 @@ export function ManualScrapeAction({
   const magnetError = fromMagnet.result.validationErrors?.magnet?._errors?.[0];
 
   let content = (
-    <output aria-label="Loading the releases" className="flex flex-col gap-2">
-      {Array.from({ length: 3 }, (_, index) => (
-        <Skeleton key={index} className="h-24 w-full" />
-      ))}
-    </output>
+    <Button
+      type="button"
+      variant="secondary"
+      className="justify-self-start"
+      onClick={() => {
+        setIsListShown(true);
+      }}
+    >
+      <List />
+      Show releases
+    </Button>
   );
 
-  if (releases.error) {
+  if (isListShown) {
+    content = (
+      <output aria-label="Loading the releases" className="flex flex-col gap-2">
+        {Array.from({ length: 3 }, (_, index) => (
+          <Skeleton key={index} className="h-24 w-full" />
+        ))}
+      </output>
+    );
+  }
+
+  if (isListShown && releases.error) {
     content = (
       <ErrorDisplay
         title="Couldn't load the releases"
@@ -116,27 +155,41 @@ export function ManualScrapeAction({
         }}
       />
     );
-  } else if (releases.data) {
+  } else if (isListShown && releases.data) {
     content = (
-      <ManualScrapeReleaseList
+      <ManualScrapeReleases
         releases={releases.data.manualScrapeReleases}
         pickingInfoHash={pick.isExecuting ? pick.input.infoHash : undefined}
         unblacklistingInfoHash={
           unblacklist.isExecuting ? unblacklist.input.infoHash : undefined
         }
         isBusy={isBusy}
+        isRescraping={rescrape.isExecuting}
         onPick={(infoHash) => {
           pick.execute({ mediaItemId, infoHash });
         }}
         onUnblacklist={(infoHash) => {
           unblacklist.execute({ infoHash });
         }}
+        onRescrape={() => {
+          rescrape.execute({ mediaItemId });
+        }}
       />
     );
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+
+        // Opening it again starts without the list, so it isn't asked for again
+        if (!open) {
+          setIsListShown(false);
+        }
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="secondary">
           <Search />
@@ -152,8 +205,9 @@ export function ManualScrapeAction({
         <DialogHeader>
           <DialogTitle>Manual scrape for &quot;{title}&quot;</DialogTitle>
           <DialogDescription>
-            Pick a release Riven has found, or paste a magnet link. It replaces
-            the files the item has, and stops whatever Riven is doing for it.
+            Paste a magnet link, or show the releases Riven has found and select
+            one. It replaces the files the item has, and stops whatever Riven is
+            doing for it.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -182,10 +236,11 @@ export function ManualScrapeAction({
               <InputGroupButton
                 type="submit"
                 variant="secondary"
+                aria-label="Select the magnet link"
                 disabled={isBusy || magnet.trim().length === 0}
               >
                 {fromMagnet.isExecuting && <Loader2 className="animate-spin" />}
-                Use magnet
+                Select
               </InputGroupButton>
             </InputGroupAddon>
           </InputGroup>
@@ -195,7 +250,7 @@ export function ManualScrapeAction({
             </p>
           )}
         </form>
-        <div className="max-h-[60vh] overflow-y-auto pr-1">{content}</div>
+        {content}
       </DialogContent>
     </Dialog>
   );
