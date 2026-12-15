@@ -153,6 +153,54 @@ it("gets a release ready for a manual scrape: added to the item and off the blac
   );
 });
 
+it("gets a release ready for a manual scrape of a season or a show", async ({
+  em,
+  factories: { streamFactory },
+  services: { streamService },
+  indexedShowContext: {
+    indexedShow,
+    seasons: [season],
+  },
+}) => {
+  expect.assert(season);
+
+  for (const item of [season, indexedShow]) {
+    const stream = await streamFactory.createOne();
+
+    await streamService.prepareManualScrape(item.id, stream.infoHash);
+
+    await em.refreshOrFail(item, { populate: ["streams"] });
+
+    expect(item.streams.map(({ infoHash }) => infoHash)).toContain(
+      stream.infoHash,
+    );
+  }
+});
+
+it("adds a release from a magnet link to a season or a show", async ({
+  em,
+  services: { streamService },
+  indexedShowContext: {
+    indexedShow,
+    seasons: [season],
+  },
+}) => {
+  expect.assert(season);
+
+  for (const item of [season, indexedShow]) {
+    await streamService.addMediaItemRelease(item.id, {
+      infoHash: magnetInfoHash,
+      name: "Sweet.Home.S02.1080p.NF.WEB-DL",
+    });
+
+    await em.refreshOrFail(item, { populate: ["streams"] });
+
+    expect(item.streams.map(({ infoHash }) => infoHash)).toContain(
+      magnetInfoHash,
+    );
+  }
+});
+
 it("refuses a manual scrape of a release Riven doesn't know", async ({
   services: { streamService },
   indexedMovieContext: { indexedMovie },

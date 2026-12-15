@@ -181,7 +181,12 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
         trackedItems.set(collection.owner, undefined);
       }
 
-      if (!(collection.owner instanceof Season)) {
+      // Only a season's episodes: its other collections, like the releases a
+      // manual scrape adds to, may not be loaded
+      if (
+        !(collection.owner instanceof Season) ||
+        collection.property.name !== "episodes"
+      ) {
         continue;
       }
 

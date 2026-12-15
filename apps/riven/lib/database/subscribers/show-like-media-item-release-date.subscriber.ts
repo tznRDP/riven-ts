@@ -90,8 +90,15 @@ export class ShowLikeMediaItemReleaseDateSubscriber implements EventSubscriber<S
       }
     }
 
+    // Only a season's episodes and a show's seasons: their other collections,
+    // like the releases a manual scrape adds to, may not be loaded
     for (const collectionUpdate of uow.getCollectionUpdates()) {
-      if (collectionUpdate.owner instanceof Season) {
+      const collectionName = collectionUpdate.property.name;
+
+      if (
+        collectionUpdate.owner instanceof Season &&
+        collectionName === "episodes"
+      ) {
         this.#trackCollectionItems(
           trackedEntities.episodes,
           collectionUpdate.filter(
@@ -101,7 +108,10 @@ export class ShowLikeMediaItemReleaseDateSubscriber implements EventSubscriber<S
         );
       }
 
-      if (collectionUpdate.owner instanceof Show) {
+      if (
+        collectionUpdate.owner instanceof Show &&
+        collectionName === "seasons"
+      ) {
         this.#trackCollectionItems(
           trackedEntities.seasons,
           collectionUpdate.filter(
