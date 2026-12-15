@@ -150,6 +150,23 @@ Default.test(
 );
 
 Default.test(
+  "Fills the current slide's pip over the autoplay delay",
+  async ({ args, canvas }) => {
+    const pip = await canvas.findByRole("button", { name: "Go to slide 1" });
+    const fill = pip.firstElementChild;
+
+    expect.assert(fill instanceof HTMLElement);
+
+    const { animationName, animationDuration } = getComputedStyle(fill);
+
+    await expect(animationName).toBe("hero-progress");
+    await expect(animationDuration).toBe(
+      `${(args.autoplayDelay / 1000).toString()}s`,
+    );
+  },
+);
+
+Default.test(
   "Pauses the autoplay when the carousel is hovered",
   {
     args: {
