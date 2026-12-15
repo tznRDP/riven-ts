@@ -119,6 +119,12 @@
     @apply bg-background text-foreground;
     @apply font-sans;
   }
+
+  /* Tailwind 4 leaves buttons with the arrow cursor; show the hand on anything clickable */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
 }
 
 .bprogress .bar {
