@@ -486,6 +486,8 @@ export class MediaItemResolver {
       actions.add("delete");
     }
 
+    actions.add("manual_scrape");
+
     return [...actions].filter((action) =>
       principalHasPermissions(
         principal,

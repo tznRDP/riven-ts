@@ -15,6 +15,8 @@ export async function getCachedTorrentFiles(
   parent: ParentOptions,
   provider: string | null,
   context: JobContext,
+  /** Set for a release picked by hand, so the check runs afresh */
+  manualScrapeAttemptId?: string,
 ) {
   const providerLabel = provider ? ` on ${provider}` : "";
   const node = await flow.addPluginJob(
@@ -24,7 +26,12 @@ export async function getCachedTorrentFiles(
     pluginName,
     { infoHashes, provider },
     {
-      jobId: `${infoHashes.join(",")}-cache-check-${pluginName}-${provider ?? ""}`,
+      jobId: [
+        `${infoHashes.join(",")}-cache-check-${pluginName}-${provider ?? ""}`,
+        manualScrapeAttemptId && `manual-${manualScrapeAttemptId}`,
+      ]
+        .filter(Boolean)
+        .join("-"),
       removeDependencyOnFailure: true,
       parent,
     },

@@ -265,3 +265,67 @@ it("rethrows unexpected errors whilst persisting the results", async ({
 
   expect(sendEvent).not.toHaveBeenCalled();
 });
+
+it("leaves the item as it was when no downloader can get a release picked by hand", async ({
+  createMockJob,
+  scrapedShowContext: { scrapedShow },
+  mockSentryScope,
+  services,
+}) => {
+  const job = await createMockJob({
+    id: scrapedShow.id,
+    isManualScrape: true as const,
+  });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({});
+
+  const sendEvent = vi.fn<MainRunnerMachineIntake>();
+
+  await expect(
+    downloadItemProcessor(
+      { job, scope: mockSentryScope },
+      { sendEvent, services, plugins: new Map() },
+    ),
+  ).rejects.toThrow(UnrecoverableError);
+
+  // The error event would have Riven get the show's episodes one by one
+  expect(sendEvent).not.toHaveBeenCalled();
+});
+
+it("replaces a completed movie's files with those of a release picked by hand", async ({
+  createFindValidTorrentResult,
+  completedMovieContext: {
+    completedMovie,
+    streams: [, pickedStream],
+  },
+  createMockJob,
+  createMockJobChildKey,
+  mockSentryScope,
+  services,
+}) => {
+  expect.assert(pickedStream);
+
+  const job = await createMockJob({
+    id: completedMovie.id,
+    isManualScrape: true as const,
+  });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({
+    [createMockJobChildKey("download-item.find-valid-torrent")]:
+      createFindValidTorrentResult(pickedStream.infoHash, completedMovie.id),
+  });
+
+  const sendEvent = vi.fn<MainRunnerMachineIntake>();
+
+  await downloadItemProcessor(
+    { job, scope: mockSentryScope },
+    { sendEvent, services, plugins: new Map() },
+  );
+
+  expect(sendEvent).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      type: "riven.media-item.download.success",
+      item: expect.objectContaining({ id: completedMovie.id }),
+    }),
+  );
+});

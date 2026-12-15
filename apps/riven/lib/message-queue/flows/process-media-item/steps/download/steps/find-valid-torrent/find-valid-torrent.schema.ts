@@ -38,6 +38,20 @@ export const FindValidTorrentFlow = createFlowSchema(
       id: UUID,
       itemTitle: z.string().min(1),
       failedInfoHashes: z.array(z.hash("sha1")),
+      /**
+       * A release picked by hand, tried on its own instead of the ranked
+       * releases, with lighter checks on its files.
+       */
+      manualScrape: z
+        .object({
+          infoHash: z.hash("sha1"),
+          /**
+           * Unique to the attempt, so its downloader and validation jobs run
+           * afresh instead of reusing those of earlier attempts.
+           */
+          attemptId: z.string().min(1),
+        })
+        .optional(),
     }),
     output: createPluginResultSchema(ValidTorrent).nullable(),
   },

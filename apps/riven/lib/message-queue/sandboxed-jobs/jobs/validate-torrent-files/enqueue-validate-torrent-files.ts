@@ -14,6 +14,11 @@ export interface EnqueueValidateTorrentFilesInput {
   infoHash: string;
   files: DebridFile[];
   isCacheCheck: boolean;
+  /**
+   * Set for a release picked by hand, which gets lighter checks. Its jobs run
+   * afresh instead of reusing the results of earlier attempts.
+   */
+  manualScrapeAttemptId?: string;
 }
 
 export async function enqueueValidateTorrentFiles({
@@ -22,6 +27,7 @@ export async function enqueueValidateTorrentFiles({
   files,
   mediaItemId,
   isCacheCheck,
+  manualScrapeAttemptId,
 }: EnqueueValidateTorrentFilesInput): Promise<
   TypedJobNode<
     ValidateTorrentFilesSandboxedJob["input"],
@@ -29,13 +35,16 @@ export async function enqueueValidateTorrentFiles({
   >
 > {
   const rivenContext = { mediaItemId };
+  const attemptSuffix = manualScrapeAttemptId
+    ? `-manual-${manualScrapeAttemptId}`
+    : "";
 
   const mapItemsToFilesNode = createMapItemsToFilesJob(
     `Mapping items to file indexes for ${infoHash}`,
     { files },
     {
       opts: {
-        jobId: `${mediaItemId}-${infoHash}-map-items-to-files-${isCacheCheck ? "cached" : "downloaded"}`,
+        jobId: `${mediaItemId}-${infoHash}-map-items-to-files-${isCacheCheck ? "cached" : "downloaded"}${attemptSuffix}`,
         removeDependencyOnFailure: true,
         rivenContext,
       },
@@ -48,10 +57,11 @@ export async function enqueueValidateTorrentFiles({
       infoHash,
       id: mediaItemId,
       isCacheCheck,
+      ...(manualScrapeAttemptId !== undefined && { isManualScrape: true }),
     },
     {
       opts: {
-        jobId: `${mediaItemId}-${infoHash}-validate-torrent-files-${isCacheCheck ? "cached" : "downloaded"}`,
+        jobId: `${mediaItemId}-${infoHash}-validate-torrent-files-${isCacheCheck ? "cached" : "downloaded"}${attemptSuffix}`,
         parent,
         removeDependencyOnFailure: true,
         rivenContext,

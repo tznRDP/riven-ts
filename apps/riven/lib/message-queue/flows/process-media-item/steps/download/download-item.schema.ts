@@ -13,6 +13,8 @@ export const DownloadItemFlow = createFlowSchema("download-item", {
   children: FindValidTorrentFlow.shape.output,
   input: z.object({
     id: UUID,
+    /** Whether the release was picked by hand, so it replaces the item's files */
+    isManualScrape: z.literal(true).optional(),
   }),
 });
 

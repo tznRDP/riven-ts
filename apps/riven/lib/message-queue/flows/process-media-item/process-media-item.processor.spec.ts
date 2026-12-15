@@ -141,6 +141,104 @@ it("enqueues the item for downloading after a successful scrape", async ({
   expect(job.data.step).toBe("validate-download");
 });
 
+it("ranks the item's releases before downloading the best one", async ({
+  createProcessorJob,
+  processJob,
+  scrapedMovieContext: { scrapedMovie },
+  getFirstAddedFlowJob,
+}) => {
+  const job = await createProcessorJob(
+    scrapedMovie,
+    { step: "download" },
+    { hasPendingChildren: true },
+  );
+
+  await expect(processJob(job)).rejects.toBeInstanceOf(WaitingChildrenError);
+
+  const downloadNode = getFirstAddedFlowJob();
+
+  expect(downloadNode.data).toStrictEqual({ id: scrapedMovie.id });
+  expect(downloadNode.children).toMatchObject([
+    {
+      data: { id: scrapedMovie.id, failedInfoHashes: [] },
+      children: [{ data: { id: scrapedMovie.id } }],
+    },
+  ]);
+  expect(downloadNode.children?.[0]?.data).not.toHaveProperty("manualScrape");
+});
+
+it("downloads a release picked by hand on its own, whatever state the item is in", async ({
+  createProcessorJob,
+  processJob,
+  completedMovieContext: {
+    completedMovie,
+    streams: [, pickedStream],
+  },
+  getFirstAddedFlowJob,
+}) => {
+  expect.assert(pickedStream);
+
+  const job = await createProcessorJob(
+    completedMovie,
+    { step: "download", manualScrape: { infoHash: pickedStream.infoHash } },
+    { hasPendingChildren: true },
+  );
+
+  await expect(processJob(job)).rejects.toBeInstanceOf(WaitingChildrenError);
+
+  const downloadNode = getFirstAddedFlowJob();
+
+  expect(downloadNode.data).toStrictEqual({
+    id: completedMovie.id,
+    isManualScrape: true,
+  });
+  expect(downloadNode.children).toMatchObject([
+    {
+      data: {
+        id: completedMovie.id,
+        failedInfoHashes: [],
+        manualScrape: { infoHash: pickedStream.infoHash, attemptId: job.id },
+      },
+    },
+  ]);
+  // A release picked by hand isn't ranked
+  expect(downloadNode.children?.[0]?.children).toBeUndefined();
+  expect(job.data.step).toBe("validate-download");
+});
+
+it("fails without scheduling another scrape when a release picked by hand can't be used", async ({
+  createProcessorJob,
+  processJob,
+  scrapedMovieContext: {
+    scrapedMovie,
+    streams: [stream],
+  },
+}) => {
+  expect.assert(stream);
+
+  const job = await createProcessorJob(
+    scrapedMovie,
+    { step: "validate-download", manualScrape: { infoHash: stream.infoHash } },
+    { ignoredChildren: 1 },
+  );
+
+  vi.spyOn(job, "getIgnoredChildrenFailures").mockResolvedValue({
+    "bull:download-item:1":
+      "No valid torrent found after trying all downloaders",
+  });
+
+  const moveToDelayedSpy = vi.spyOn(job, "moveToDelayed");
+
+  await expect(processJob(job)).rejects.toThrow(
+    new UnrecoverableError(
+      `Couldn't get the release picked for ${scrapedMovie.fullTitle} (${stream.infoHash}): No valid torrent found after trying all downloaders`,
+    ),
+  );
+
+  expect(moveToDelayedSpy).not.toHaveBeenCalled();
+  expect(job.data.step).toBe("validate-download");
+});
+
 it.for([
   { isRootItem: true, error: "failed to scrape after all attempts" },
   { isRootItem: false, error: "failed to scrape" },

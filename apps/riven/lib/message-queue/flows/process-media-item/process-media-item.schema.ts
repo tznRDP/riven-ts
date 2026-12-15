@@ -23,6 +23,11 @@ export const ProcessMediaItemFlow = createFlowSchema("process-media-item", {
       fullTitle: z.string(),
     }),
     isRootItem: z.boolean().default(true),
+    /**
+     * A release picked by hand to download for the item, in place of the one
+     * Riven would rank highest. A failure doesn't schedule another scrape.
+     */
+    manualScrape: z.object({ infoHash: z.hash("sha1") }).optional(),
   }),
 });
 
