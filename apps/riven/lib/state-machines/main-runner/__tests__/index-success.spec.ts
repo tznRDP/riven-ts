@@ -3,6 +3,7 @@ import { expect, vi } from "vitest";
 import { waitFor } from "xstate";
 
 import { flow } from "#message-queue/flows/producer.ts";
+import { logger } from "#utilities/logger/logger.ts";
 
 import { it as baseIt } from "./helpers/test-context.ts";
 
@@ -142,6 +143,46 @@ it("schedules a reindex for an unreleased movie without processing it", async ({
 
   // Processing an item looks up the items to process before any job is added
   expect(getItemsToProcessSpy).not.toHaveBeenCalledWith(movie.id);
+});
+
+it("leaves a paused item, like one added for a manual scrape, alone", async ({
+  em,
+  actor,
+  services,
+  indexedMovieContext: { indexedMovie },
+}) => {
+  indexedMovie.state = "paused";
+
+  await em.flush();
+
+  const verboseSpy = vi.spyOn(logger, "verbose");
+  const getItemsToProcessSpy = vi.spyOn(
+    services.mediaItemService,
+    "getItemsToProcess",
+  );
+  const calculateReindexTimeSpy = vi.spyOn(
+    services.indexerService,
+    "calculateReindexTime",
+  );
+
+  actor.start();
+
+  await waitFor(actor, (state) => state.matches("Running"));
+
+  actor.send({
+    type: "riven.media-item.index.success",
+    item: indexedMovie,
+    meta: { type: "movie", isReindex: false },
+  });
+
+  await vi.waitFor(() => {
+    expect(verboseSpy).toHaveBeenCalledWith(
+      expect.stringContaining("which is paused, so Riven leaves it alone"),
+    );
+  });
+
+  expect(getItemsToProcessSpy).not.toHaveBeenCalled();
+  expect(calculateReindexTimeSpy).not.toHaveBeenCalled();
 });
 
 it("processes an ended show without scheduling a reindex", async ({

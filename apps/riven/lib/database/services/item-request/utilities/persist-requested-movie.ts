@@ -8,11 +8,14 @@ import { getValidationErrorMessage } from "#database/services/core/utilities/get
 import { RequestType } from "#message-queue/flows/request-content-service/request-content-service.schema.ts";
 
 import type { EntityManager } from "@mikro-orm/core";
+import type { ItemRequestState } from "@repo/util-plugin-sdk/dto/enums/item-request-state.enum";
 import type { ContentServiceRequestedResponse } from "@repo/util-plugin-sdk/schemas/events/content-service-requested.event";
 
 export async function persistRequestedMovie(
   em: EntityManager,
   item: ContentServiceRequestedResponse["movies"][number],
+  /** Paused for a manual scrape: Riven indexes the movie, and leaves it at that */
+  state: Extract<ItemRequestState, "requested" | "paused"> = "requested",
 ) {
   const existingItem = await em.findOne(ItemRequest, {
     $or: [
@@ -30,7 +33,7 @@ export async function persistRequestedMovie(
   }
 
   const itemRequest = em.create(ItemRequest, {
-    state: "requested",
+    state,
     requestedBy: item.requestedBy ?? null,
     type: "movie",
     imdbId: item.imdbId ?? null,

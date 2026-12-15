@@ -241,6 +241,7 @@ export const mainRunnerMachine = setup({
 
       return !item.isReleased;
     },
+    isPausedItem: (_, item: Movie | Show) => item.state === "paused",
     isUnreleasedItem: (_, item: Movie | Show) => item.state === "unreleased",
     isEntirelyReleasedItem: (_, item: Movie | Show) => {
       if (item instanceof Show) {
@@ -571,6 +572,23 @@ export const mainRunnerMachine = setup({
            * Index lifecycle events
            */
           "riven.media-item.index.success": [
+            {
+              description:
+                "Indicates that a paused media item, like one added for a manual scrape, has been indexed. Riven leaves it alone until it's resumed or a release is picked for it by hand.",
+              guard: {
+                type: "isPausedItem",
+                params: ({ event: { item } }) => item,
+              },
+              actions: [
+                {
+                  type: "log",
+                  params: ({ event: { item } }) => ({
+                    message: `Indexed ${chalk.bold(item.fullTitle)}, which is paused, so Riven leaves it alone.`,
+                    level: "verbose",
+                  }),
+                },
+              ],
+            },
             {
               description:
                 "Indicates that a media item has been successfully indexed, but is not yet released. It will be scheduled for re-indexing at a later date.",

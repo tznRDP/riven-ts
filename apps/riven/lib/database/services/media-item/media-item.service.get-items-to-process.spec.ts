@@ -95,7 +95,7 @@ it.for([
 );
 
 it.for(["failed", "paused"] as const)(
-  "does not process a %s item",
+  "leaves a %s item alone, without logging an error",
   async (
     state,
     {
@@ -105,13 +105,15 @@ it.for(["failed", "paused"] as const)(
       services: { mediaItemService },
     },
   ) => {
-    spyOnLoggerError().mockReturnValue(logger);
+    const errorSpy = spyOnLoggerError().mockReturnValue(logger);
 
     await em.nativeUpdate(MediaItem, { id: scrapedMovie.id }, { state });
 
     await expect(
       mediaItemService.getItemsToProcess(scrapedMovie.id),
     ).resolves.toStrictEqual([]);
+
+    expect(errorSpy).not.toHaveBeenCalled();
   },
 );
 

@@ -118,3 +118,17 @@ it("adds newly requested seasons to an existing request and marks them as reques
     }),
   ).resolves.toBe(0);
 });
+
+it("starts a request made for a manual scrape paused", async ({
+  em,
+  services: { itemRequestService },
+}) => {
+  await itemRequestService.requestShow(
+    { tvdbId: "121362", seasons: [2], requestedBy: "user@example.com" },
+    "paused",
+  );
+
+  await expect(
+    em.fork().findOneOrFail(ItemRequest, { tvdbId: "121362" }),
+  ).resolves.toMatchObject({ state: "paused", seasons: [2] });
+});

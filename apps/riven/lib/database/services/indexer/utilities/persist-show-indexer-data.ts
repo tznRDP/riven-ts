@@ -132,11 +132,13 @@ export async function persistShowIndexerData(
     id: item.id,
   });
 
+  // A paused request is one made for a manual scrape, which is indexed once
   const processableStates = ItemRequestState.extract([
     "requested",
     "processing",
     "ongoing",
     "unreleased",
+    "paused",
   ]);
 
   assert.ok(

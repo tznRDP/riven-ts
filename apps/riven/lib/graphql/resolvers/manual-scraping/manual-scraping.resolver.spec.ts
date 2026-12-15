@@ -1,22 +1,30 @@
 import {
   BlacklistedStream,
+  ItemRequest,
   Movie,
   Season,
   Stream,
 } from "@repo/util-plugin-sdk/dto/entities";
 
 import { gql } from "@apollo/client";
-import { expect, vi } from "vitest";
+import { DateTime } from "luxon";
+import { describe, expect, vi } from "vitest";
 
 import { it } from "#__tests__/test-context.ts";
 import { mediaItemActionPermissions } from "#graphql/auth/media-item-action-permissions.ts";
+import { enqueueProcessItemRequest } from "#message-queue/flows/process-item-request/enqueue-process-item-request.ts";
 import { createQueue } from "#message-queue/utilities/create-queue.ts";
+import { runSingleJob } from "#message-queue/utilities/run-single-job.ts";
 
+import type { MovieIndexData } from "#database/services/indexer/utilities/persist-movie-indexer-data.ts";
+import type { ShowIndexData } from "#database/services/indexer/utilities/persist-show-indexer-data.ts";
 import type {
   ManualScrapingResolverSpecAddMagnetReleaseMutation,
   ManualScrapingResolverSpecAddMagnetReleaseMutationVariables,
   ManualScrapingResolverSpecGetReleasesQuery,
   ManualScrapingResolverSpecGetReleasesQueryVariables,
+  ManualScrapingResolverSpecRequestItemForManualScrapeMutation,
+  ManualScrapingResolverSpecRequestItemForManualScrapeMutationVariables,
   ManualScrapingResolverSpecRescrapeReleasesMutation,
   ManualScrapingResolverSpecRescrapeReleasesMutationVariables,
   ManualScrapingResolverSpecStartManualScrapeMutation,
@@ -41,6 +49,31 @@ vi.mock(import("./utilities/scrape-releases.ts"), () => ({
     Promise.resolve({}),
   ),
 }));
+
+// Indexing a request runs a flow of plugin jobs: a test indexes it itself
+vi.mock(
+  import("#message-queue/flows/process-item-request/enqueue-process-item-request.ts"),
+  { spy: true },
+);
+
+vi.mock(import("#message-queue/utilities/run-single-job.ts"), { spy: true });
+
+const REQUEST_ITEM_FOR_MANUAL_SCRAPE: TypedDocumentNode<
+  ManualScrapingResolverSpecRequestItemForManualScrapeMutation,
+  ManualScrapingResolverSpecRequestItemForManualScrapeMutationVariables
+> = gql`
+  mutation ManualScrapingResolverSpecRequestItemForManualScrape(
+    $input: RequestItemInput!
+    $seasonNumber: Int
+    $episodeNumber: Int
+  ) {
+    requestItemForManualScrape(
+      input: $input
+      seasonNumber: $seasonNumber
+      episodeNumber: $episodeNumber
+    )
+  }
+`;
 
 const GET_RELEASES: TypedDocumentNode<
   ManualScrapingResolverSpecGetReleasesQuery,
@@ -546,4 +579,256 @@ it("takes a release off the blacklist", async ({
   expect(body.singleResult.data?.unblacklistStream).toBe(true);
 
   await expect(em.fork().count(BlacklistedStream, {})).resolves.toBe(0);
+});
+
+describe("adding an item that isn't in the library for a manual scrape", () => {
+  const movieData = (
+    id: ItemRequest["id"],
+    releaseDate: string | null,
+  ): MovieIndexData => ({
+    id,
+    title: "Test Movie",
+    imdbId: null,
+    contentRating: "g",
+    genres: [],
+    type: "movie",
+    runtime: 40,
+    releaseDate,
+  });
+
+  const showData = (id: ItemRequest["id"]): ShowIndexData => ({
+    id,
+    title: "Test Show",
+    imdbId: null,
+    contentRating: "tv-14",
+    genres: [],
+    type: "show",
+    network: "Test Network",
+    status: "ended",
+    seasons: Object.fromEntries(
+      [1, 2].map((number) => [
+        number,
+        {
+          number,
+          title: null,
+          episodes: [1, 2].map((episodeNumber) => ({
+            absoluteNumber: (number - 1) * 2 + episodeNumber,
+            contentRating: "tv-14" as const,
+            number: episodeNumber,
+            airedAt: DateTime.utc(2020, number, episodeNumber).toISO(),
+            title: `Episode ${episodeNumber.toString()}`,
+            runtime: 30,
+          })),
+        },
+      ]),
+    ),
+  });
+
+  it("adds a movie paused, as the indexing does, and returns its ID", async ({
+    em,
+    gqlContext,
+    gqlServer,
+    services: { indexerService, mediaItemService },
+  }) => {
+    const indexingJob = { id: "indexing-job" };
+
+    vi.mocked(enqueueProcessItemRequest).mockImplementationOnce(
+      async ({ item }) => {
+        const { item: movie } = await indexerService.indexItem(
+          movieData(item.id, DateTime.utc().minus({ years: 1 }).toISO()),
+        );
+
+        await mediaItemService.pauseIndexedItem(movie.id);
+
+        return { job: indexingJob } as Awaited<
+          ReturnType<typeof enqueueProcessItemRequest>
+        >;
+      },
+    );
+    vi.mocked(runSingleJob).mockResolvedValueOnce(undefined);
+
+    const { body } = await gqlServer.executeOperation<
+      ManualScrapingResolverSpecRequestItemForManualScrapeMutation,
+      ManualScrapingResolverSpecRequestItemForManualScrapeMutationVariables
+    >(
+      {
+        query: REQUEST_ITEM_FOR_MANUAL_SCRAPE,
+        variables: {
+          input: {
+            type: "movie",
+            tmdbId: "272",
+            requestedBy: "user@example.com",
+          },
+        },
+      },
+      { contextValue: gqlContext },
+    );
+
+    expect.assert(body.kind === "single");
+    expect(body.singleResult.errors).toBeUndefined();
+
+    const fork = em.fork();
+    const itemRequest = await fork.findOneOrFail(ItemRequest, {
+      tmdbId: "272",
+    });
+    const movie = await fork.findOneOrFail(Movie, { itemRequest });
+
+    expect(body.singleResult.data?.requestItemForManualScrape).toBe(movie.id);
+    expect(movie.state).toBe("paused");
+    expect(itemRequest.state).toBe("paused");
+    expect(vi.mocked(runSingleJob)).toHaveBeenCalledWith(indexingJob, 75_000);
+  });
+
+  it("adds a show's season paused, and returns the season's ID", async ({
+    em,
+    gqlContext,
+    gqlServer,
+    services: { indexerService, mediaItemService },
+  }) => {
+    vi.mocked(enqueueProcessItemRequest).mockImplementationOnce(
+      async ({ item }) => {
+        const { item: show } = await indexerService.indexItem(
+          showData(item.id),
+        );
+
+        await mediaItemService.pauseIndexedItem(show.id);
+
+        return { job: {} } as Awaited<
+          ReturnType<typeof enqueueProcessItemRequest>
+        >;
+      },
+    );
+    vi.mocked(runSingleJob).mockResolvedValueOnce(undefined);
+
+    const { body } = await gqlServer.executeOperation<
+      ManualScrapingResolverSpecRequestItemForManualScrapeMutation,
+      ManualScrapingResolverSpecRequestItemForManualScrapeMutationVariables
+    >(
+      {
+        query: REQUEST_ITEM_FOR_MANUAL_SCRAPE,
+        variables: {
+          input: {
+            type: "show",
+            tvdbId: "355774",
+            requestedBy: "user@example.com",
+            requestedSeasons: [2],
+          },
+          seasonNumber: 2,
+        },
+      },
+      { contextValue: gqlContext },
+    );
+
+    expect.assert(body.kind === "single");
+    expect(body.singleResult.errors).toBeUndefined();
+
+    const season = await em.fork().findOneOrFail(Season, {
+      number: 2,
+      itemRequest: { tvdbId: "355774" },
+    });
+
+    expect(body.singleResult.data?.requestItemForManualScrape).toBe(season.id);
+    expect(season.state).toBe("paused");
+  });
+
+  it("takes the item out again when it can't be indexed", async ({
+    em,
+    gqlContext,
+    gqlServer,
+  }) => {
+    createQueue("process-item-request");
+
+    vi.mocked(enqueueProcessItemRequest).mockResolvedValueOnce({
+      job: {},
+    } as Awaited<ReturnType<typeof enqueueProcessItemRequest>>);
+    vi.mocked(runSingleJob).mockRejectedValueOnce(
+      new Error("Job didn't settle in time"),
+    );
+
+    const { body } = await gqlServer.executeOperation<
+      ManualScrapingResolverSpecRequestItemForManualScrapeMutation,
+      ManualScrapingResolverSpecRequestItemForManualScrapeMutationVariables
+    >(
+      {
+        query: REQUEST_ITEM_FOR_MANUAL_SCRAPE,
+        variables: {
+          input: {
+            type: "movie",
+            tmdbId: "274",
+            requestedBy: "user@example.com",
+          },
+        },
+      },
+      { contextValue: gqlContext },
+    );
+
+    expect.assert(body.kind === "single");
+    expect(body.singleResult.errors?.[0]?.message).toBe(
+      "Job didn't settle in time",
+    );
+
+    await expect(em.fork().count(ItemRequest, { tmdbId: "274" })).resolves.toBe(
+      0,
+    );
+  });
+
+  it("refuses an item that's already in the library", async ({
+    gqlContext,
+    gqlServer,
+    factories: { movieItemRequestFactory },
+  }) => {
+    await movieItemRequestFactory.createOne({
+      tmdbId: "275",
+      state: "completed",
+    });
+
+    const { body } = await gqlServer.executeOperation<
+      ManualScrapingResolverSpecRequestItemForManualScrapeMutation,
+      ManualScrapingResolverSpecRequestItemForManualScrapeMutationVariables
+    >(
+      {
+        query: REQUEST_ITEM_FOR_MANUAL_SCRAPE,
+        variables: {
+          input: {
+            type: "movie",
+            tmdbId: "275",
+            requestedBy: "user@example.com",
+          },
+        },
+      },
+      { contextValue: gqlContext },
+    );
+
+    expect.assert(body.kind === "single");
+    expect(body.singleResult.errors?.[0]?.message).toBe(
+      "It's already in the library",
+    );
+    expect(vi.mocked(enqueueProcessItemRequest)).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        item: expect.objectContaining({ tmdbId: "275" }),
+      }),
+    );
+  });
+
+  it("doesn't let a user who may not scrape by hand add one", async ({
+    gqlExecuteAs,
+    userWithout,
+  }) => {
+    await expect(
+      gqlExecuteAs(
+        userWithout(mediaItemActionPermissions.manualScrape),
+        REQUEST_ITEM_FOR_MANUAL_SCRAPE,
+        {
+          input: {
+            type: "movie",
+            tmdbId: "276",
+            requestedBy: "user@example.com",
+          },
+        },
+      ),
+    ).resolves.toStrictEqual({
+      data: null,
+      errors: [{ path: "requestItemForManualScrape", code: "UNAUTHORIZED" }],
+    });
+  });
 });

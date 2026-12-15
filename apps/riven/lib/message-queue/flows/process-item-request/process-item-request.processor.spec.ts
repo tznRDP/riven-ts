@@ -199,3 +199,60 @@ it("reports the error when the item cannot be indexed in its current state", asy
     }),
   );
 });
+
+it("indexes a request made for a manual scrape paused, and reports the paused item", async ({
+  em,
+  indexedMovieData,
+  createProcessorJob,
+  processJob,
+  mockFlowProcessorContext,
+  factories: { movieItemRequestFactory },
+}) => {
+  const itemRequest = await movieItemRequestFactory.createOne({
+    imdbId: "tt0133093",
+    state: "paused",
+  });
+  const job = await createProcessorJob(
+    { itemRequestId: itemRequest.id, step: "process" },
+    [indexedMovieData(itemRequest.id, "tt0133093")],
+  );
+
+  createQueue("process-media-item");
+
+  await expect(processJob(job)).resolves.toBeUndefined();
+
+  expect(mockFlowProcessorContext.sendEvent).toHaveBeenCalledExactlyOnceWith({
+    type: "riven.media-item.index.success",
+    item: expect.objectContaining({ state: "paused" }),
+    meta: { type: "movie", isReindex: false },
+  });
+
+  await expect(
+    em.fork().findOneOrFail(Movie, { itemRequest: itemRequest.id }),
+  ).resolves.toMatchObject({ state: "paused" });
+  await expect(
+    em.fork().findOneOrFail(ItemRequest, itemRequest.id),
+  ).resolves.toMatchObject({ state: "paused" });
+});
+
+it("keeps a request made for a manual scrape paused when no indexer returns a result", async ({
+  em,
+  createProcessorJob,
+  processJob,
+  factories: { movieItemRequestFactory },
+}) => {
+  const itemRequest = await movieItemRequestFactory.createOne({
+    imdbId: "tt0133093",
+    state: "paused",
+  });
+  const job = await createProcessorJob(
+    { itemRequestId: itemRequest.id, step: "process" },
+    [null],
+  );
+
+  await expect(processJob(job)).rejects.toBeInstanceOf(DelayedError);
+
+  await expect(
+    em.fork().findOneOrFail(ItemRequest, itemRequest.id),
+  ).resolves.toMatchObject({ state: "paused" });
+});

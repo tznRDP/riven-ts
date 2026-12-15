@@ -71,3 +71,14 @@ it("throws an ItemRequestCreateErrorConflict error if the item request already e
     }),
   ).rejects.toThrow(ItemRequestCreateErrorConflict);
 });
+
+it("starts a request made for a manual scrape paused", async ({
+  services: { itemRequestService },
+}) => {
+  const result = await itemRequestService.requestMovie(
+    { imdbId: "tt1234569" },
+    "paused",
+  );
+
+  expect(result.item.state).toBe("paused");
+});

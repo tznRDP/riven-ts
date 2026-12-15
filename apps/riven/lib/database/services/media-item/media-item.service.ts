@@ -211,15 +211,14 @@ export class MediaItemService extends BaseService {
   @CreateRequestContext()
   public async getItemsToProcess(id: UUID) {
     try {
-      const item = await this.em.getRepository(MediaItem).findOneOrFail(
-        {
-          id,
-          state: {
-            $nin: ["failed", "paused"],
-          },
-        },
-        { populate: ["itemRequest"] },
-      );
+      const item = await this.em
+        .getRepository(MediaItem)
+        .findOneOrFail(id, { populate: ["itemRequest"] });
+
+      // Riven leaves failed and paused items alone
+      if (item.state === "failed" || item.state === "paused") {
+        return [];
+      }
 
       if (this.#shouldFanOut(item)) {
         return await services.downloaderService.getFanOutDownloadItems(id);
@@ -241,6 +240,81 @@ export class MediaItemService extends BaseService {
   @Transactional()
   public async resetMediaItem(target: MediaItem) {
     return resetMediaItem(this.em, target);
+  }
+
+  /**
+   * Pauses a movie or a show that was just indexed for a manual scrape, along
+   * with the show's requested seasons and their episodes, so Riven leaves
+   * them alone until they're resumed or a release is picked for them by hand.
+   * Only items Riven has yet to work on, indexed or unreleased, are paused.
+   */
+  @EnsureRequestContext()
+  @Transactional()
+  public async pauseIndexedItem(id: UUID) {
+    const item = await this.em.getRepository(MediaItem).findOneOrFail(id);
+
+    if (!(item instanceof Movie || item instanceof Show)) {
+      throw new TypeError(`${item.fullTitle} isn't a movie or a show`);
+    }
+
+    const pausableStates = new Set<MediaItemState>(["indexed", "unreleased"]);
+    const items: MediaItem[] = [item];
+
+    if (item instanceof Show) {
+      const seasons = await this.em
+        .getRepository(Season)
+        .find({ show: item, isRequested: true }, { populate: ["episodes"] });
+
+      for (const season of seasons) {
+        items.push(season, ...season.episodes.getItems());
+      }
+    }
+
+    for (const itemToPause of items) {
+      if (pausableStates.has(itemToPause.state)) {
+        itemToPause.state = "paused";
+      }
+    }
+
+    await this.em.flush();
+
+    return item;
+  }
+
+  /**
+   * Hands a paused item, and its paused seasons and episodes, back to Riven:
+   * their states are worked out afresh, as if they had never been paused.
+   *
+   * @returns The resumed item
+   */
+  @EnsureRequestContext()
+  @Transactional()
+  public async resumeMediaItem(id: UUID) {
+    const item = await this.em.getRepository(MediaItem).findOneOrFail(id);
+    const items: MediaItem[] = [item];
+
+    if (item instanceof Show) {
+      const seasons = await item.seasons.loadItems({ populate: ["episodes"] });
+
+      for (const season of seasons) {
+        items.push(season, ...season.episodes.getItems());
+      }
+    }
+
+    if (item instanceof Season) {
+      items.push(...(await item.episodes.loadItems()));
+    }
+
+    for (const itemToResume of items) {
+      // Riven works out the state again, from the item's files and releases
+      if (itemToResume.state === "paused") {
+        itemToResume.state = "indexed";
+      }
+    }
+
+    await this.em.flush();
+
+    return item;
   }
 
   @EnsureRequestContext()

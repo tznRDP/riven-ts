@@ -10,16 +10,21 @@ import { it as baseIt } from "./helpers/test-context.ts";
 
 const it = baseIt.extend("spyOnAddBulk", () => () => vi.spyOn(flow, "addBulk"));
 
-it("enqueues an item processor job for each incomplete item request in the database", async ({
+it("enqueues an item processor job for each incomplete item request in the database, and none for a paused one", async ({
   actor,
   em,
   factories: { showItemRequestFactory, movieItemRequestFactory },
   flowAddSpy,
 }) => {
-  const completeItems = [
+  const itemsLeftAlone = [
     showItemRequestFactory.makeEntity({
       imdbId: "tt1234560",
       state: "completed",
+    }),
+    // Made for a manual scrape
+    movieItemRequestFactory.makeEntity({
+      imdbId: "tt1234567",
+      state: "paused",
     }),
   ];
 
@@ -52,7 +57,7 @@ it("enqueues an item processor job for each incomplete item request in the datab
 
   await em
     .getRepository(ItemRequest)
-    .insertMany([...completeItems, ...incompleteItems]);
+    .insertMany([...itemsLeftAlone, ...incompleteItems]);
 
   actor.start();
 
@@ -71,7 +76,7 @@ it("enqueues an item processor job for each incomplete item request in the datab
     });
   }
 
-  for (const item of completeItems) {
+  for (const item of itemsLeftAlone) {
     expect(flowAddSpy).not.toHaveBeenCalledWith(
       expect.objectContaining({
         queueName: "process-item-request",
