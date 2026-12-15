@@ -76,6 +76,21 @@ export const blacklistedRelease = createRelease(
   },
 );
 
+/** A release a re-scrape found, cached and ranked. */
+export const rescrapedRelease = createRelease(
+  "5e6f708192a3b4c5d6e7f8091a2b8d0a1f2b3c4d",
+  {
+    rawTitle: "Batman.Begins.2005.1080p.WEB-DL.DDP5.1.H.264-FLUX",
+    resolution: "1080p",
+    quality: "WEB-DL",
+    codec: "avc",
+    audio: ["Dolby Digital Plus"],
+    channels: ["5.1"],
+    group: "FLUX",
+  },
+  { size: 8_589_934_592, rank: 2400 },
+);
+
 /** In the order Riven lists them: the current one, the cached ones by rank, then the rest. */
 export const manualScrapeReleases = [
   currentRelease,

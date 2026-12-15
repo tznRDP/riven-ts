@@ -5,6 +5,7 @@ import { expect, mocked, waitFor, within } from "storybook/test";
 import { preview } from "#.storybook/preview.tsx";
 import { api } from "#mocks/graphql.ts";
 
+import { rescrapeReleases } from "./_actions/rescrape-releases.action.ts";
 import { startManualScrapeFromMagnet } from "./_actions/start-manual-scrape-from-magnet.action.ts";
 import { startManualScrape } from "./_actions/start-manual-scrape.action.ts";
 import { unblacklistRelease } from "./_actions/unblacklist-release.action.ts";
@@ -15,6 +16,7 @@ import {
   cachedRelease,
   currentRelease,
   manualScrapeReleases,
+  rescrapedRelease,
 } from "./manual-scrape.fixtures.ts";
 
 const nameOf = ({ stream }: typeof currentRelease) =>
@@ -30,7 +32,8 @@ const meta = preview.meta({
     title: "Batman Begins",
   },
   beforeEach({ msw }) {
-    // The list is loaded again after a release is taken off the blacklist
+    // The list is loaded again after an unblacklisting or a re-scrape, which
+    // took the release off the blacklist and found one more
     let requests = 0;
 
     msw.use(
@@ -42,11 +45,14 @@ const meta = preview.meta({
             manualScrapeReleases:
               requests === 1
                 ? manualScrapeReleases
-                : manualScrapeReleases.map((release) =>
-                    Object.assign(structuredClone(release), {
-                      isBlacklisted: false,
-                    }),
-                  ),
+                : [
+                    ...manualScrapeReleases.map((release) =>
+                      Object.assign(structuredClone(release), {
+                        isBlacklisted: false,
+                      }),
+                    ),
+                    rescrapedRelease,
+                  ],
           },
         });
       }),
@@ -57,6 +63,7 @@ const meta = preview.meta({
       data: { infoHash: "ab".repeat(20) },
     });
     mocked(unblacklistRelease).mockResolvedValue({ data: { success: true } });
+    mocked(rescrapeReleases).mockResolvedValue({ data: { newCount: 1 } });
   },
 });
 
@@ -69,27 +76,97 @@ Closed.test("Opens on the toolbar's button", async ({ canvas }) => {
   ).toBeVisible();
 });
 
-/** The dialog, with the releases Riven has for the item. */
+/** The dialog as it opens: a magnet link to paste, or the releases to ask for. */
 export const Open = meta.story({
   async play({ canvas, canvasElement, userEvent }) {
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
 
-    await within(canvasElement.ownerDocument.body).findByText(
-      nameOf(currentRelease),
-    );
+    await within(canvasElement.ownerDocument.body).findByRole("button", {
+      name: "Show releases",
+    });
   },
 });
 
 Open.test(
-  "Downloads the picked release and closes",
+  "Doesn't load the releases until they're asked for",
+  async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await expect(
+      body.queryByRole("status", { name: "Loading the releases" }),
+    ).not.toBeInTheDocument();
+    await expect(
+      body.queryByText(nameOf(currentRelease)),
+    ).not.toBeInTheDocument();
+  },
+);
+
+Open.test(
+  "Selects a release from a magnet link",
+  async ({ args, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.type(
+      body.getByRole("textbox", { name: "Magnet link" }),
+      magnet,
+    );
+    await userEvent.click(
+      body.getByRole("button", { name: "Select the magnet link" }),
+    );
+
+    await expect(mocked(startManualScrapeFromMagnet)).toHaveBeenCalledWith({
+      mediaItemId: args.mediaItemId,
+      magnet,
+    });
+    await waitFor(async () =>
+      expect(body.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  },
+);
+
+/** The releases Riven has for the item, once asked for. */
+export const ReleasesShown = meta.story({
+  name: "Releases shown",
+  async play({ canvas, canvasElement, userEvent }) {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+    await userEvent.click(
+      await body.findByRole("button", { name: "Show releases" }),
+    );
+
+    await body.findByText(nameOf(currentRelease));
+  },
+});
+
+ReleasesShown.test(
+  "Shows the releases that can be selected, and keeps the rest for Show all",
+  async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await expect(body.getByText(nameOf(cachedRelease))).toBeVisible();
+    await expect(
+      body.queryByText(nameOf(blacklistedRelease)),
+    ).not.toBeInTheDocument();
+    await expect(body.getByText("Showing 2 of 4 releases")).toBeVisible();
+    await expect(
+      body.queryByRole("button", { name: "Show releases" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+ReleasesShown.test(
+  "Selects a release and closes",
   async ({ args, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
 
     await userEvent.click(
       body.getByRole("button", {
-        name: "Use this",
+        name: "Select",
         description: nameOf(cachedRelease),
       }),
     );
@@ -105,32 +182,12 @@ Open.test(
   },
 );
 
-Open.test(
-  "Downloads a release from a magnet link",
-  async ({ args, canvasElement, userEvent }) => {
-    const body = within(canvasElement.ownerDocument.body);
-
-    await userEvent.type(
-      body.getByRole("textbox", { name: "Magnet link" }),
-      magnet,
-    );
-    await userEvent.click(body.getByRole("button", { name: "Use magnet" }));
-
-    await expect(mocked(startManualScrapeFromMagnet)).toHaveBeenCalledWith({
-      mediaItemId: args.mediaItemId,
-      magnet,
-    });
-    await waitFor(async () =>
-      expect(body.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
-  },
-);
-
-Open.test(
+ReleasesShown.test(
   "Takes a release off the blacklist and loads the list again",
   async ({ canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
 
+    await userEvent.click(body.getByRole("switch", { name: "Show all" }));
     await userEvent.click(body.getByRole("button", { name: "Unblacklist" }));
 
     await expect(mocked(unblacklistRelease)).toHaveBeenCalledWith({
@@ -141,6 +198,39 @@ Open.test(
     );
     await expect(body.getByRole("dialog")).toBeVisible();
     await expect(mocked(startManualScrape)).not.toHaveBeenCalled();
+  },
+);
+
+ReleasesShown.test(
+  "Re-scrapes, says how many releases are new, and loads the list again",
+  async ({ args, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(body.getByRole("button", { name: "Re-scrape" }));
+
+    await expect(mocked(rescrapeReleases)).toHaveBeenCalledWith({
+      mediaItemId: args.mediaItemId,
+    });
+    await expect(await body.findByText("Found 1 new release.")).toBeVisible();
+    await expect(await body.findByText(nameOf(rescrapedRelease))).toBeVisible();
+  },
+);
+
+ReleasesShown.test(
+  "Says when a re-scrape fails, and keeps the list",
+  async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    mocked(rescrapeReleases).mockResolvedValueOnce({
+      serverError: "Something went wrong",
+    });
+
+    await userEvent.click(body.getByRole("button", { name: "Re-scrape" }));
+
+    await expect(
+      await body.findByText("Couldn't re-scrape the releases"),
+    ).toBeVisible();
+    await expect(body.getByText(nameOf(currentRelease))).toBeVisible();
   },
 );
 
@@ -161,12 +251,13 @@ export const MagnetRefused = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
-    await body.findByText(nameOf(currentRelease));
     await userEvent.type(
-      body.getByRole("textbox", { name: "Magnet link" }),
+      await body.findByRole("textbox", { name: "Magnet link" }),
       "magnet:?dn=Batman+Begins",
     );
-    await userEvent.click(body.getByRole("button", { name: "Use magnet" }));
+    await userEvent.click(
+      body.getByRole("button", { name: "Select the magnet link" }),
+    );
   },
 });
 
@@ -216,9 +307,14 @@ export const Loading = meta.story({
       }),
     );
   },
-  async play({ canvas, userEvent }) {
+  async play({ canvas, canvasElement, userEvent }) {
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole("button", {
+        name: "Show releases",
+      }),
     );
   },
 });
@@ -246,9 +342,14 @@ export const LoadError = meta.story({
       ),
     );
   },
-  async play({ canvas, userEvent }) {
+  async play({ canvas, canvasElement, userEvent }) {
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole("button", {
+        name: "Show releases",
+      }),
     );
   },
 });

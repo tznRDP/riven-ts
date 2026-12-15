@@ -59,26 +59,23 @@ Default.test(
   },
 );
 
-Default.test(
-  "Picks a release to download",
-  async ({ args, canvas, userEvent }) => {
-    await userEvent.click(
-      canvas.getByRole("button", {
-        name: "Use this",
-        description: nameOf(cachedRelease),
-      }),
-    );
+Default.test("Selects a release", async ({ args, canvas, userEvent }) => {
+  await userEvent.click(
+    canvas.getByRole("button", {
+      name: "Select",
+      description: nameOf(cachedRelease),
+    }),
+  );
 
-    await expect(mocked(args.onPick)).toHaveBeenCalledWith(
-      cachedRelease.stream.infoHash,
-    );
-  },
-);
+  await expect(mocked(args.onPick)).toHaveBeenCalledWith(
+    cachedRelease.stream.infoHash,
+  );
+});
 
 Default.test(
-  "Picks the current release again",
+  "Re-selects the current release",
   async ({ args, canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("button", { name: "Use again" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Re-select" }));
 
     await expect(mocked(args.onPick)).toHaveBeenCalledWith(
       currentRelease.stream.infoHash,
@@ -86,10 +83,10 @@ Default.test(
   },
 );
 
-Default.test("Can't pick a release that isn't cached", async ({ canvas }) => {
+Default.test("Can't select a release that isn't cached", async ({ canvas }) => {
   await expect(
     canvas.getByRole("button", {
-      name: "Use this",
+      name: "Select",
       description: nameOf(uncachedRelease),
     }),
   ).toBeDisabled();
@@ -107,7 +104,7 @@ Default.test(
   },
 );
 
-/** A release being picked: its button spins, and nothing else can start. */
+/** A release being selected: its button spins, and nothing else can start. */
 export const Picking = meta.story({
   args: {
     isBusy: true,
@@ -131,35 +128,15 @@ export const CacheUnknown = meta.story({
 });
 
 CacheUnknown.test(
-  "Says the cache couldn't be checked, and lets any release be picked",
+  "Marks no release as cached or not, and lets any of them be selected",
   async ({ canvas }) => {
-    await expect(
-      canvas.getByText(
-        "Couldn't ask your downloader which of these it has cached.",
-      ),
-    ).toBeVisible();
+    await expect(canvas.queryByText("Cached")).not.toBeInTheDocument();
     await expect(canvas.queryByText("Not cached")).not.toBeInTheDocument();
     await expect(
       canvas.getByRole("button", {
-        name: "Use this",
+        name: "Select",
         description: nameOf(uncachedRelease),
       }),
     ).toBeEnabled();
   },
 );
-
-/** Riven hasn't found any releases for the item. */
-export const Empty = meta.story({
-  args: {
-    releases: [],
-  },
-});
-
-Empty.test("Suggests pasting a magnet link", async ({ canvas }) => {
-  await expect(
-    canvas.getByText("Riven hasn't found any releases for this yet"),
-  ).toBeVisible();
-  await expect(
-    canvas.getByText("Paste a magnet link to use a release of your own."),
-  ).toBeVisible();
-});
