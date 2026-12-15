@@ -236,11 +236,10 @@ export function ManualScrapeAction({
               <InputGroupButton
                 type="submit"
                 variant="secondary"
-                aria-label="Select the magnet link"
                 disabled={isBusy || magnet.trim().length === 0}
               >
                 {fromMagnet.isExecuting && <Loader2 className="animate-spin" />}
-                Select
+                Use magnet
               </InputGroupButton>
             </InputGroupAddon>
           </InputGroup>

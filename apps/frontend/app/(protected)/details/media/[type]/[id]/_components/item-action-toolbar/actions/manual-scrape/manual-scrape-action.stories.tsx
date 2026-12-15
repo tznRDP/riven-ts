@@ -103,28 +103,23 @@ Open.test(
   },
 );
 
-Open.test(
-  "Selects a release from a magnet link",
-  async ({ args, canvasElement, userEvent }) => {
-    const body = within(canvasElement.ownerDocument.body);
+Open.test("Uses a magnet link", async ({ args, canvasElement, userEvent }) => {
+  const body = within(canvasElement.ownerDocument.body);
 
-    await userEvent.type(
-      body.getByRole("textbox", { name: "Magnet link" }),
-      magnet,
-    );
-    await userEvent.click(
-      body.getByRole("button", { name: "Select the magnet link" }),
-    );
+  await userEvent.type(
+    body.getByRole("textbox", { name: "Magnet link" }),
+    magnet,
+  );
+  await userEvent.click(body.getByRole("button", { name: "Use magnet" }));
 
-    await expect(mocked(startManualScrapeFromMagnet)).toHaveBeenCalledWith({
-      mediaItemId: args.mediaItemId,
-      magnet,
-    });
-    await waitFor(async () =>
-      expect(body.queryByRole("dialog")).not.toBeInTheDocument(),
-    );
-  },
-);
+  await expect(mocked(startManualScrapeFromMagnet)).toHaveBeenCalledWith({
+    mediaItemId: args.mediaItemId,
+    magnet,
+  });
+  await waitFor(async () =>
+    expect(body.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+});
 
 /** The releases Riven has for the item, once asked for. */
 export const ReleasesShown = meta.story({
@@ -255,9 +250,7 @@ export const MagnetRefused = meta.story({
       await body.findByRole("textbox", { name: "Magnet link" }),
       "magnet:?dn=Batman+Begins",
     );
-    await userEvent.click(
-      body.getByRole("button", { name: "Select the magnet link" }),
-    );
+    await userEvent.click(body.getByRole("button", { name: "Use magnet" }));
   },
 });
 

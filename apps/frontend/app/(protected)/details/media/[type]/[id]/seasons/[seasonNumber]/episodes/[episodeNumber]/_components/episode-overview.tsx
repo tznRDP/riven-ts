@@ -131,6 +131,7 @@ export function EpisodeOverview({ show, episode }: EpisodeOverviewProps) {
         <ErrorFallback message="Failed to load item action toolbar.">
           <ItemActionToolbar
             title={episode.title}
+            showTitle={show.title}
             externalId={show.id}
             mediaType="episode"
             episodeNumber={episode.number}

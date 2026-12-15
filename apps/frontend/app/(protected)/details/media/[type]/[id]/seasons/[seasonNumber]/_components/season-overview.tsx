@@ -104,6 +104,7 @@ export function SeasonOverview({ show, season }: SeasonOverviewProps) {
             externalId={show.id}
             mediaType="season"
             title={season.title}
+            showTitle={show.title}
             seasonNumber={season.number}
           />
         </ErrorFallback>
