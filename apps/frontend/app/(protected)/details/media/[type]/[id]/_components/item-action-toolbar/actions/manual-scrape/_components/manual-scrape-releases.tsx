@@ -50,7 +50,10 @@ export function ManualScrapeReleases({
   const shown = showAll ? matching : matching.filter(isShownByDefault);
   const hiddenMatchCount = matching.length - shown.length;
 
-  let body = <ManualScrapeReleaseList releases={shown} {...listProps} />;
+  let body =
+    shown.length > 0 ? (
+      <ManualScrapeReleaseList releases={shown} {...listProps} />
+    ) : null;
 
   if (releases.length === 0) {
     body = (
