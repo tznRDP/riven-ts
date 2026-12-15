@@ -5,6 +5,7 @@ import { expect, mocked, waitFor, within } from "storybook/test";
 import { preview } from "#.storybook/preview.tsx";
 import { api } from "#mocks/graphql.ts";
 
+import { addForManualScrape } from "./_actions/add-for-manual-scrape.action.ts";
 import { rescrapeReleases } from "./_actions/rescrape-releases.action.ts";
 import { startManualScrapeFromMagnet } from "./_actions/start-manual-scrape-from-magnet.action.ts";
 import { startManualScrape } from "./_actions/start-manual-scrape.action.ts";
@@ -23,6 +24,9 @@ const nameOf = ({ stream }: typeof currentRelease) =>
   String(stream.parsedData["rawTitle"]);
 
 const magnet = `magnet:?xt=urn:btih:${"ab".repeat(20)}&dn=Batman.Begins.2005.1080p.WEB-DL`;
+
+/** The season added to the library for a manual scrape, in the stories of one that wasn't there */
+const addedItemId = "8a4e1c2d-0b7f-4e3a-9c61-5d2f7b8e9a01";
 
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / ManualScrapeAction",
@@ -64,6 +68,9 @@ const meta = preview.meta({
     });
     mocked(unblacklistRelease).mockResolvedValue({ data: { success: true } });
     mocked(rescrapeReleases).mockResolvedValue({ data: { newCount: 1 } });
+    mocked(addForManualScrape).mockResolvedValue({
+      data: { mediaItemId: addedItemId },
+    });
   },
 });
 
@@ -223,7 +230,7 @@ ReleasesShown.test(
     await userEvent.click(body.getByRole("button", { name: "Re-scrape" }));
 
     await expect(
-      await body.findByText("Couldn't re-scrape the releases"),
+      await body.findByText("Couldn't scrape the releases"),
     ).toBeVisible();
     await expect(body.getByText(nameOf(currentRelease))).toBeVisible();
   },
@@ -355,4 +362,166 @@ LoadError.test("Offers to try again", async ({ canvasElement }) => {
     expect(body.getByText("Couldn't load the releases")).toBeVisible(),
   );
   await expect(body.getByRole("button", { name: "Try Again" })).toBeVisible();
+});
+
+/**
+ * An item that isn't in the library: it's added, paused, when its releases or
+ * a magnet link are first wanted, so Riven doesn't look for it on its own.
+ */
+export const NotInLibrary = meta.story({
+  name: "Not in library",
+  args: {
+    mediaItemId: undefined,
+    addToLibrary: { type: "show", tvdbId: "355774", seasonNumber: 2 },
+    title: "Sweet Home: Season 2",
+  },
+  beforeEach({ msw }) {
+    // An item that was just added hasn't been scraped
+    msw.use(
+      api.query(GET_MANUAL_SCRAPE_RELEASES, () =>
+        HttpResponse.json({ data: { manualScrapeReleases: [] } }),
+      ),
+    );
+  },
+  async play({ canvas, canvasElement, userEvent }) {
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+
+    await within(canvasElement.ownerDocument.body).findByRole("button", {
+      name: "Show releases",
+    });
+  },
+});
+
+NotInLibrary.test(
+  "Says it isn't in the library, and adds nothing until asked",
+  async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await expect(
+      body.getByText(
+        /isn't in your library yet: doing either adds it, paused/u,
+      ),
+    ).toBeVisible();
+    await expect(mocked(addForManualScrape)).not.toHaveBeenCalled();
+  },
+);
+
+NotInLibrary.test(
+  "Adds it, paused, then shows its releases, with a Scrape button",
+  async ({ args, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(body.getByRole("button", { name: "Show releases" }));
+
+    await expect(mocked(addForManualScrape)).toHaveBeenCalledOnce();
+    await expect(mocked(addForManualScrape)).toHaveBeenCalledWith(
+      args.addToLibrary,
+    );
+    await expect(
+      await body.findByText("Riven hasn't found any releases for this yet"),
+    ).toBeVisible();
+    await expect(body.getByRole("button", { name: "Scrape" })).toBeVisible();
+  },
+);
+
+NotInLibrary.test(
+  "Adds it, paused, then uses the magnet link",
+  async ({ args, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.type(
+      body.getByRole("textbox", { name: "Magnet link" }),
+      magnet,
+    );
+    await userEvent.click(body.getByRole("button", { name: "Use magnet" }));
+
+    await expect(mocked(addForManualScrape)).toHaveBeenCalledOnce();
+    await expect(mocked(addForManualScrape)).toHaveBeenCalledWith(
+      args.addToLibrary,
+    );
+    await waitFor(async () =>
+      expect(mocked(startManualScrapeFromMagnet)).toHaveBeenCalledWith({
+        mediaItemId: addedItemId,
+        magnet,
+      }),
+    );
+  },
+);
+
+/** The item is being added to the library, paused. */
+export const Adding = meta.story({
+  args: NotInLibrary.input.args,
+  parameters: {
+    // Adding never finishes, so the spinner never stays still for a snapshot
+    snapshot: { enabled: false },
+  },
+  beforeEach() {
+    mocked(addForManualScrape).mockImplementation(async () => {
+      await delay("infinite");
+
+      return { data: { mediaItemId: addedItemId } };
+    });
+  },
+  async play({ canvas, canvasElement, userEvent }) {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+    await userEvent.click(
+      await body.findByRole("button", { name: "Show releases" }),
+    );
+  },
+});
+
+Adding.test(
+  "Says it's adding the item, and can't be used meanwhile",
+  async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await expect(
+      await body.findByText(
+        'Adding "Sweet Home: Season 2" to your library, paused…',
+      ),
+    ).toBeVisible();
+    await expect(
+      body.getByRole("button", { name: "Use magnet" }),
+    ).toBeDisabled();
+  },
+);
+
+/** Riven couldn't add the item, and says why. */
+export const AddRefused = meta.story({
+  args: NotInLibrary.input.args,
+  beforeEach() {
+    mocked(addForManualScrape).mockResolvedValue({
+      validationErrors: { _errors: ["It's already in the library"] },
+    });
+  },
+  async play({ canvas, canvasElement, userEvent }) {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+    await userEvent.click(
+      await body.findByRole("button", { name: "Show releases" }),
+    );
+  },
+});
+
+AddRefused.test("Says why, and stays as it was", async ({ canvasElement }) => {
+  const body = within(canvasElement.ownerDocument.body);
+
+  await expect(
+    await body.findByText(
+      'Couldn\'t add "Sweet Home: Season 2" to your library',
+    ),
+  ).toBeVisible();
+  await expect(body.getByText("It's already in the library")).toBeVisible();
+  await expect(
+    body.getByRole("button", { name: "Show releases" }),
+  ).toBeVisible();
 });

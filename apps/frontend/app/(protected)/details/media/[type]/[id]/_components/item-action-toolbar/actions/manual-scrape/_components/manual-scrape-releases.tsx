@@ -33,7 +33,8 @@ export interface ManualScrapeReleasesProps extends ManualScrapeReleaseListProps 
  * The releases Riven has for an item, to select one from when scraping by
  * hand. Until "Show all" is on, only the ones the ranking accepts and that
  * aren't known to be uncached show. A search narrows them down to the ones
- * with every word searched for, and Re-scrape asks the scrapers for new ones.
+ * with every word searched for, and Re-scrape asks the scrapers for new ones:
+ * Scrape, while there are none.
  */
 export function ManualScrapeReleases({
   releases,
@@ -59,7 +60,7 @@ export function ManualScrapeReleases({
     body = (
       <EmptyState
         message="Riven hasn't found any releases for this yet"
-        description="Re-scrape to ask the scrapers again, or paste a magnet link."
+        description="Scrape to ask the scrapers, or paste a magnet link."
       />
     );
   } else if (matching.length === 0) {
@@ -113,7 +114,7 @@ export function ManualScrapeReleases({
           onClick={onRescrape}
         >
           {isRescraping ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-          Re-scrape
+          {releases.length === 0 ? "Scrape" : "Re-scrape"}
         </Button>
       </div>
       <div className="flex items-center justify-between gap-4">

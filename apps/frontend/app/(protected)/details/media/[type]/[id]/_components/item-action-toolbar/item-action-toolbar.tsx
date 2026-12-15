@@ -72,9 +72,12 @@ export async function ItemActionToolbar({
     },
   });
 
+  const isInLibrary = Boolean(data?.itemRequestByExternalIds);
   const availableActions = new Set<MediaItemAction>(
     data?.itemRequestByExternalIds?.mediaItem?.availableActions ?? [
       mediaType === "movie" ? "request_single" : "request_multiple",
+      // An item that isn't in the library is added, paused, for a manual scrape
+      ...(isInLibrary ? [] : (["manual_scrape"] as const)),
     ],
   );
 
@@ -126,12 +129,25 @@ export async function ItemActionToolbar({
               );
             },
           )}
-          {availableActions.has("manual_scrape") && targetIds.mediaItem && (
-            <ManualScrapeAction
-              mediaItemId={targetIds.mediaItem}
-              title={fullTitle}
-            />
-          )}
+          {/* In one place whether or not the item is in the library, so the
+          window stays open while the page catches up with an item it added */}
+          {availableActions.has("manual_scrape") &&
+            (targetIds.mediaItem ?? !isInLibrary) && (
+              <ManualScrapeAction
+                mediaItemId={targetIds.mediaItem}
+                addToLibrary={
+                  targetIds.mediaItem
+                    ? undefined
+                    : {
+                        type: mediaType === "movie" ? "movie" : "show",
+                        ...externalIds,
+                        ...(seasonNumber !== undefined && { seasonNumber }),
+                        ...(episodeNumber !== undefined && { episodeNumber }),
+                      }
+                }
+                title={fullTitle}
+              />
+            )}
         </div>
       )}
     </>
