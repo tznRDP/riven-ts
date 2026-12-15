@@ -7,6 +7,7 @@ import {
   Authorized,
   Ctx,
   ID,
+  Int,
   Mutation,
   Query,
   Resolver,
@@ -87,6 +88,34 @@ export class ManualScrapingResolver {
           b.stream.parsedData.rawTitle,
         ),
     );
+  }
+
+  @RequirePermissions(mediaItemActionPermissions.manualScrape)
+  @Mutation(() => Int, {
+    description:
+      "Asks the scrapers for a media item's releases again, now, and saves the ones Riven didn't have. Returns how many were new. The item's state and Riven's own scraping stay as they were.",
+  })
+  public async rescrapeReleases(
+    @Arg("mediaItemId", () => ID) mediaItemId: UUID,
+    @CoreContext() {
+      services: { mediaItemService, scraperService },
+    }: CoreContext,
+    @Ctx() { logger, plugins }: ApolloServerContext,
+  ) {
+    const item = await mediaItemService.getMediaItemById(mediaItemId);
+
+    assert.ok(item.isRequested, `${item.fullTitle} hasn't been requested`);
+
+    // Loaded when needed, as the queue connects to Redis when it's loaded
+    const { scrapeReleases } = await import("./utilities/scrape-releases.ts");
+    const results = await scrapeReleases(item, plugins);
+    const newCount = await scraperService.addScrapedReleases(item.id, results);
+
+    logger.info(
+      `Manual scrape: re-scraped ${chalk.bold(item.fullTitle)}, and ${newCount.toString()} of the ${Object.keys(results).length.toString()} releases found were new`,
+    );
+
+    return newCount;
   }
 
   @RequirePermissions(mediaItemActionPermissions.manualScrape)

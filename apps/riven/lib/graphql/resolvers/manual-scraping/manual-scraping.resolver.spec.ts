@@ -17,6 +17,8 @@ import type {
   ManualScrapingResolverSpecAddMagnetReleaseMutationVariables,
   ManualScrapingResolverSpecGetReleasesQuery,
   ManualScrapingResolverSpecGetReleasesQueryVariables,
+  ManualScrapingResolverSpecRescrapeReleasesMutation,
+  ManualScrapingResolverSpecRescrapeReleasesMutationVariables,
   ManualScrapingResolverSpecStartManualScrapeMutation,
   ManualScrapingResolverSpecStartManualScrapeMutationVariables,
   ManualScrapingResolverSpecUnblacklistStreamMutation,
@@ -24,11 +26,19 @@ import type {
 } from "./manual-scraping.resolver.spec.typegen.ts";
 import type { TypedDocumentNode } from "@apollo/client";
 import type { DebridFile } from "@repo/util-plugin-sdk/schemas/torrents/debrid-file";
+import type { ParsedData } from "@repo/util-rank-torrent-name";
 
 // No downloader is asked unless a test says what one answers
 vi.mock(import("./utilities/check-cached-releases.ts"), () => ({
   checkCachedReleases: vi.fn<() => Promise<Map<string, DebridFile[]> | null>>(
     async () => Promise.resolve(null),
+  ),
+}));
+
+// No scraper is asked unless a test says what they find
+vi.mock(import("./utilities/scrape-releases.ts"), () => ({
+  scrapeReleases: vi.fn<() => Promise<Record<string, ParsedData>>>(async () =>
+    Promise.resolve({}),
   ),
 }));
 
@@ -48,6 +58,15 @@ const GET_RELEASES: TypedDocumentNode<
       rank
       filteredReason
     }
+  }
+`;
+
+const RESCRAPE_RELEASES: TypedDocumentNode<
+  ManualScrapingResolverSpecRescrapeReleasesMutation,
+  ManualScrapingResolverSpecRescrapeReleasesMutationVariables
+> = gql`
+  mutation ManualScrapingResolverSpecRescrapeReleases($mediaItemId: ID!) {
+    rescrapeReleases(mediaItemId: $mediaItemId)
   }
 `;
 
@@ -189,6 +208,11 @@ it.for([
     path: "manualScrapeReleases",
   },
   {
+    name: "re-scrape an item's releases",
+    document: RESCRAPE_RELEASES,
+    path: "rescrapeReleases",
+  },
+  {
     name: "add a release from a magnet link",
     document: ADD_MAGNET_RELEASE,
     path: "addMagnetRelease",
@@ -220,6 +244,77 @@ it.for([
     });
   },
 );
+
+it("re-scrapes an item, saving the releases it didn't have and leaving its state and scrape record alone", async ({
+  em,
+  gqlContext,
+  gqlServer,
+  completedMovieContext: {
+    completedMovie,
+    streams: [existingStream],
+  },
+}) => {
+  expect.assert(existingStream);
+
+  const { scrapedAt, scrapedTimes, failedScrapeAttempts } = completedMovie;
+  const { scrapeReleases } = await import("./utilities/scrape-releases.ts");
+  const { parse } = await import("@repo/util-rank-torrent-name/parser");
+
+  vi.mocked(scrapeReleases).mockResolvedValueOnce({
+    [existingStream.infoHash]: existingStream.parsedData,
+    [magnetInfoHash]: parse("Test.Movie.2020.2160p.UHD.BluRay.REMUX-GROUP"),
+  });
+
+  const { body } = await gqlServer.executeOperation<
+    ManualScrapingResolverSpecRescrapeReleasesMutation,
+    ManualScrapingResolverSpecRescrapeReleasesMutationVariables
+  >(
+    {
+      query: RESCRAPE_RELEASES,
+      variables: { mediaItemId: completedMovie.id },
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(body.singleResult.data?.rescrapeReleases).toBe(1);
+
+  const movie = await em
+    .fork()
+    .findOneOrFail(Movie, completedMovie.id, { populate: ["streams"] });
+
+  expect(movie.streams.getIdentifiers("infoHash")).toContain(magnetInfoHash);
+  expect(movie).toMatchObject({
+    state: "completed",
+    scrapedAt,
+    scrapedTimes,
+    failedScrapeAttempts,
+  });
+});
+
+it("refuses to re-scrape an item that hasn't been requested", async ({
+  em,
+  gqlContext,
+  gqlServer,
+  seeders: { seedPartiallyRequestedShow },
+}) => {
+  const { show } = await seedPartiallyRequestedShow();
+  const season = await em.findOneOrFail(Season, { show, isRequested: false });
+
+  const { body } = await gqlServer.executeOperation<
+    ManualScrapingResolverSpecRescrapeReleasesMutation,
+    ManualScrapingResolverSpecRescrapeReleasesMutationVariables
+  >(
+    { query: RESCRAPE_RELEASES, variables: { mediaItemId: season.id } },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors?.[0]?.message).toBe(
+    `${season.fullTitle} hasn't been requested`,
+  );
+});
 
 it("doesn't let a user who may not scrape by hand start a manual scrape", async ({
   gqlExecuteAs,

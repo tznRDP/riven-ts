@@ -51,6 +51,26 @@ export class ScraperService extends BaseService {
     item.failedScrapeAttempts = newFailedScrapeAttempts;
   }
 
+  /**
+   * Saves the releases a manual re-scrape found for an item. Unlike
+   * {@link scrapeItem}, it works in any state and leaves the item's scrape
+   * record alone, so Riven's own scraping carries on as it was.
+   *
+   * @returns How many of the releases are new to the item
+   */
+  @CreateRequestContext()
+  @Transactional()
+  public async addScrapedReleases(
+    id: UUID,
+    results: Record<string, ParsedData>,
+  ) {
+    const item = await this.em
+      .getRepository(MediaItem)
+      .findOneOrFail(id, { populate: ["streams.infoHash"] });
+
+    return persistScrapeResults(this.em, item, results);
+  }
+
   @CreateRequestContext()
   @Transactional()
   public async scrapeItem(id: UUID, results: Record<string, ParsedData>) {
