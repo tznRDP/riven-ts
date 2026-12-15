@@ -19,7 +19,6 @@ import { clearDeduplicationJob } from "#message-queue/utilities/clear-deduplicat
 
 import { StartManualScrapeInput } from "./inputs/start-manual-scrape.input.ts";
 import { ManualScrapeRelease } from "./types/manual-scrape-release.type.ts";
-import { rankReleases } from "./utilities/rank-releases.ts";
 
 import type { ApolloServerContext } from "#graphql/context.ts";
 import type { UUID } from "node:crypto";
@@ -51,9 +50,12 @@ export class ManualScrapingResolver {
   ): Promise<ManualScrapeRelease[]> {
     const { mediaItem, streams, blacklistedInfoHashes, activeInfoHash } =
       await services.streamService.getMediaItemReleases(mediaItemId);
-    // Loaded when needed, as the queue connects to Redis when it's loaded
-    const { checkCachedReleases } =
-      await import("./utilities/check-cached-releases.ts");
+    // Loaded when needed: the queue connects to Redis when it's loaded, and
+    // the ranking reads Riven's settings, which building the schema has none of
+    const [{ checkCachedReleases }, { rankReleases }] = await Promise.all([
+      import("./utilities/check-cached-releases.ts"),
+      import("./utilities/rank-releases.ts"),
+    ]);
     const cachedFiles = await checkCachedReleases(
       streams.map(({ infoHash }) => infoHash),
       plugins,
