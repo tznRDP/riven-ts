@@ -175,7 +175,7 @@ export function HeroBanner({ backdropUrl, logo, trailer }: HeroBannerProps) {
                   className="
                     border border-white/10 bg-white/10 px-6 text-sm font-bold
                     text-white shadow-lg backdrop-blur-md transition-all
-                    hover:scale-105 hover:bg-white/20
+                    hover:bg-white/20
                   "
                   onClick={() => {
                     setIsTrailerVisible(true);
