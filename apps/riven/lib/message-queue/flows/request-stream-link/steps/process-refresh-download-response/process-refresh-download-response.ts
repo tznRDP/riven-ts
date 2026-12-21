@@ -70,8 +70,9 @@ export async function processRefreshDownloadResponse({
     );
   }
 
+  // The path as the VFS logs it, so its errors and this line name the same file
   logger.info(
-    `Refreshed the stream link for ${mediaEntry.path} by adding the same release to ${mediaEntry.provider ?? mediaEntry.plugin} again (${refreshedEntries.length.toString()} ${refreshedEntries.length === 1 ? "file" : "files"} updated)`,
+    `Refreshed the stream link for /${mediaEntry.baseDirectory}/${mediaEntry.path} by adding the same release to ${mediaEntry.provider ?? mediaEntry.plugin} again (${refreshedEntries.length.toString()} ${refreshedEntries.length === 1 ? "file" : "files"} updated)`,
   );
 
   await job.updateData({

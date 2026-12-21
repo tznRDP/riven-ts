@@ -15,9 +15,9 @@ import type { StepContext } from "#message-queue/flows/request-stream-link/reque
 
 /**
  * Adds the media entry's release to its debrid service again, for when the service lost the
- * torrent riven saved and can't make a link from it any more. The downloader only adds a
- * release the service still has cached, so this never starts a download or picks another
- * release.
+ * torrent riven saved and can't make a link from it any more. It's only added again once the
+ * service said it still has the release cached (see `checkReleaseCache`), so this doesn't
+ * start a download there. With a downloader that can't check, it's up to the downloader.
  */
 export async function refreshDownload({ job, token, mediaEntry }: StepContext) {
   const { refreshStatusCode } = job.data;
