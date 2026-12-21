@@ -5,6 +5,7 @@ import { UnrecoverableError } from "bullmq";
 import chalk from "chalk";
 import { DateTime } from "luxon";
 
+import { getExternalIdTopics, pubSub } from "#graphql/pubsub.ts";
 import { filterChildrenValues } from "#message-queue/utilities/filter-children-values.ts";
 
 import { downloadItemProcessorSchema } from "./download-item.schema.ts";
@@ -60,6 +61,16 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
         job.data.id,
         finalResult.result.infoHash,
       );
+
+      // The item's page refreshes when its request changes, which a release
+      // picked by hand for an item that was already complete doesn't do
+      if (job.data.isManualScrape) {
+        const itemRequest = await updatedItem.itemRequest.loadOrFail();
+
+        for (const topic of getExternalIdTopics(itemRequest)) {
+          pubSub.publish("ITEM_REQUEST_CHANGED", topic, itemRequest.id);
+        }
+      }
 
       const incompleteItems = await updatedItem.getIncompleteItems();
 
