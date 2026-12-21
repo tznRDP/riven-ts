@@ -57,7 +57,12 @@ export function ManualScrapeReleases({
     ) : null;
 
   if (releases.length === 0) {
-    body = (
+    body = isRescraping ? (
+      <output className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" />
+        Asking the scrapers for releases…
+      </output>
+    ) : (
       <EmptyState
         message="Riven hasn't found any releases for this yet"
         description="Scrape to ask the scrapers, or paste a magnet link."

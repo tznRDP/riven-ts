@@ -395,6 +395,7 @@ LoadError.test("Offers to try again", async ({ canvasElement }) => {
 /**
  * An item that isn't in the library: it's added, paused, when its releases or
  * a magnet link are first wanted, so Riven doesn't look for it on its own.
+ * Scrape adds it and asks the scrapers for its releases in one click.
  */
 export const NotInLibrary = meta.story({
   name: "Not in library",
@@ -405,11 +406,21 @@ export const NotInLibrary = meta.story({
     mediaType: "season",
   },
   beforeEach({ msw }) {
-    // An item that was just added hasn't been scraped, and the files are
-    // those of the season pack in `seasonMagnet`
+    // An item that was just added has no releases until it's scraped, and the
+    // files are those of the season pack in `seasonMagnet`
+    let isScraped = false;
+
+    mocked(rescrapeReleases).mockImplementation(() => {
+      isScraped = true;
+
+      return Promise.resolve({ data: { newCount: 1 } });
+    });
+
     msw.use(
       api.query(GET_MANUAL_SCRAPE_RELEASES, () =>
-        HttpResponse.json({ data: { manualScrapeReleases: [] } }),
+        HttpResponse.json({
+          data: { manualScrapeReleases: isScraped ? [seasonRelease] : [] },
+        }),
       ),
       api.query(GET_MANUAL_SCRAPE_FILES, () =>
         HttpResponse.json({ data: { manualScrapeFiles: seasonFiles } }),
@@ -423,7 +434,7 @@ export const NotInLibrary = meta.story({
     await waitForWindow(canvasElement);
 
     await within(canvasElement.ownerDocument.body).findByRole("button", {
-      name: "Show releases",
+      name: "Scrape",
     });
   },
 });
@@ -446,20 +457,22 @@ NotInLibrary.test(
 );
 
 NotInLibrary.test(
-  "Adds it, paused, then shows its releases, with a Scrape button",
+  "Adds it, paused, and scrapes it, in one click",
   async ({ args, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
 
-    await userEvent.click(body.getByRole("button", { name: "Show releases" }));
+    await userEvent.click(body.getByRole("button", { name: "Scrape" }));
 
     await expect(mocked(addForManualScrape)).toHaveBeenCalledOnce();
     await expect(mocked(addForManualScrape)).toHaveBeenCalledWith(
       args.addToLibrary,
     );
-    await expect(
-      await body.findByText("Riven hasn't found any releases for this yet"),
-    ).toBeVisible();
-    await expect(body.getByRole("button", { name: "Scrape" })).toBeVisible();
+    await expect(mocked(rescrapeReleases)).toHaveBeenCalledOnce();
+    await expect(mocked(rescrapeReleases)).toHaveBeenCalledWith({
+      mediaItemId: addedItemId,
+    });
+    await expect(await body.findByText(nameOf(seasonRelease))).toBeVisible();
+    await expect(body.getByRole("button", { name: "Re-scrape" })).toBeVisible();
   },
 );
 
@@ -511,9 +524,7 @@ export const Adding = meta.story({
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
     await waitForWindow(canvasElement);
-    await userEvent.click(
-      await body.findByRole("button", { name: "Show releases" }),
-    );
+    await userEvent.click(await body.findByRole("button", { name: "Scrape" }));
   },
 });
 
@@ -549,9 +560,7 @@ export const AddRefused = meta.story({
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
     await waitForWindow(canvasElement);
-    await userEvent.click(
-      await body.findByRole("button", { name: "Show releases" }),
-    );
+    await userEvent.click(await body.findByRole("button", { name: "Scrape" }));
   },
 });
 
@@ -562,10 +571,53 @@ AddRefused.test("Says why, and stays as it was", async ({ canvasElement }) => {
     await body.findByText('Couldn\'t add "Friends: Season 8" to your library'),
   ).toBeVisible();
   await expect(body.getByText("It's already in the library")).toBeVisible();
-  await expect(
-    body.getByRole("button", { name: "Show releases" }),
-  ).toBeVisible();
+  await expect(body.getByRole("button", { name: "Scrape" })).toBeVisible();
+  await expect(mocked(rescrapeReleases)).not.toHaveBeenCalled();
 });
+
+/** The scrapers are being asked for the releases of an item just added. */
+export const FirstScrape = meta.story({
+  name: "First scrape",
+  args: NotInLibrary.input.args,
+  parameters: {
+    // The scrape never finishes, so the spinner never stays still for a snapshot
+    snapshot: { enabled: false },
+  },
+  beforeEach({ msw }) {
+    mocked(rescrapeReleases).mockImplementation(async () => {
+      await delay("infinite");
+
+      return { data: { newCount: 0 } };
+    });
+
+    msw.use(
+      api.query(GET_MANUAL_SCRAPE_RELEASES, () =>
+        HttpResponse.json({ data: { manualScrapeReleases: [] } }),
+      ),
+    );
+  },
+  async play({ canvas, canvasElement, userEvent }) {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+    await waitForWindow(canvasElement);
+    await userEvent.click(await body.findByRole("button", { name: "Scrape" }));
+  },
+});
+
+FirstScrape.test(
+  "Says it's asking the scrapers, and can't scrape twice",
+  async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await expect(
+      await body.findByText("Asking the scrapers for releases…"),
+    ).toBeVisible();
+    await expect(body.getByRole("button", { name: "Scrape" })).toBeDisabled();
+  },
+);
 
 /**
  * A season's release, selected: its files are shown, mapped to episodes the

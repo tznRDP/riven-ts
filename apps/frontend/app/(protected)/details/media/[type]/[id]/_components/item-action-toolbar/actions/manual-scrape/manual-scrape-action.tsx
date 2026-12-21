@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@apollo/client/react";
-import { List, Loader2, Search } from "lucide-react";
+import { List, Loader2, RefreshCw, Search } from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#components/_ui/button.tsx";
@@ -104,7 +104,8 @@ function describeScrape(newCount: number, isFirstScrape: boolean) {
  * Scrapes an item by hand: takes a magnet link of the reader's own, or shows
  * the releases Riven has for the item, once asked, to select one from. An
  * item that isn't in the library is added, paused, when one of those is
- * first wanted, so Riven doesn't look for it on its own.
+ * first wanted, so Riven doesn't look for it on its own, and Scrape asks the
+ * scrapers for its releases in the same click.
  */
 export function ManualScrapeAction({
   mediaItemId,
@@ -119,6 +120,8 @@ export function ManualScrapeAction({
   // The item added to the library from here, until the page has caught up
   const [addedItemId, setAddedItemId] = useState<string>();
   const [filesStep, setFilesStep] = useState<FilesStep>();
+  // Whether the scrape under way is the item's first, for its message
+  const isFirstScrape = useRef(false);
 
   const itemId = mediaItemId ?? addedItemId;
   const mapsFiles = mediaType !== "movie";
@@ -173,10 +176,10 @@ export function ManualScrapeAction({
 
   const rescrape = useAction(rescrapeReleases, {
     async onSuccess({ data: { newCount } }) {
-      const isFirstScrape = releases.data?.manualScrapeReleases.length === 0;
+      const isFirst = isFirstScrape.current;
 
-      toast.success(isFirstScrape ? "Scrape finished" : "Re-scrape finished", {
-        description: describeScrape(newCount, isFirstScrape),
+      toast.success(isFirst ? "Scrape finished" : "Re-scrape finished", {
+        description: describeScrape(newCount, isFirst),
       });
 
       await releases.refetch();
@@ -223,6 +226,13 @@ export function ManualScrapeAction({
     }
   };
 
+  /** Asks the scrapers for the item's releases */
+  const scrape = (id: string, isFirst: boolean) => {
+    isFirstScrape.current = isFirst;
+
+    rescrape.execute({ mediaItemId: id });
+  };
+
   /** The item's ID, adding the item to the library first if it isn't there. */
   const getItemId = async () => {
     if (itemId !== undefined) {
@@ -251,6 +261,25 @@ export function ManualScrapeAction({
     // oxlint-disable-next-line no-underscore-dangle
     magnetForFiles.result.validationErrors?.magnet?._errors?.[0];
 
+  // An item that isn't in the library has no releases yet: one click adds
+  // it and asks the scrapers for them
+  const isNotInLibrary = itemId === undefined;
+
+  /** Shows the item's releases, adding and scraping it first if it isn't in the library */
+  const showReleases = async () => {
+    const id = await getItemId();
+
+    if (id === undefined) {
+      return;
+    }
+
+    setIsListShown(true);
+
+    if (isNotInLibrary) {
+      scrape(id, true);
+    }
+  };
+
   let content = (
     <Button
       type="button"
@@ -258,15 +287,20 @@ export function ManualScrapeAction({
       className="justify-self-start"
       disabled={isBusy}
       onClick={() => {
-        void getItemId().then((id) => {
-          if (id !== undefined) {
-            setIsListShown(true);
-          }
-        });
+        void showReleases();
       }}
     >
-      <List />
-      Show releases
+      {isNotInLibrary ? (
+        <>
+          <RefreshCw />
+          Scrape
+        </>
+      ) : (
+        <>
+          <List />
+          Show releases
+        </>
+      )}
     </Button>
   );
 
@@ -323,7 +357,7 @@ export function ManualScrapeAction({
           unblacklist.execute({ infoHash });
         }}
         onRescrape={() => {
-          rescrape.execute({ mediaItemId: itemId });
+          scrape(itemId, releaseList.length === 0);
         }}
       />
     );
@@ -380,7 +414,7 @@ export function ManualScrapeAction({
           <DialogTitle>Manual scrape for &quot;{title}&quot;</DialogTitle>
           <DialogDescription>
             {itemId === undefined
-              ? `Paste a magnet link, or show the releases the scrapers find and select one. "${title}" isn't in your library yet: doing either adds it, paused, so Riven won't look for it on its own.`
+              ? `Paste a magnet link, or scrape for releases and select one. "${title}" isn't in your library yet: doing either adds it, paused, so Riven won't look for it on its own.`
               : "Paste a magnet link, or show the releases Riven has found and select one. It replaces the files the item has, and stops whatever Riven is doing for it."}
           </DialogDescription>
         </DialogHeader>
