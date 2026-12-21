@@ -51,9 +51,29 @@ const channelsHandlers = [
   ...defaultHandlers.filter(({ field }) => field === "channels"),
 ].map(matchChannelsAfterYear);
 
-const nonChannelsDefaultHandlers = defaultHandlers.filter(
-  ({ field }) => field !== "channels",
-);
+/**
+ * HDR10+ as some groups write it, which the default handlers miss: "HDR10P",
+ * or "HDR10 Plus" with a separator ("HDR10.Plus").
+ */
+const hdr10PlusHandler: Handler = {
+  field: "hdr",
+  pattern: /\bHDR10(?:P|[ ._-]?Plus)\b/iu,
+  transform: transforms.toValueSet("HDR10+"),
+  remove: true,
+  keepMatching: true,
+};
+
+/**
+ * The default handlers, with HDR10+'s other spellings checked just before the
+ * default HDR10+ handler, so the HDR values keep their usual order ("DV" first).
+ */
+const nonChannelsDefaultHandlers = defaultHandlers
+  .filter(({ field }) => field !== "channels")
+  .flatMap((handler) =>
+    handler.field === "hdr" && handler.pattern?.test("HDR10Plus")
+      ? [hdr10PlusHandler, handler]
+      : [handler],
+  );
 
 const parser = new Parser()
   .addHandlers(adultHandlers)
