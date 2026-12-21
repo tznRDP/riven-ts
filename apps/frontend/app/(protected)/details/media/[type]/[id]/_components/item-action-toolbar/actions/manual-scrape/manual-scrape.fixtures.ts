@@ -98,3 +98,75 @@ export const manualScrapeReleases = [
   blacklistedRelease,
   uncachedRelease,
 ];
+
+const friendsFile = (name: string, size: number) => ({
+  __typename: "ManualScrapeFile" as const,
+  path: `/Friends.S08.1080p.BluRay.x264-ROVERS/${name}`,
+  name,
+  size,
+});
+
+/**
+ * Friends season 8 from a BluRay pack, as Riven maps it: the double episode
+ * goes to episodes 22 and 23, and the extras aren't placed.
+ */
+export const seasonFiles = {
+  __typename: "ManualScrapeFiles" as const,
+  isCached: true,
+  files: [
+    {
+      ...friendsFile(
+        "Friends.S08E21.1080p.BluRay.x264-ROVERS.mkv",
+        1_610_612_736,
+      ),
+      seasonNumber: 8,
+      episodeNumbers: [21],
+    },
+    {
+      ...friendsFile(
+        "Friends.S08E22-E23.1080p.BluRay.x264-ROVERS.mkv",
+        3_328_599_654,
+      ),
+      seasonNumber: 8,
+      episodeNumbers: [22, 23],
+    },
+    {
+      ...friendsFile(
+        "Friends.S08E24.1080p.BluRay.x264-ROVERS.mkv",
+        1_664_299_827,
+      ),
+      seasonNumber: 8,
+      episodeNumbers: [24],
+    },
+    {
+      ...friendsFile(
+        "Friends.S08.Gag.Reel.1080p.BluRay.x264-ROVERS.mkv",
+        524_288_000,
+      ),
+      seasonNumber: null,
+      episodeNumbers: [],
+    },
+  ],
+  episodes: [21, 22, 23, 24].map((number) => ({
+    __typename: "ManualScrapeEpisode" as const,
+    seasonNumber: 8,
+    number,
+    title: `Episode ${number.toString()}`,
+  })),
+};
+
+/** The BluRay pack of Friends season 8 that the files above come from. */
+export const seasonRelease = createRelease(
+  "4b7e2c9a1d3f5e6087a9b1c2d3e4f5a6b7c8d9e0",
+  {
+    rawTitle: "Friends.S08.1080p.BluRay.x264-ROVERS",
+    resolution: "1080p",
+    quality: "BluRay",
+    codec: "x264",
+    group: "ROVERS",
+  },
+  {
+    size: seasonFiles.files.reduce((total, { size }) => total + size, 0),
+    rank: 3150,
+  },
+);

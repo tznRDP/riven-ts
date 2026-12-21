@@ -6,10 +6,12 @@ import { preview } from "#.storybook/preview.tsx";
 import { api } from "#mocks/graphql.ts";
 
 import { addForManualScrape } from "./_actions/add-for-manual-scrape.action.ts";
+import { addMagnetRelease } from "./_actions/add-magnet-release.action.ts";
 import { rescrapeReleases } from "./_actions/rescrape-releases.action.ts";
 import { startManualScrapeFromMagnet } from "./_actions/start-manual-scrape-from-magnet.action.ts";
 import { startManualScrape } from "./_actions/start-manual-scrape.action.ts";
 import { unblacklistRelease } from "./_actions/unblacklist-release.action.ts";
+import { GET_MANUAL_SCRAPE_FILES } from "./_queries/get-manual-scrape-files.query.ts";
 import { GET_MANUAL_SCRAPE_RELEASES } from "./_queries/get-manual-scrape-releases.query.ts";
 import { ManualScrapeAction } from "./manual-scrape-action.tsx";
 import {
@@ -18,6 +20,8 @@ import {
   currentRelease,
   manualScrapeReleases,
   rescrapedRelease,
+  seasonFiles,
+  seasonRelease,
 } from "./manual-scrape.fixtures.ts";
 
 const nameOf = ({ stream }: typeof currentRelease) =>
@@ -25,8 +29,23 @@ const nameOf = ({ stream }: typeof currentRelease) =>
 
 const magnet = `magnet:?xt=urn:btih:${"ab".repeat(20)}&dn=Batman.Begins.2005.1080p.WEB-DL`;
 
+/** A magnet link for the season pack whose files are in `seasonFiles` */
+const seasonMagnet = `magnet:?xt=urn:btih:${"ab".repeat(20)}&dn=${nameOf(seasonRelease)}`;
+
 /** The season added to the library for a manual scrape, in the stories of one that wasn't there */
 const addedItemId = "8a4e1c2d-0b7f-4e3a-9c61-5d2f7b8e9a01";
+
+/**
+ * Waits for the window to fade in: until it has, nothing in it counts as
+ * visible
+ */
+async function waitForWindow(canvasElement: HTMLElement) {
+  await waitFor(async () =>
+    expect(
+      within(canvasElement.ownerDocument.body).getByRole("dialog"),
+    ).toBeVisible(),
+  );
+}
 
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / ManualScrapeAction",
@@ -34,6 +53,7 @@ const meta = preview.meta({
   args: {
     mediaItemId: "3f0c2b9e-6a41-4d6b-9a57-2f1d8c7e5b10",
     title: "Batman Begins",
+    mediaType: "movie",
   },
   beforeEach({ msw }) {
     // The list is loaded again after an unblacklisting or a re-scrape, which
@@ -71,6 +91,9 @@ const meta = preview.meta({
     mocked(addForManualScrape).mockResolvedValue({
       data: { mediaItemId: addedItemId },
     });
+    mocked(addMagnetRelease).mockResolvedValue({
+      data: { infoHash: "ab".repeat(20) },
+    });
   },
 });
 
@@ -89,6 +112,7 @@ export const Open = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
+    await waitForWindow(canvasElement);
 
     await within(canvasElement.ownerDocument.body).findByRole("button", {
       name: "Show releases",
@@ -137,6 +161,7 @@ export const ReleasesShown = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
+    await waitForWindow(canvasElement);
     await userEvent.click(
       await body.findByRole("button", { name: "Show releases" }),
     );
@@ -253,6 +278,7 @@ export const MagnetRefused = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
+    await waitForWindow(canvasElement);
     await userEvent.type(
       await body.findByRole("textbox", { name: "Magnet link" }),
       "magnet:?dn=Batman+Begins",
@@ -311,6 +337,7 @@ export const Loading = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
+    await waitForWindow(canvasElement);
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole("button", {
         name: "Show releases",
@@ -346,6 +373,7 @@ export const LoadError = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
+    await waitForWindow(canvasElement);
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole("button", {
         name: "Show releases",
@@ -372,14 +400,19 @@ export const NotInLibrary = meta.story({
   name: "Not in library",
   args: {
     mediaItemId: undefined,
-    addToLibrary: { type: "show", tvdbId: "355774", seasonNumber: 2 },
-    title: "Sweet Home: Season 2",
+    addToLibrary: { type: "show", tvdbId: "79168", seasonNumber: 8 },
+    title: "Friends: Season 8",
+    mediaType: "season",
   },
   beforeEach({ msw }) {
-    // An item that was just added hasn't been scraped
+    // An item that was just added hasn't been scraped, and the files are
+    // those of the season pack in `seasonMagnet`
     msw.use(
       api.query(GET_MANUAL_SCRAPE_RELEASES, () =>
         HttpResponse.json({ data: { manualScrapeReleases: [] } }),
+      ),
+      api.query(GET_MANUAL_SCRAPE_FILES, () =>
+        HttpResponse.json({ data: { manualScrapeFiles: seasonFiles } }),
       ),
     );
   },
@@ -387,6 +420,7 @@ export const NotInLibrary = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
+    await waitForWindow(canvasElement);
 
     await within(canvasElement.ownerDocument.body).findByRole("button", {
       name: "Show releases",
@@ -399,11 +433,14 @@ NotInLibrary.test(
   async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
 
-    await expect(
-      body.getByText(
-        /isn't in your library yet: doing either adds it, paused/u,
-      ),
-    ).toBeVisible();
+    // The window fades in
+    await waitFor(async () =>
+      expect(
+        body.getByText(
+          /isn't in your library yet: doing either adds it, paused/u,
+        ),
+      ).toBeVisible(),
+    );
     await expect(mocked(addForManualScrape)).not.toHaveBeenCalled();
   },
 );
@@ -427,13 +464,13 @@ NotInLibrary.test(
 );
 
 NotInLibrary.test(
-  "Adds it, paused, then uses the magnet link",
+  "Adds it, paused, then adds the magnet link's release for its files",
   async ({ args, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
 
     await userEvent.type(
       body.getByRole("textbox", { name: "Magnet link" }),
-      magnet,
+      seasonMagnet,
     );
     await userEvent.click(body.getByRole("button", { name: "Use magnet" }));
 
@@ -441,12 +478,15 @@ NotInLibrary.test(
     await expect(mocked(addForManualScrape)).toHaveBeenCalledWith(
       args.addToLibrary,
     );
-    await waitFor(async () =>
-      expect(mocked(startManualScrapeFromMagnet)).toHaveBeenCalledWith({
-        mediaItemId: addedItemId,
-        magnet,
-      }),
-    );
+    await expect(
+      await body.findByRole("region", { name: "Files" }),
+    ).toBeVisible();
+    await expect(mocked(addMagnetRelease)).toHaveBeenCalledOnce();
+    await expect(mocked(addMagnetRelease)).toHaveBeenCalledWith({
+      mediaItemId: addedItemId,
+      magnet: seasonMagnet,
+    });
+    await expect(mocked(startManualScrapeFromMagnet)).not.toHaveBeenCalled();
   },
 );
 
@@ -470,6 +510,7 @@ export const Adding = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
+    await waitForWindow(canvasElement);
     await userEvent.click(
       await body.findByRole("button", { name: "Show releases" }),
     );
@@ -481,11 +522,12 @@ Adding.test(
   async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body);
 
-    await expect(
-      await body.findByText(
-        'Adding "Sweet Home: Season 2" to your library, paused…',
-      ),
-    ).toBeVisible();
+    // The window fades in
+    await waitFor(async () =>
+      expect(
+        body.getByText('Adding "Friends: Season 8" to your library, paused…'),
+      ).toBeVisible(),
+    );
     await expect(
       body.getByRole("button", { name: "Use magnet" }),
     ).toBeDisabled();
@@ -506,6 +548,7 @@ export const AddRefused = meta.story({
     await userEvent.click(
       canvas.getByRole("button", { name: "Manual Scrape" }),
     );
+    await waitForWindow(canvasElement);
     await userEvent.click(
       await body.findByRole("button", { name: "Show releases" }),
     );
@@ -516,12 +559,152 @@ AddRefused.test("Says why, and stays as it was", async ({ canvasElement }) => {
   const body = within(canvasElement.ownerDocument.body);
 
   await expect(
-    await body.findByText(
-      'Couldn\'t add "Sweet Home: Season 2" to your library',
-    ),
+    await body.findByText('Couldn\'t add "Friends: Season 8" to your library'),
   ).toBeVisible();
   await expect(body.getByText("It's already in the library")).toBeVisible();
   await expect(
     body.getByRole("button", { name: "Show releases" }),
   ).toBeVisible();
 });
+
+/**
+ * A season's release, selected: its files are shown, mapped to episodes the
+ * way Riven would, to check before it's downloaded.
+ */
+export const SeasonFiles = meta.story({
+  name: "Season files",
+  args: { title: "Friends: Season 8", mediaType: "season" },
+  beforeEach({ msw }) {
+    // The season's release, a BluRay pack, and Riven's files for it
+    msw.use(
+      api.query(GET_MANUAL_SCRAPE_RELEASES, () =>
+        HttpResponse.json({ data: { manualScrapeReleases: [seasonRelease] } }),
+      ),
+      api.query(GET_MANUAL_SCRAPE_FILES, () =>
+        HttpResponse.json({ data: { manualScrapeFiles: seasonFiles } }),
+      ),
+    );
+  },
+  async play({ canvas, canvasElement, userEvent }) {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+    await waitForWindow(canvasElement);
+    await userEvent.click(
+      await body.findByRole("button", { name: "Show releases" }),
+    );
+    await userEvent.click(
+      await body.findByRole("button", {
+        name: "Select",
+        description: nameOf(seasonRelease),
+      }),
+    );
+
+    await body.findByRole("button", { name: "Accept" });
+  },
+});
+
+SeasonFiles.test(
+  "Shows the release's files in place of the list, without downloading it",
+  async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await expect(body.getByRole("region", { name: "Files" })).toBeVisible();
+    await expect(body.getByText(nameOf(seasonRelease))).toBeVisible();
+    await expect(
+      body.queryByRole("textbox", { name: "Magnet link" }),
+    ).not.toBeInTheDocument();
+    await expect(mocked(startManualScrape)).not.toHaveBeenCalled();
+  },
+);
+
+SeasonFiles.test(
+  "Downloads the release with its files as accepted",
+  async ({ args, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(body.getByRole("button", { name: "Accept" }));
+
+    await expect(mocked(startManualScrape)).toHaveBeenCalledOnce();
+    await expect(mocked(startManualScrape)).toHaveBeenCalledWith({
+      mediaItemId: args.mediaItemId,
+      infoHash: seasonRelease.stream.infoHash,
+      files: seasonFiles.files
+        .filter(({ seasonNumber }) => seasonNumber !== null)
+        .map(({ path, seasonNumber, episodeNumbers }) => ({
+          path,
+          seasonNumber,
+          episodeNumbers,
+        })),
+    });
+    await waitFor(async () =>
+      expect(body.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+  },
+);
+
+SeasonFiles.test(
+  "Goes back to the releases on Cancel",
+  async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(body.getByRole("button", { name: "Cancel" }));
+
+    await expect(
+      await body.findByRole("button", {
+        name: "Select",
+        description: nameOf(seasonRelease),
+      }),
+    ).toBeVisible();
+    await expect(
+      body.queryByRole("region", { name: "Files" }),
+    ).not.toBeInTheDocument();
+    await expect(mocked(startManualScrape)).not.toHaveBeenCalled();
+  },
+);
+
+/** A season's magnet link: its release's files are shown before it's downloaded. */
+export const SeasonMagnet = meta.story({
+  name: "Season magnet",
+  args: { title: "Friends: Season 8", mediaType: "season" },
+  beforeEach({ msw }) {
+    // Riven's files for the release: Friends season 8, from a BluRay pack
+    msw.use(
+      api.query(GET_MANUAL_SCRAPE_FILES, () =>
+        HttpResponse.json({ data: { manualScrapeFiles: seasonFiles } }),
+      ),
+    );
+  },
+  async play({ canvas, canvasElement, userEvent }) {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Manual Scrape" }),
+    );
+    await waitForWindow(canvasElement);
+    await userEvent.type(
+      await body.findByRole("textbox", { name: "Magnet link" }),
+      seasonMagnet,
+    );
+    await userEvent.click(body.getByRole("button", { name: "Use magnet" }));
+
+    await body.findByRole("button", { name: "Accept" });
+  },
+});
+
+SeasonMagnet.test(
+  "Adds the link's release, and shows its files under the name it gives",
+  async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await expect(mocked(addMagnetRelease)).toHaveBeenCalledOnce();
+    await expect(mocked(addMagnetRelease)).toHaveBeenCalledWith({
+      mediaItemId: args.mediaItemId,
+      magnet: seasonMagnet,
+    });
+    await expect(body.getByText(nameOf(seasonRelease))).toBeVisible();
+    await expect(mocked(startManualScrapeFromMagnet)).not.toHaveBeenCalled();
+  },
+);
