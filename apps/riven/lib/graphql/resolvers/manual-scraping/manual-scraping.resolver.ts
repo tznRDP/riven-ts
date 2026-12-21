@@ -20,6 +20,7 @@ import { RequestItemInput } from "#graphql/resolvers/item-request/inputs/request
 import { clearDeduplicationJob } from "#message-queue/utilities/clear-deduplication-job.ts";
 
 import { StartManualScrapeInput } from "./inputs/start-manual-scrape.input.ts";
+import { ManualScrapeFiles } from "./types/manual-scrape-files.type.ts";
 import { ManualScrapeRelease } from "./types/manual-scrape-release.type.ts";
 
 import type { ApolloServerContext } from "#graphql/context.ts";
@@ -229,13 +230,59 @@ export class ManualScrapingResolver {
   }
 
   @RequirePermissions(mediaItemActionPermissions.manualScrape)
+  @Query(() => ManualScrapeFiles, {
+    description:
+      "A release's video files, mapped to episodes the way Riven would, for a manual scrape of a show, a season or an episode. The files come from a downloader's cache, so nothing is downloaded, and an uncached release has none.",
+  })
+  public async manualScrapeFiles(
+    @Arg("mediaItemId", () => ID) mediaItemId: UUID,
+    @Arg("infoHash", () => ID) rawInfoHash: string,
+    @CoreContext() { services: { mediaItemService } }: CoreContext,
+    @Ctx() { plugins }: ApolloServerContext,
+  ): Promise<ManualScrapeFiles> {
+    const infoHash = toInfoHash(rawInfoHash);
+    const item = await mediaItemService.getMediaItemById(mediaItemId);
+    const itemEpisodes = await mediaItemService.getManualScrapeEpisodes(
+      item.id,
+    );
+    const episodes = itemEpisodes.map((episode) => ({
+      seasonNumber: episode.season.getProperty("number"),
+      number: episode.number,
+      absoluteNumber: episode.absoluteNumber,
+      title: episode.title,
+    }));
+
+    const [{ checkCachedReleases }, { proposeFileMapping }] = await Promise.all(
+      [
+        import("./utilities/check-cached-releases.ts"),
+        import("./utilities/propose-file-mapping.ts"),
+      ],
+    );
+
+    const cachedFiles = await checkCachedReleases([infoHash], plugins, item.id);
+    const files = cachedFiles?.get(infoHash);
+
+    let isCached: boolean | null = null;
+
+    if (cachedFiles) {
+      isCached = files !== undefined;
+    }
+
+    return {
+      isCached,
+      files: files ? proposeFileMapping(files, episodes) : [],
+      episodes,
+    };
+  }
+
+  @RequirePermissions(mediaItemActionPermissions.manualScrape)
   @Mutation(() => Boolean, {
     description:
       "Downloads a release picked by hand for a media item, whether Riven would pick it or not. It replaces the files the item has for the episodes it covers, and takes the release off the blacklist. Anything Riven is already doing for the item is stopped.",
   })
   public async startManualScrape(
     @Arg("input", () => StartManualScrapeInput)
-    { mediaItemId, infoHash: rawInfoHash }: StartManualScrapeInput,
+    { mediaItemId, infoHash: rawInfoHash, files }: StartManualScrapeInput,
     @CoreContext() {
       services: { mediaItemService, streamService },
     }: CoreContext,
@@ -245,6 +292,15 @@ export class ManualScrapingResolver {
     const item = await mediaItemService.getMediaItemById(mediaItemId);
 
     assert.ok(item.isRequested, `${item.fullTitle} hasn't been requested`);
+
+    if (files) {
+      assert.ok(item.type !== "movie", "A movie's files aren't mapped by hand");
+      assert.ok(
+        files.length > 0 &&
+          files.every(({ episodeNumbers }) => episodeNumbers.length > 0),
+        "Every file mapped by hand needs an episode",
+      );
+    }
 
     const stream = await streamService.prepareManualScrape(item.id, infoHash);
 
@@ -261,11 +317,24 @@ export class ManualScrapingResolver {
       step: "download",
       isRootItem: mediaItemService.rootItemTypes.has(item.type),
       fanOut: false,
-      manualScrape: { infoHash },
+      manualScrape: {
+        infoHash,
+        ...(files && {
+          files: files.map(({ path, seasonNumber, episodeNumbers }) => ({
+            path,
+            seasonNumber,
+            episodeNumbers,
+          })),
+        }),
+      },
     });
 
+    const mappedByHand = files
+      ? `, with ${files.length.toString()} file(s) mapped by hand`
+      : "";
+
     logger.info(
-      `Manual scrape: getting ${chalk.bold(stream.parsedData.rawTitle)} (${infoHash}) for ${chalk.bold(item.fullTitle)}`,
+      `Manual scrape: getting ${chalk.bold(stream.parsedData.rawTitle)} (${infoHash}) for ${chalk.bold(item.fullTitle)}${mappedByHand}`,
     );
 
     return true;

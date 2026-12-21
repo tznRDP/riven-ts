@@ -137,7 +137,7 @@ export async function attemptProviderDownload(
       pluginDownloadResult.data.files,
       false,
       parent,
-      manualScrape?.attemptId,
+      manualScrape,
     );
 
     await job.log(`${infoHash}: Downloaded files are valid`);

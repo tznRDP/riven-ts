@@ -196,6 +196,40 @@ export class MediaItemService extends BaseService {
     });
   }
 
+  /**
+   * The episodes a manual scrape of an item can give files to: an episode
+   * itself, a season's episodes, or the episodes of a show's requested
+   * seasons. Each comes with its season, in order.
+   *
+   * @throws {TypeError} If the item is a movie
+   */
+  @EnsureRequestContext()
+  public async getManualScrapeEpisodes(id: UUID) {
+    const item = await this.em.getRepository(MediaItem).findOneOrFail(id);
+    const repository = this.em.getRepository(Episode);
+    const options = {
+      populate: ["season"],
+      orderBy: { season: { number: "asc" }, number: "asc" },
+    } as const;
+
+    if (item instanceof Episode) {
+      return repository.find({ id: item.id }, options);
+    }
+
+    if (item instanceof Season) {
+      return repository.find({ season: item }, options);
+    }
+
+    if (item instanceof Show) {
+      return repository.find(
+        { show: item, season: { isRequested: true } },
+        options,
+      );
+    }
+
+    throw new TypeError(`${item.fullTitle} has no episodes`);
+  }
+
   @EnsureRequestContext()
   public async getEpisodeByShowTvdbId(
     showTvdbId: string,

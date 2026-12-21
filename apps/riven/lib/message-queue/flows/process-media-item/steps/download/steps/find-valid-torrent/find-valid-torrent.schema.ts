@@ -20,6 +20,18 @@ export const MatchedFile = DebridFile.extend({
 
 export type MatchedFile = z.infer<typeof MatchedFile>;
 
+/**
+ * A file of a release picked by hand, with the episodes it goes to, as they
+ * were mapped in Manual Scrape's Files step.
+ */
+export const ManualMappedFile = z.object({
+  path: z.string().min(1),
+  seasonNumber: z.int().nonnegative(),
+  episodeNumbers: z.array(z.int().nonnegative()).min(1),
+});
+
+export type ManualMappedFile = z.infer<typeof ManualMappedFile>;
+
 export const ValidTorrent = z.object({
   torrentId: z.string().min(1),
   infoHash: z.hash("sha1"),
@@ -50,6 +62,8 @@ export const FindValidTorrentFlow = createFlowSchema(
            * afresh instead of reusing those of earlier attempts.
            */
           attemptId: z.string().min(1),
+          /** The files mapped by hand, which are used instead of matching them */
+          files: z.array(ManualMappedFile).min(1).optional(),
         })
         .optional(),
     }),

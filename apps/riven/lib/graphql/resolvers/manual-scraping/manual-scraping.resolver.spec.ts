@@ -16,11 +16,15 @@ import { enqueueProcessItemRequest } from "#message-queue/flows/process-item-req
 import { createQueue } from "#message-queue/utilities/create-queue.ts";
 import { runSingleJob } from "#message-queue/utilities/run-single-job.ts";
 
+import { checkCachedReleases } from "./utilities/check-cached-releases.ts";
+
 import type { MovieIndexData } from "#database/services/indexer/utilities/persist-movie-indexer-data.ts";
 import type { ShowIndexData } from "#database/services/indexer/utilities/persist-show-indexer-data.ts";
 import type {
   ManualScrapingResolverSpecAddMagnetReleaseMutation,
   ManualScrapingResolverSpecAddMagnetReleaseMutationVariables,
+  ManualScrapingResolverSpecGetFilesQuery,
+  ManualScrapingResolverSpecGetFilesQueryVariables,
   ManualScrapingResolverSpecGetReleasesQuery,
   ManualScrapingResolverSpecGetReleasesQueryVariables,
   ManualScrapingResolverSpecRequestItemForManualScrapeMutation,
@@ -114,6 +118,30 @@ const START_MANUAL_SCRAPE: TypedDocumentNode<
   }
 `;
 
+const GET_FILES: TypedDocumentNode<
+  ManualScrapingResolverSpecGetFilesQuery,
+  ManualScrapingResolverSpecGetFilesQueryVariables
+> = gql`
+  query ManualScrapingResolverSpecGetFiles($mediaItemId: ID!, $infoHash: ID!) {
+    manualScrapeFiles(mediaItemId: $mediaItemId, infoHash: $infoHash) {
+      isCached
+      files {
+        path
+        name
+        size
+        seasonNumber
+        episodeNumbers
+      }
+      episodes {
+        seasonNumber
+        number
+        absoluteNumber
+        title
+      }
+    }
+  }
+`;
+
 const ADD_MAGNET_RELEASE: TypedDocumentNode<
   ManualScrapingResolverSpecAddMagnetReleaseMutation,
   ManualScrapingResolverSpecAddMagnetReleaseMutationVariables
@@ -155,9 +183,6 @@ it("lists an item's releases: the current one first, then cached, then the rest,
   });
 
   await em.flush();
-
-  const { checkCachedReleases } =
-    await import("./utilities/check-cached-releases.ts");
 
   vi.mocked(checkCachedReleases).mockResolvedValueOnce(
     new Map<string, DebridFile[]>([
@@ -433,6 +458,220 @@ it("starts a manual scrape: the release comes off the blacklist and the item's j
       manualScrape: { infoHash: pickedStream.infoHash },
     },
   ]);
+});
+
+it("gets a season's release with its files mapped by hand", async ({
+  gqlContext,
+  gqlServer,
+  indexedShowContext: {
+    seasons: [season],
+  },
+  stream,
+}) => {
+  expect.assert(season);
+
+  const queue = createQueue("process-media-item");
+  const files = [
+    {
+      path: "/Show.S01/Show.S01E01-E02.mkv",
+      seasonNumber: season.number,
+      episodeNumbers: [1, 2],
+    },
+  ];
+
+  const { body } = await gqlServer.executeOperation<
+    ManualScrapingResolverSpecStartManualScrapeMutation,
+    ManualScrapingResolverSpecStartManualScrapeMutationVariables
+  >(
+    {
+      query: START_MANUAL_SCRAPE,
+      variables: {
+        input: { mediaItemId: season.id, infoHash: stream.infoHash, files },
+      },
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+
+  const jobs = await queue.getJobs();
+
+  expect(jobs.map(({ data }) => data)).toMatchObject([
+    {
+      step: "download",
+      mediaItem: { id: season.id },
+      manualScrape: { infoHash: stream.infoHash, files },
+    },
+  ]);
+});
+
+it("refuses files mapped by hand for a movie, or a file without an episode", async ({
+  gqlContext,
+  gqlServer,
+  indexedMovieContext: { indexedMovie },
+  indexedShowContext: {
+    seasons: [season],
+  },
+  stream,
+}) => {
+  expect.assert(season);
+
+  const cases: [
+    string,
+    { path: string; seasonNumber: number; episodeNumbers: number[] }[],
+    string,
+  ][] = [
+    [
+      indexedMovie.id,
+      [{ path: "/Movie.mkv", seasonNumber: 1, episodeNumbers: [1] }],
+      "A movie's files aren't mapped by hand",
+    ],
+    [
+      season.id,
+      [{ path: "/Show.S01E01.mkv", seasonNumber: 1, episodeNumbers: [] }],
+      "Every file mapped by hand needs an episode",
+    ],
+  ];
+
+  for (const [mediaItemId, files, message] of cases) {
+    const { body } = await gqlServer.executeOperation<
+      ManualScrapingResolverSpecStartManualScrapeMutation,
+      ManualScrapingResolverSpecStartManualScrapeMutationVariables
+    >(
+      {
+        query: START_MANUAL_SCRAPE,
+        variables: {
+          input: {
+            mediaItemId,
+            infoHash: stream.infoHash,
+            files,
+          },
+        },
+      },
+      { contextValue: gqlContext },
+    );
+
+    expect.assert(body.kind === "single");
+    expect(body.singleResult.errors?.[0]?.message).toBe(message);
+  }
+});
+
+it("maps a cached release's video files to a season's episodes", async ({
+  gqlContext,
+  gqlServer,
+  indexedShowContext: {
+    seasons: [season],
+  },
+  stream,
+}) => {
+  expect.assert(season);
+
+  const [first, second] = season.episodes;
+
+  expect.assert(first && second);
+
+  vi.mocked(checkCachedReleases).mockResolvedValueOnce(
+    new Map([
+      [
+        stream.infoHash,
+        [
+          {
+            name: "Show.S01E01-E02.mkv",
+            path: "/Show.S01/Show.S01E01-E02.mkv",
+            size: 3_000_000_000,
+          },
+          { name: "Show.S01.nfo", path: "/Show.S01/Show.S01.nfo", size: 2000 },
+        ],
+      ],
+    ]),
+  );
+
+  const { body } = await gqlServer.executeOperation<
+    ManualScrapingResolverSpecGetFilesQuery,
+    ManualScrapingResolverSpecGetFilesQueryVariables
+  >(
+    {
+      query: GET_FILES,
+      variables: { mediaItemId: season.id, infoHash: stream.infoHash },
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  // GraphQL's objects have no prototype, which toStrictEqual counts
+  expect(body.singleResult.data?.manualScrapeFiles).toEqual({
+    isCached: true,
+    files: [
+      {
+        path: "/Show.S01/Show.S01E01-E02.mkv",
+        name: "Show.S01E01-E02.mkv",
+        size: 3_000_000_000,
+        seasonNumber: season.number,
+        episodeNumbers: [first.number, second.number],
+      },
+    ],
+    episodes: season.episodes.map((episode) => ({
+      seasonNumber: season.number,
+      number: episode.number,
+      absoluteNumber: episode.absoluteNumber,
+      title: episode.title,
+    })),
+  });
+});
+
+it.for([
+  { name: "isn't cached", cachedFiles: new Map(), isCached: false },
+  { name: "can't be checked", cachedFiles: null, isCached: null },
+] as const)(
+  "has no files for a release that $name",
+  async (
+    { cachedFiles, isCached },
+    { gqlContext, gqlServer, season, stream },
+  ) => {
+    vi.mocked(checkCachedReleases).mockResolvedValueOnce(cachedFiles);
+
+    const { body } = await gqlServer.executeOperation<
+      ManualScrapingResolverSpecGetFilesQuery,
+      ManualScrapingResolverSpecGetFilesQueryVariables
+    >(
+      {
+        query: GET_FILES,
+        variables: { mediaItemId: season.id, infoHash: stream.infoHash },
+      },
+      { contextValue: gqlContext },
+    );
+
+    expect.assert(body.kind === "single");
+    expect(body.singleResult.data?.manualScrapeFiles).toMatchObject({
+      isCached,
+      files: [],
+    });
+  },
+);
+
+it("has no files to map for a movie", async ({
+  gqlContext,
+  gqlServer,
+  indexedMovieContext: { indexedMovie },
+  stream,
+}) => {
+  const { body } = await gqlServer.executeOperation<
+    ManualScrapingResolverSpecGetFilesQuery,
+    ManualScrapingResolverSpecGetFilesQueryVariables
+  >(
+    {
+      query: GET_FILES,
+      variables: { mediaItemId: indexedMovie.id, infoHash: stream.infoHash },
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors?.[0]?.message).toBe(
+    `${indexedMovie.fullTitle} has no episodes`,
+  );
 });
 
 it("refuses a manual scrape for an item that hasn't been requested", async ({

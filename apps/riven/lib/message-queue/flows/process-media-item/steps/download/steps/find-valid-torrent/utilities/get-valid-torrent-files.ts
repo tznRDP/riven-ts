@@ -2,6 +2,9 @@ import { enqueueValidateTorrentFiles } from "#message-queue/sandboxed-jobs/jobs/
 import { InvalidTorrentError } from "#message-queue/sandboxed-jobs/jobs/validate-torrent-files/utilities/validate-torrent-files.ts";
 import { runSingleJob } from "#message-queue/utilities/run-single-job.ts";
 
+import { matchManualFiles } from "./match-manual-files.ts";
+
+import type { FindValidTorrentFlow } from "#message-queue/flows/process-media-item/steps/download/steps/find-valid-torrent/find-valid-torrent.schema.ts";
 import type { MediaItem } from "@repo/util-plugin-sdk/dto/entities";
 import type { DebridFile } from "@repo/util-plugin-sdk/schemas/torrents/debrid-file";
 import type { ParentOptions } from "bullmq";
@@ -12,16 +15,26 @@ export async function getValidTorrentFiles(
   files: DebridFile[],
   isCachedFiles: boolean,
   parent: ParentOptions,
-  /** Set for a release picked by hand, which gets lighter checks */
-  manualScrapeAttemptId?: string,
+  /**
+   * Set for a release picked by hand, which gets lighter checks, and whose
+   * files are used as they were mapped by hand, if they were
+   */
+  manualScrape?: Pick<
+    NonNullable<FindValidTorrentFlow["input"]["manualScrape"]>,
+    "attemptId" | "files"
+  >,
 ) {
+  if (manualScrape?.files) {
+    return matchManualFiles(item, files, manualScrape.files, isCachedFiles);
+  }
+
   const validateTorrentFilesNode = await enqueueValidateTorrentFiles({
     parent,
     infoHash,
     files,
     mediaItemId: item.id,
     isCacheCheck: isCachedFiles,
-    ...(manualScrapeAttemptId !== undefined && { manualScrapeAttemptId }),
+    ...(manualScrape && { manualScrapeAttemptId: manualScrape.attemptId }),
   });
 
   const result = await runSingleJob(validateTorrentFilesNode.job);
