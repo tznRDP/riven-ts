@@ -13,7 +13,10 @@ import { scrapeItemProcessorSchema } from "./scrape-item.schema.ts";
 import type { ParsedData } from "@repo/util-rank-torrent-name";
 
 export const scrapeItemProcessor = scrapeItemProcessorSchema.implementAsync(
-  async ({ job }, { sendEvent, services: { scraperService } }) => {
+  async (
+    { job },
+    { sendEvent, services: { scraperService, streamService } },
+  ) => {
     const children = filterChildrenValues(
       await job.getChildrenValues(),
       "scrape-item.parse-scrape-results",
@@ -30,6 +33,10 @@ export const scrapeItemProcessor = scrapeItemProcessorSchema.implementAsync(
         job.data.id,
         parsedResults,
       );
+
+      if (item.state === "failed" || error) {
+        await streamService.settleReleaseReplacements(item.id, null);
+      }
 
       if (item.state === "failed") {
         throw new UnrecoverableError(
