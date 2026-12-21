@@ -19,6 +19,8 @@ export const ParseScrapeResultsSandboxedJob = createSandboxedJobSchema(
     output: z.object({
       id: UUID,
       results: z.record(z.hash("sha1"), z.custom<ParsedData>()),
+      /** How many releases the scrapers found, before the ones that don't fit the item were left out */
+      foundCount: z.int().nonnegative().default(0),
     }),
     input: z.object({
       id: UUID,

@@ -96,7 +96,7 @@ it("gives an episode picked on its own the release's only video file, whatever i
   const [result] = proposeFileMapping(
     [
       file("Some.Release.1080p/release.mkv"),
-      file("Some.Release.1080p/release.nfo", 2_000),
+      file("Some.Release.1080p/release.nfo", 2000),
     ],
     episodes(2, [5], 17),
   );
@@ -113,7 +113,7 @@ it("leaves out files that aren't videos", () => {
     [
       file("Show.S02E01.mkv"),
       file("Show.S02E01.srt", 40_000),
-      file("Show.S02.nfo", 2_000),
+      file("Show.S02.nfo", 2000),
     ],
     episodes(2, [1, 2], 13),
   );

@@ -24,8 +24,8 @@ import {
   seasonRelease,
 } from "./manual-scrape.fixtures.ts";
 
-const nameOf = ({ stream }: typeof currentRelease) =>
-  String(stream.parsedData["rawTitle"]);
+const nameOf = ({ parsedData }: typeof currentRelease) =>
+  String(parsedData["rawTitle"]);
 
 const magnet = `magnet:?xt=urn:btih:${"ab".repeat(20)}&dn=Batman.Begins.2005.1080p.WEB-DL`;
 
@@ -87,7 +87,9 @@ const meta = preview.meta({
       data: { infoHash: "ab".repeat(20) },
     });
     mocked(unblacklistRelease).mockResolvedValue({ data: { success: true } });
-    mocked(rescrapeReleases).mockResolvedValue({ data: { newCount: 1 } });
+    mocked(rescrapeReleases).mockResolvedValue({
+      data: { foundCount: 3, fittingCount: 2, newCount: 1 },
+    });
     mocked(addForManualScrape).mockResolvedValue({
       data: { mediaItemId: addedItemId },
     });
@@ -413,7 +415,9 @@ export const NotInLibrary = meta.story({
     mocked(rescrapeReleases).mockImplementation(() => {
       isScraped = true;
 
-      return Promise.resolve({ data: { newCount: 1 } });
+      return Promise.resolve({
+        data: { foundCount: 1, fittingCount: 1, newCount: 1 },
+      });
     });
 
     msw.use(
@@ -473,6 +477,28 @@ NotInLibrary.test(
     });
     await expect(await body.findByText(nameOf(seasonRelease))).toBeVisible();
     await expect(body.getByRole("button", { name: "Re-scrape" })).toBeVisible();
+  },
+);
+
+NotInLibrary.test(
+  "Says when the scrapers found releases, but none of the whole season",
+  async ({ canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    mocked(rescrapeReleases).mockResolvedValueOnce({
+      data: { foundCount: 34, fittingCount: 0, newCount: 0 },
+    });
+
+    await userEvent.click(body.getByRole("button", { name: "Scrape" }));
+
+    await expect(
+      await body.findByText(
+        "The scrapers found 34 releases, but none of the whole season. An episode's Manual Scrape finds its own.",
+      ),
+    ).toBeVisible();
+    await expect(
+      await body.findByText("Riven hasn't found any releases for this yet"),
+    ).toBeVisible();
   },
 );
 
@@ -587,7 +613,7 @@ export const FirstScrape = meta.story({
     mocked(rescrapeReleases).mockImplementation(async () => {
       await delay("infinite");
 
-      return { data: { newCount: 0 } };
+      return { data: { foundCount: 0, fittingCount: 0, newCount: 0 } };
     });
 
     msw.use(

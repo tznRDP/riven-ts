@@ -64,11 +64,15 @@ it("asks every scraper for the item's releases, under a job that parses what the
   vi.mocked(runSingleJob).mockResolvedValueOnce({
     id: scrapedMovie.id,
     results: { [infoHash]: parsedData },
+    foundCount: 4,
   });
 
   await expect(
     scrapeReleases(scrapedMovie, scraperPlugins),
-  ).resolves.toStrictEqual({ [infoHash]: parsedData });
+  ).resolves.toStrictEqual({
+    results: { [infoHash]: parsedData },
+    foundCount: 4,
+  });
 
   const node = getFirstAddedFlowJob();
 
@@ -100,9 +104,10 @@ it("returns nothing when the scrapers find nothing", async ({
   vi.mocked(runSingleJob).mockResolvedValueOnce({
     id: scrapedMovie.id,
     results: {},
+    foundCount: 0,
   });
 
   await expect(
     scrapeReleases(scrapedMovie, scraperPlugins),
-  ).resolves.toStrictEqual({});
+  ).resolves.toStrictEqual({ results: {}, foundCount: 0 });
 });

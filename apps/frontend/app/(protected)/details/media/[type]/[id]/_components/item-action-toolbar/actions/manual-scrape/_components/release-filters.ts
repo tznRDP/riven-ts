@@ -31,7 +31,7 @@ export function isShownByDefault({
  * its name, tags, group or info hash, in any order. A blank search matches.
  */
 export function matchesSearch(
-  { stream: { infoHash, parsedData } }: ManualScrapeRelease,
+  { stream: { infoHash }, parsedData }: ManualScrapeRelease,
   search: string,
 ) {
   const searchWords = toWords(search);

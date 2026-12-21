@@ -14,8 +14,9 @@ const inputSchema = z.object({
 });
 
 /**
- * Asks the scrapers for an item's releases again, and returns how many of
- * the ones they found Riven didn't have.
+ * Asks the scrapers for an item's releases again, and returns how many they
+ * found, how many of those fit the item, and how many of those Riven didn't
+ * have.
  */
 export const rescrapeReleases = permissionActionClient
   .metadata({ permissions: { item: ["scrape"] } })
@@ -30,5 +31,7 @@ export const rescrapeReleases = permissionActionClient
       throw new Error("Failed to re-scrape the releases");
     }
 
-    return { newCount: data.rescrapeReleases };
+    const { foundCount, fittingCount, newCount } = data.rescrapeReleases;
+
+    return { foundCount, fittingCount, newCount };
   });

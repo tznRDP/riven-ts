@@ -1,4 +1,5 @@
 import { RequirePermissions } from "@repo/util-plugin-sdk";
+import { parse } from "@repo/util-rank-torrent-name/parser";
 
 import chalk from "chalk";
 import assert from "node:assert";
@@ -20,10 +21,12 @@ import { RequestItemInput } from "#graphql/resolvers/item-request/inputs/request
 import { clearDeduplicationJob } from "#message-queue/utilities/clear-deduplication-job.ts";
 
 import { StartManualScrapeInput } from "./inputs/start-manual-scrape.input.ts";
+import { ManualRescrapeResult } from "./types/manual-rescrape-result.type.ts";
 import { ManualScrapeFiles } from "./types/manual-scrape-files.type.ts";
 import { ManualScrapeRelease } from "./types/manual-scrape-release.type.ts";
 
 import type { ApolloServerContext } from "#graphql/context.ts";
+import type { Stream } from "@repo/util-plugin-sdk/dto/entities";
 import type { UUID } from "node:crypto";
 
 /**
@@ -43,6 +46,19 @@ function toInfoHash(value: string) {
   );
 
   return infoHash;
+}
+
+/**
+ * What Riven reads from a release's name now, so a change to how names are
+ * read shows on releases found before it. What it read when it found the
+ * release, if the name can't be read now.
+ */
+function readReleaseName({ parsedData }: Stream) {
+  try {
+    return parse(parsedData.rawTitle);
+  } catch {
+    return parsedData;
+  }
 }
 
 @Authorized()
@@ -78,6 +94,7 @@ export class ManualScrapingResolver {
 
       return {
         stream,
+        parsedData: readReleaseName(stream),
         isCurrent: stream.infoHash === activeInfoHash,
         isBlacklisted: blacklistedInfoHashes.has(stream.infoHash),
         isCached: cachedFiles ? files !== undefined : null,
@@ -202,9 +219,9 @@ export class ManualScrapingResolver {
   }
 
   @RequirePermissions(mediaItemActionPermissions.manualScrape)
-  @Mutation(() => Int, {
+  @Mutation(() => ManualRescrapeResult, {
     description:
-      "Asks the scrapers for a media item's releases again, now, and saves the ones Riven didn't have. Returns how many were new. The item's state and Riven's own scraping stay as they were.",
+      "Asks the scrapers for a media item's releases again, now, and saves the ones that fit it that Riven didn't have. The item's state and Riven's own scraping stay as they were.",
   })
   public async rescrapeReleases(
     @Arg("mediaItemId", () => ID) mediaItemId: UUID,
@@ -219,14 +236,19 @@ export class ManualScrapingResolver {
 
     // Loaded when needed, as the queue connects to Redis when it's loaded
     const { scrapeReleases } = await import("./utilities/scrape-releases.ts");
-    const results = await scrapeReleases(item, plugins);
+    const { results, foundCount } = await scrapeReleases(item, plugins);
+    const fittingCount = Object.keys(results).length;
     const newCount = await scraperService.addScrapedReleases(item.id, results);
 
     logger.info(
-      `Manual scrape: re-scraped ${chalk.bold(item.fullTitle)}, and ${newCount.toString()} of the ${Object.keys(results).length.toString()} releases found were new`,
+      `Manual scrape: re-scraped ${chalk.bold(item.fullTitle)}. The scrapers found ${foundCount.toString()} releases, ${fittingCount.toString()} of them fit it, and ${newCount.toString()} of those were new`,
     );
 
-    return newCount;
+    return {
+      foundCount,
+      fittingCount,
+      newCount,
+    } satisfies ManualRescrapeResult;
   }
 
   @RequirePermissions(mediaItemActionPermissions.manualScrape)

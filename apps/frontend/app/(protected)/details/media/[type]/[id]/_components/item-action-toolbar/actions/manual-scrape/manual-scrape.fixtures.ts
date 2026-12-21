@@ -6,7 +6,8 @@ const createRelease = (
   details: Partial<Omit<ManualScrapeRelease, "__typename" | "stream">> = {},
 ): ManualScrapeRelease => ({
   __typename: "ManualScrapeRelease",
-  stream: { __typename: "Stream", infoHash, parsedData },
+  stream: { __typename: "Stream", infoHash },
+  parsedData,
   isCurrent: false,
   isBlacklisted: false,
   isCached: true,

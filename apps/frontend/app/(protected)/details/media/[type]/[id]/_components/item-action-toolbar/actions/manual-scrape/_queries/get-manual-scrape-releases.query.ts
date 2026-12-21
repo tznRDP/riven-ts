@@ -14,8 +14,8 @@ export const GET_MANUAL_SCRAPE_RELEASES: TypedDocumentNode<
     manualScrapeReleases(mediaItemId: $mediaItemId) {
       stream {
         infoHash
-        parsedData
       }
+      parsedData
       isCurrent
       isBlacklisted
       isCached
