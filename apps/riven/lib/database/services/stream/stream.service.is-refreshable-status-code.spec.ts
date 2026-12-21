@@ -11,7 +11,8 @@ it.for([
   [StatusCodes.GATEWAY_TIMEOUT, true],
   [StatusCodes.TOO_MANY_REQUESTS, false],
   [StatusCodes.UNAVAILABLE_FOR_LEGAL_REASONS, false],
-  [StatusCodes.NOT_FOUND, false],
+  [StatusCodes.NOT_FOUND, true],
+  [StatusCodes.GONE, true],
   [StatusCodes.BAD_REQUEST, false],
 ] as const)(
   "returns %s for %s status code",

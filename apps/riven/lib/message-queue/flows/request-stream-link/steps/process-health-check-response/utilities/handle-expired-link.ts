@@ -10,9 +10,9 @@ export async function handleExpiredLink(
   { job, mediaEntry, streamService }: StepContext,
   nextStep: ReturnType<typeof getHealthCheckNextStep>,
 ) {
-  if (nextStep === "blacklist-stream") {
+  if (nextStep === "dead-link") {
     logger.warn(
-      `Stream URL for ${chalk.bold(mediaEntry.mediaItem.$.fullTitle)} failed to refresh after ${MAX_HEALTH_CHECK_ATTEMPTS.toString()} attempts; blacklisting the stream.`,
+      `Stream URL for ${chalk.bold(mediaEntry.mediaItem.$.fullTitle)} failed to refresh after ${MAX_HEALTH_CHECK_ATTEMPTS.toString()} attempts; treating the link as dead.`,
     );
 
     return;
