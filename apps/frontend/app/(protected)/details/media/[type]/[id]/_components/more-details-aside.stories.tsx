@@ -81,6 +81,20 @@ Movie.test(
   },
 );
 
+// TMDB gives 0 for a revenue it doesn't know
+export const UnknownRevenue = Movie.extend({
+  args: { revenue: 0 },
+});
+
+UnknownRevenue.test(
+  "Leaves the revenue out, with no stray 0 in its place",
+  async ({ canvas }) => {
+    await expect(canvas.getByText("Budget")).toBeVisible();
+    await expect(canvas.queryByText("Revenue")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("0")).not.toBeInTheDocument();
+  },
+);
+
 // A movie in a TMDB collection gets a link to it at the top
 export const MovieInACollection = Movie.extend({
   args: {
