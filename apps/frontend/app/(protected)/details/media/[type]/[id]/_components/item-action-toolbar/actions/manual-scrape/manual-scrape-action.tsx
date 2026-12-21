@@ -3,7 +3,7 @@
 import { useQuery } from "@apollo/client/react";
 import { List, Loader2, Search } from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "#components/_ui/button.tsx";
@@ -15,24 +15,24 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "#components/_ui/dialog.tsx";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "#components/_ui/input-group.tsx";
 import { Skeleton } from "#components/_ui/skeleton.tsx";
 import { ErrorDisplay } from "#components/error-display/error-display.tsx";
 
+import { releaseName } from "../../../source-file/release-tags.ts";
 import { addForManualScrape } from "./_actions/add-for-manual-scrape.action.ts";
+import { addMagnetRelease } from "./_actions/add-magnet-release.action.ts";
 import { rescrapeReleases } from "./_actions/rescrape-releases.action.ts";
 import { startManualScrapeFromMagnet } from "./_actions/start-manual-scrape-from-magnet.action.ts";
 import { startManualScrape } from "./_actions/start-manual-scrape.action.ts";
 import { unblacklistRelease } from "./_actions/unblacklist-release.action.ts";
+import { MagnetForm } from "./_components/magnet-form.tsx";
+import { ManualScrapeFilesStep } from "./_components/manual-scrape-files-step.tsx";
 import { ManualScrapeReleases } from "./_components/manual-scrape-releases.tsx";
 import { GET_MANUAL_SCRAPE_RELEASES } from "./_queries/get-manual-scrape-releases.query.ts";
 
 import type { AddForManualScrapeInput } from "./_actions/add-for-manual-scrape.action.ts";
+import type { MappedFile } from "./_components/file-mapping.ts";
+import type { GetManualScrapeReleasesQuery } from "./_queries/get-manual-scrape-releases.query.typegen";
 
 export interface ManualScrapeActionProps {
   /** The ID of the media item to scrape by hand, once it's in the library. */
@@ -44,6 +44,45 @@ export interface ManualScrapeActionProps {
   addToLibrary?: AddForManualScrapeInput | undefined;
   /** The item's title, for the dialog's heading and messages. */
   title: string;
+  /**
+   * What the item is. A show's, a season's or an episode's release has its
+   * files checked in a Files step before it's downloaded.
+   */
+  mediaType: "movie" | "show" | "season" | "episode";
+}
+
+/** A release whose files are shown, to map them to episodes before it's downloaded */
+interface FilesStep {
+  infoHash: string;
+  name: string;
+}
+
+/** Clears the error of each action that failed, as the input it failed on changed */
+function resetIfErrored(
+  ...actions: { hasErrored: boolean; reset: () => void }[]
+) {
+  for (const action of actions) {
+    if (action.hasErrored) {
+      action.reset();
+    }
+  }
+}
+
+/** A release's name, for the Files step's heading */
+function findReleaseName(
+  releases: GetManualScrapeReleasesQuery["manualScrapeReleases"],
+  infoHash: string,
+) {
+  const release = releases.find(({ stream }) => stream.infoHash === infoHash);
+
+  return releaseName(release?.stream.parsedData) ?? infoHash;
+}
+
+/** The name a magnet link gives its release, if it gives one */
+function magnetName(magnet: string) {
+  const [, query = ""] = magnet.split("?");
+
+  return new URLSearchParams(query).get("dn");
 }
 
 /** What a scrape found, for its message. */
@@ -71,6 +110,7 @@ export function ManualScrapeAction({
   mediaItemId,
   addToLibrary,
   title,
+  mediaType,
 }: ManualScrapeActionProps) {
   const [isOpen, setIsOpen] = useState(false);
   // Nothing is asked of Riven, or the downloader, until the releases are wanted
@@ -78,9 +118,10 @@ export function ManualScrapeAction({
   const [magnet, setMagnet] = useState("");
   // The item added to the library from here, until the page has caught up
   const [addedItemId, setAddedItemId] = useState<string>();
-  const magnetErrorId = useId();
+  const [filesStep, setFilesStep] = useState<FilesStep>();
 
   const itemId = mediaItemId ?? addedItemId;
+  const mapsFiles = mediaType !== "movie";
 
   const releases = useQuery(GET_MANUAL_SCRAPE_RELEASES, {
     variables: { mediaItemId: itemId ?? "" },
@@ -91,6 +132,7 @@ export function ManualScrapeAction({
   const onStarted = () => {
     setIsOpen(false);
     setIsListShown(false);
+    setFilesStep(undefined);
     setMagnet("");
 
     toast.success("Manual scrape started", {
@@ -154,6 +196,33 @@ export function ManualScrapeAction({
     },
   });
 
+  // A show's, a season's or an episode's magnet link is added first, so its
+  // files can be checked before it's downloaded
+  const magnetForFiles = useAction(addMagnetRelease, {
+    onSuccess({ data: { infoHash }, input }) {
+      setFilesStep({ infoHash, name: magnetName(input.magnet) ?? infoHash });
+    },
+    onError({ error }) {
+      if (!error.validationErrors) {
+        toast.error("Couldn't use the magnet link");
+      }
+    },
+  });
+
+  // A show's, a season's or an episode's files are checked first
+  const submitMagnet = mapsFiles ? magnetForFiles.execute : fromMagnet.execute;
+
+  /** Downloads a release, with its files mapped by hand if they were */
+  const startRelease = (infoHash: string, mappedFiles?: MappedFile[]) => {
+    if (itemId !== undefined) {
+      pick.execute({
+        mediaItemId: itemId,
+        infoHash,
+        ...(mappedFiles && { files: mappedFiles }),
+      });
+    }
+  };
+
   /** The item's ID, adding the item to the library first if it isn't there. */
   const getItemId = async () => {
     if (itemId !== undefined) {
@@ -173,10 +242,14 @@ export function ManualScrapeAction({
     add.isExecuting ||
     pick.isExecuting ||
     unblacklist.isExecuting ||
-    fromMagnet.isExecuting;
-  // `_errors` is next-safe-action's key for a field's messages
-  // oxlint-disable-next-line no-underscore-dangle
-  const magnetError = fromMagnet.result.validationErrors?.magnet?._errors?.[0];
+    fromMagnet.isExecuting ||
+    magnetForFiles.isExecuting;
+  const magnetError =
+    // `_errors` is next-safe-action's key for a field's messages
+    // oxlint-disable-next-line no-underscore-dangle
+    fromMagnet.result.validationErrors?.magnet?._errors?.[0] ??
+    // oxlint-disable-next-line no-underscore-dangle
+    magnetForFiles.result.validationErrors?.magnet?._errors?.[0];
 
   let content = (
     <Button
@@ -225,9 +298,11 @@ export function ManualScrapeAction({
       />
     );
   } else if (isListShown && releases.data && itemId !== undefined) {
+    const releaseList = releases.data.manualScrapeReleases;
+
     content = (
       <ManualScrapeReleases
-        releases={releases.data.manualScrapeReleases}
+        releases={releaseList}
         pickingInfoHash={pick.isExecuting ? pick.input.infoHash : undefined}
         unblacklistingInfoHash={
           unblacklist.isExecuting ? unblacklist.input.infoHash : undefined
@@ -235,13 +310,42 @@ export function ManualScrapeAction({
         isBusy={isBusy}
         isRescraping={rescrape.isExecuting}
         onPick={(infoHash) => {
-          pick.execute({ mediaItemId: itemId, infoHash });
+          if (mapsFiles) {
+            setFilesStep({
+              infoHash,
+              name: findReleaseName(releaseList, infoHash),
+            });
+          } else {
+            startRelease(infoHash);
+          }
         }}
         onUnblacklist={(infoHash) => {
           unblacklist.execute({ infoHash });
         }}
         onRescrape={() => {
           rescrape.execute({ mediaItemId: itemId });
+        }}
+      />
+    );
+  }
+
+  if (filesStep && itemId !== undefined) {
+    content = (
+      <ManualScrapeFilesStep
+        key={filesStep.infoHash}
+        mediaItemId={itemId}
+        infoHash={filesStep.infoHash}
+        releaseName={filesStep.name}
+        title={title}
+        isStarting={pick.isExecuting}
+        onAccept={(mappedFiles) => {
+          startRelease(filesStep.infoHash, mappedFiles);
+        }}
+        onSelectAnyway={() => {
+          startRelease(filesStep.infoHash);
+        }}
+        onCancel={() => {
+          setFilesStep(undefined);
         }}
       />
     );
@@ -256,6 +360,7 @@ export function ManualScrapeAction({
         // Opening it again starts without the list, so it isn't asked for again
         if (!open) {
           setIsListShown(false);
+          setFilesStep(undefined);
         }
       }}
     >
@@ -279,50 +384,26 @@ export function ManualScrapeAction({
               : "Paste a magnet link, or show the releases Riven has found and select one. It replaces the files the item has, and stops whatever Riven is doing for it."}
           </DialogDescription>
         </DialogHeader>
-        <form
-          className="flex flex-col gap-1.5"
-          onSubmit={(event) => {
-            event.preventDefault();
-
-            void getItemId().then((id) => {
-              if (id !== undefined) {
-                fromMagnet.execute({ mediaItemId: id, magnet });
-              }
-            });
-          }}
-        >
-          <InputGroup>
-            <InputGroupInput
-              aria-label="Magnet link"
-              aria-invalid={magnetError !== undefined}
-              aria-describedby={magnetError ? magnetErrorId : undefined}
-              placeholder="magnet:?xt=urn:btih:… or an info hash"
-              value={magnet}
-              onChange={(event) => {
-                setMagnet(event.target.value);
-
-                if (fromMagnet.hasErrored) {
-                  fromMagnet.reset();
+        {/* The Files step takes the whole window */}
+        {!filesStep && (
+          <MagnetForm
+            magnet={magnet}
+            error={magnetError}
+            isDisabled={isBusy}
+            isSubmitting={fromMagnet.isExecuting || magnetForFiles.isExecuting}
+            onMagnetChange={(value) => {
+              setMagnet(value);
+              resetIfErrored(fromMagnet, magnetForFiles);
+            }}
+            onSubmit={() => {
+              void getItemId().then((id) => {
+                if (id !== undefined) {
+                  submitMagnet({ mediaItemId: id, magnet });
                 }
-              }}
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                type="submit"
-                variant="secondary"
-                disabled={isBusy || magnet.trim().length === 0}
-              >
-                {fromMagnet.isExecuting && <Loader2 className="animate-spin" />}
-                Use magnet
-              </InputGroupButton>
-            </InputGroupAddon>
-          </InputGroup>
-          {magnetError && (
-            <p id={magnetErrorId} className="text-xs text-destructive">
-              {magnetError}
-            </p>
-          )}
-        </form>
+              });
+            }}
+          />
+        )}
         {content}
       </DialogContent>
     </Dialog>

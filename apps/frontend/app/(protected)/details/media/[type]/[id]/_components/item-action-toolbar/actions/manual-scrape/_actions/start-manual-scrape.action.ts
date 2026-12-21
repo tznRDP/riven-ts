@@ -12,16 +12,30 @@ import { START_MANUAL_SCRAPE } from "../_mutations/start-manual-scrape.mutation.
 const inputSchema = z.object({
   mediaItemId: UUID,
   infoHash: z.hash("sha1"),
+  /** For a show, a season or an episode: the files as mapped in the Files step */
+  files: z
+    .array(
+      z.object({
+        path: z.string().min(1),
+        seasonNumber: z.int().nonnegative(),
+        episodeNumbers: z.array(z.int().nonnegative()).min(1),
+      }),
+    )
+    .min(1)
+    .optional(),
 });
 
-/** Downloads a release Riven already has for an item, picked by hand. */
+/**
+ * Downloads a release Riven already has for an item, picked by hand, with its
+ * files mapped to episodes by hand, if they were.
+ */
 export const startManualScrape = permissionActionClient
   .metadata({ permissions: { item: ["scrape"] } })
   .inputSchema(inputSchema)
-  .action(async ({ parsedInput: input }) => {
+  .action(async ({ parsedInput: { mediaItemId, infoHash, files } }) => {
     const { data } = await getClient().mutate({
       mutation: START_MANUAL_SCRAPE,
-      variables: { input },
+      variables: { input: { mediaItemId, infoHash, ...(files && { files }) } },
     });
 
     if (!data?.startManualScrape) {

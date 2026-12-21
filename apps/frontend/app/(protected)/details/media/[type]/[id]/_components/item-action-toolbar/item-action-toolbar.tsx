@@ -146,6 +146,7 @@ export async function ItemActionToolbar({
                       }
                 }
                 title={fullTitle}
+                mediaType={mediaType}
               />
             )}
         </div>
