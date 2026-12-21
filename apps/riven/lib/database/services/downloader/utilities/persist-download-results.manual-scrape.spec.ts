@@ -3,6 +3,8 @@ import {
   MediaEntry,
   MediaItem,
   Movie,
+  Season,
+  Stream,
   SubtitleEntry,
 } from "@repo/util-plugin-sdk/dto/entities";
 import { MediaItemDownloadErrorIncorrectState } from "@repo/util-plugin-sdk/schemas/events/media-item.download.incorrect-state.event";
@@ -12,7 +14,10 @@ import { expect } from "vitest";
 
 import { it } from "#__tests__/test-context.ts";
 
+import type { Services } from "#database/database.ts";
 import type { MatchedFile } from "#message-queue/flows/process-media-item/steps/download/steps/find-valid-torrent/find-valid-torrent.schema.ts";
+import type { EntityManager } from "@mikro-orm/core";
+import type { Show } from "@repo/util-plugin-sdk/dto/entities";
 import type { UUID } from "node:crypto";
 
 function createMatchedFile(name: string, matchedMediaItemId: UUID) {
@@ -216,4 +221,161 @@ it("replaces the files of the episodes a season pack picked by hand covers, what
   expect(
     episodes.map(({ activeStream }) => activeStream?.unwrap().infoHash),
   ).toStrictEqual([pickedStream.infoHash, pickedStream.infoHash]);
+});
+
+async function getState(em: EntityManager, id: UUID) {
+  const { state } = await em.fork().findOneOrFail(MediaItem, id);
+
+  return state;
+}
+
+/**
+ * A show added for a manual scrape, so paused, with only its first
+ * `requestedSeasons` seasons requested, and a pack for its first season that a
+ * scrape of that season found. Returns the pack and its files.
+ */
+async function seedPausedShowWithSeasonPack({
+  em,
+  show,
+  seasons,
+  requestedSeasons,
+  services: { mediaItemService },
+  createStream,
+}: {
+  em: EntityManager;
+  show: Show;
+  seasons: Season[];
+  requestedSeasons: number;
+  services: Services;
+  createStream: () => Promise<Stream>;
+}) {
+  const unrequestedSeasons = seasons.slice(requestedSeasons);
+  const unrequestedIds = [
+    ...unrequestedSeasons,
+    ...unrequestedSeasons.flatMap((season) => season.episodes.getItems()),
+  ].map(({ id }) => id);
+
+  if (unrequestedIds.length > 0) {
+    await em.nativeUpdate(
+      MediaItem,
+      { id: { $in: unrequestedIds } },
+      { isRequested: false },
+    );
+  }
+
+  await mediaItemService.pauseIndexedItem(show.id);
+
+  const [firstSeason] = seasons;
+
+  expect.assert(firstSeason);
+
+  const pack = await createStream();
+  const fork = em.fork();
+  const season = await fork.findOneOrFail(Season, firstSeason.id, {
+    populate: ["episodes"],
+  });
+
+  season.streams.add(await fork.findOneOrFail(Stream, pack.infoHash));
+
+  await fork.flush();
+
+  const files = season.episodes
+    .getItems()
+    .map((episode) =>
+      createMatchedFile(
+        `Show.S01E${episode.number.toString()}.mkv`,
+        episode.id,
+      ),
+    );
+
+  return { season, pack, files };
+}
+
+it("completes a season picked by hand on a paused show, which stays paused while another requested season is", async ({
+  em,
+  factories: { streamFactory },
+  indexedShowContext: { indexedShow, seasons },
+  services,
+}) => {
+  const { season, pack, files } = await seedPausedShowWithSeasonPack({
+    em,
+    show: indexedShow,
+    seasons,
+    requestedSeasons: 2,
+    services,
+    createStream: async () => streamFactory.createOne(),
+  });
+
+  await services.downloaderService.downloadItem(
+    season.id,
+    { torrentId: "1", infoHash: pack.infoHash, provider: null, files },
+    "@repo/plugin-test",
+    true,
+  );
+
+  await expect(getState(em, season.id)).resolves.toBe("completed");
+  await expect(getState(em, indexedShow.id)).resolves.toBe("paused");
+
+  for (const { matchedMediaItemId } of files) {
+    await expect(getState(em, matchedMediaItemId)).resolves.toBe("completed");
+  }
+});
+
+it("makes a paused show a normal show once none of its requested seasons is paused", async ({
+  em,
+  factories: { streamFactory },
+  indexedShowContext: { indexedShow, seasons },
+  services,
+}) => {
+  const { season, pack, files } = await seedPausedShowWithSeasonPack({
+    em,
+    show: indexedShow,
+    seasons,
+    requestedSeasons: 1,
+    services,
+    createStream: async () => streamFactory.createOne(),
+  });
+
+  await services.downloaderService.downloadItem(
+    season.id,
+    { torrentId: "1", infoHash: pack.infoHash, provider: null, files },
+    "@repo/plugin-test",
+    true,
+  );
+
+  await expect(getState(em, indexedShow.id)).resolves.toBe("completed");
+});
+
+it("hands a paused show back to Riven once its last paused season is resumed", async ({
+  em,
+  factories: { streamFactory },
+  indexedShowContext: { indexedShow, seasons },
+  services,
+}) => {
+  const { season, pack, files } = await seedPausedShowWithSeasonPack({
+    em,
+    show: indexedShow,
+    seasons,
+    requestedSeasons: 2,
+    services,
+    createStream: async () => streamFactory.createOne(),
+  });
+
+  await services.downloaderService.downloadItem(
+    season.id,
+    { torrentId: "1", infoHash: pack.infoHash, provider: null, files },
+    "@repo/plugin-test",
+    true,
+  );
+
+  const [, secondSeason] = seasons;
+
+  expect.assert(secondSeason);
+
+  await services.mediaItemService.resumeMediaItem(secondSeason.id);
+
+  await expect(getState(em, secondSeason.id)).resolves.toBe("indexed");
+  await expect(getState(em, indexedShow.id)).resolves.toBe(
+    "partially_completed",
+  );
 });

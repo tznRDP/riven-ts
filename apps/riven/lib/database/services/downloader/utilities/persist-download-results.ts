@@ -25,8 +25,10 @@ import type { UUID } from "node:crypto";
  * along with the episodes it covers and their seasons, as an item's state is
  * only worked out afresh when it isn't one of those.
  *
- * The cleared states are saved straight away: working out the states of a
- * season's episodes loads them, which reverts any unsaved state.
+ * The cleared states are written to the database straight away, and read
+ * back. Saved in a flush, they'd be lost: working out the season's state
+ * during that flush loads its episodes from the database, which still has
+ * them paused, so the season is paused again, and stays so.
  */
 async function clearFixedStates(
   em: EntityManager,
@@ -49,15 +51,19 @@ async function clearFixedStates(
     );
   }
 
-  for (const itemToClear of items) {
-    itemToClear.failedScrapeAttempts = 0;
+  const ids = [...new Set(items.map(({ id }) => id))];
 
-    if (itemToClear.state === "failed" || itemToClear.state === "paused") {
-      itemToClear.state = "indexed";
-    }
-  }
-
-  await em.flush();
+  await em.nativeUpdate(
+    MediaItem,
+    { id: { $in: ids } },
+    { failedScrapeAttempts: 0 },
+  );
+  await em.nativeUpdate(
+    MediaItem,
+    { id: { $in: ids }, state: { $in: ["failed", "paused"] } },
+    { state: "indexed" },
+  );
+  await em.find(MediaItem, { id: { $in: ids } }, { refresh: true });
 }
 
 export async function persistDownloadResults(
