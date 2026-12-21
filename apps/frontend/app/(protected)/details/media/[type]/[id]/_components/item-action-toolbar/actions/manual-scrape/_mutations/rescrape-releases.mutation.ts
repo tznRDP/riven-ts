@@ -11,6 +11,10 @@ export const RESCRAPE_RELEASES: TypedDocumentNode<
   RescrapeReleasesMutationVariables
 > = gql`
   mutation RescrapeReleases($mediaItemId: ID!) {
-    rescrapeReleases(mediaItemId: $mediaItemId)
+    rescrapeReleases(mediaItemId: $mediaItemId) {
+      foundCount
+      fittingCount
+      newCount
+    }
   }
 `;

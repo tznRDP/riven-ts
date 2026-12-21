@@ -49,9 +49,9 @@ vi.mock(import("./utilities/check-cached-releases.ts"), () => ({
 
 // No scraper is asked unless a test says what they find
 vi.mock(import("./utilities/scrape-releases.ts"), () => ({
-  scrapeReleases: vi.fn<() => Promise<Record<string, ParsedData>>>(async () =>
-    Promise.resolve({}),
-  ),
+  scrapeReleases: vi.fn<
+    () => Promise<{ results: Record<string, ParsedData>; foundCount: number }>
+  >(async () => Promise.resolve({ results: {}, foundCount: 0 })),
 }));
 
 // Indexing a request runs a flow of plugin jobs: a test indexes it itself
@@ -88,6 +88,7 @@ const GET_RELEASES: TypedDocumentNode<
       stream {
         infoHash
       }
+      parsedData
       isCurrent
       isBlacklisted
       isCached
@@ -103,7 +104,11 @@ const RESCRAPE_RELEASES: TypedDocumentNode<
   ManualScrapingResolverSpecRescrapeReleasesMutationVariables
 > = gql`
   mutation ManualScrapingResolverSpecRescrapeReleases($mediaItemId: ID!) {
-    rescrapeReleases(mediaItemId: $mediaItemId)
+    rescrapeReleases(mediaItemId: $mediaItemId) {
+      foundCount
+      fittingCount
+      newCount
+    }
   }
 `;
 
@@ -164,6 +169,47 @@ const UNBLACKLIST_STREAM: TypedDocumentNode<
 `;
 
 const magnetInfoHash = "c12fe1c06bba254a9dc9f519b335aa7c1367a88a";
+
+it("reads each release's name again, so what Riven reads from names now shows on releases found before", async ({
+  em,
+  gqlContext,
+  gqlServer,
+  completedMovieContext: {
+    completedMovie,
+    streams: [stream],
+  },
+}) => {
+  expect.assert(stream);
+
+  // Found before HDR10P was read as HDR10+
+  const rawTitle = "Test.Movie.2020.2160p.WEB-DL.DV.HDR10P.H265-GROUP";
+
+  await em.nativeUpdate(
+    Stream,
+    { infoHash: stream.infoHash },
+    { parsedData: { ...stream.parsedData, rawTitle, hdr: ["DV"] } },
+  );
+
+  const { body } = await gqlServer.executeOperation<
+    ManualScrapingResolverSpecGetReleasesQuery,
+    ManualScrapingResolverSpecGetReleasesQueryVariables
+  >(
+    { query: GET_RELEASES, variables: { mediaItemId: completedMovie.id } },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+
+  const release = body.singleResult.data?.manualScrapeReleases.find(
+    (item) => item.stream.infoHash === stream.infoHash,
+  );
+
+  expect(release?.parsedData).toMatchObject({
+    rawTitle,
+    hdr: ["DV", "HDR10+"],
+  });
+});
 
 it("lists an item's releases: the current one first, then cached, then the rest, with the blacklisted ones marked", async ({
   em,
@@ -318,9 +364,13 @@ it("re-scrapes an item, saving the releases it didn't have and leaving its state
   const { scrapeReleases } = await import("./utilities/scrape-releases.ts");
   const { parse } = await import("@repo/util-rank-torrent-name/parser");
 
+  // A third release the scrapers found didn't fit the movie
   vi.mocked(scrapeReleases).mockResolvedValueOnce({
-    [existingStream.infoHash]: existingStream.parsedData,
-    [magnetInfoHash]: parse("Test.Movie.2020.2160p.UHD.BluRay.REMUX-GROUP"),
+    results: {
+      [existingStream.infoHash]: existingStream.parsedData,
+      [magnetInfoHash]: parse("Test.Movie.2020.2160p.UHD.BluRay.REMUX-GROUP"),
+    },
+    foundCount: 3,
   });
 
   const { body } = await gqlServer.executeOperation<
@@ -336,7 +386,13 @@ it("re-scrapes an item, saving the releases it didn't have and leaving its state
 
   expect.assert(body.kind === "single");
   expect(body.singleResult.errors).toBeUndefined();
-  expect(body.singleResult.data?.rescrapeReleases).toBe(1);
+  expect(
+    structuredClone(body.singleResult.data?.rescrapeReleases),
+  ).toStrictEqual({
+    foundCount: 3,
+    fittingCount: 2,
+    newCount: 1,
+  });
 
   const movie = await em
     .fork()
@@ -601,7 +657,9 @@ it("maps a cached release's video files to a season's episodes", async ({
   expect.assert(body.kind === "single");
   expect(body.singleResult.errors).toBeUndefined();
   // GraphQL's objects have no prototype, which toStrictEqual counts
-  expect(body.singleResult.data?.manualScrapeFiles).toEqual({
+  expect(
+    structuredClone(body.singleResult.data?.manualScrapeFiles),
+  ).toStrictEqual({
     isCached: true,
     files: [
       {

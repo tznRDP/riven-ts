@@ -40,7 +40,8 @@ interface ReleaseRowProps extends Omit<
 
 function ReleaseRow({
   release: {
-    stream: { infoHash, parsedData },
+    stream: { infoHash },
+    parsedData,
     isCurrent,
     isBlacklisted,
     isCached,

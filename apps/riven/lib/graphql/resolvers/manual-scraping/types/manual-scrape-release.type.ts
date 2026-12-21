@@ -1,6 +1,9 @@
 import { Stream } from "@repo/util-plugin-sdk/dto/entities";
 
+import { JSONObjectResolver } from "graphql-scalars";
 import { Field, Float, Int, ObjectType } from "type-graphql";
+
+import type { ParsedData } from "@repo/util-rank-torrent-name";
 
 @ObjectType({
   description:
@@ -9,6 +12,12 @@ import { Field, Float, Int, ObjectType } from "type-graphql";
 export class ManualScrapeRelease {
   @Field(() => Stream)
   public stream!: Stream;
+
+  @Field(() => JSONObjectResolver, {
+    description:
+      "What Riven reads from the release's name now. The stream's parsed data is what it read when it found the release, so it misses any change since to how names are read.",
+  })
+  public parsedData!: ParsedData;
 
   @Field({
     description: "Whether the item's files come from this release now.",

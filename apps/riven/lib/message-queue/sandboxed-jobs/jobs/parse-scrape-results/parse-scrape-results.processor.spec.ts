@@ -43,6 +43,7 @@ it("throws an UnrecoverableError if no results are found", async ({
   expect(result).toStrictEqual({
     id: indexedMovie.id,
     results: {},
+    foundCount: 0,
   });
 });
 

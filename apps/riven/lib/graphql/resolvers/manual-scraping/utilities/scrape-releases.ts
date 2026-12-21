@@ -20,7 +20,8 @@ const SCRAPE_TIMEOUT_MS = 120_000;
  * the way Riven's scrape step does. Nothing about the item changes: saving
  * the releases is up to the caller.
  *
- * @returns The parsed releases the scrapers found, by info hash
+ * @returns The parsed releases the scrapers found that fit the item, by info
+ * hash, and how many they found in all
  */
 export async function scrapeReleases(item: MediaItem, plugins: ValidPluginMap) {
   const rivenContext = { mediaItemId: item.id };
@@ -50,9 +51,10 @@ export async function scrapeReleases(item: MediaItem, plugins: ValidPluginMap) {
     ),
   );
 
-  const { results } = ParseScrapeResultsSandboxedJob.shape.output.parse(
-    await runSingleJob(node.job, SCRAPE_TIMEOUT_MS),
-  );
+  const { results, foundCount } =
+    ParseScrapeResultsSandboxedJob.shape.output.parse(
+      await runSingleJob(node.job, SCRAPE_TIMEOUT_MS),
+    );
 
-  return results;
+  return { results, foundCount };
 }

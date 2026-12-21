@@ -28,10 +28,13 @@ export default createSandboxedJobProcessor(
       Object.assign(aggregatedResults, scrapeResult.results);
     }
 
-    if (Object.keys(aggregatedResults).length === 0) {
+    const foundCount = Object.keys(aggregatedResults).length;
+
+    if (foundCount === 0) {
       return {
         id: job.data.id,
         results: {},
+        foundCount,
       };
     }
 
@@ -59,6 +62,7 @@ export default createSandboxedJobProcessor(
     return {
       id: job.data.id,
       results: Object.fromEntries(validResults),
+      foundCount,
     };
   }),
 );

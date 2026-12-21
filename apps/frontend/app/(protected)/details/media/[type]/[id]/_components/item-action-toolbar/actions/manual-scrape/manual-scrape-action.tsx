@@ -75,7 +75,7 @@ function findReleaseName(
 ) {
   const release = releases.find(({ stream }) => stream.infoHash === infoHash);
 
-  return releaseName(release?.stream.parsedData) ?? infoHash;
+  return releaseName(release?.parsedData) ?? infoHash;
 }
 
 /** The name a magnet link gives its release, if it gives one */
@@ -85,8 +85,30 @@ function magnetName(magnet: string) {
   return new URLSearchParams(query).get("dn");
 }
 
+/** What fits a show or a season, for a scrape that found nothing that does */
+const wholeItemNames = {
+  season: "the whole season. An episode's Manual Scrape finds its own",
+  show: "the whole show or a season. A season's or an episode's Manual Scrape finds their own",
+};
+
 /** What a scrape found, for its message. */
-function describeScrape(newCount: number, isFirstScrape: boolean) {
+function describeScrape(
+  {
+    foundCount,
+    fittingCount,
+    newCount,
+  }: { foundCount: number; fittingCount: number; newCount: number },
+  isFirstScrape: boolean,
+  mediaType: "movie" | "show" | "season" | "episode",
+) {
+  if (fittingCount === 0 && foundCount > 0) {
+    const found = `The scrapers found ${foundCount.toLocaleString("en-GB")} release${foundCount === 1 ? "" : "s"}`;
+
+    return mediaType === "season" || mediaType === "show"
+      ? `${found}, but none of ${wholeItemNames[mediaType]}.`
+      : `${found}, but none matched.`;
+  }
+
   if (newCount === 0) {
     return isFirstScrape
       ? "The scrapers found nothing."
@@ -175,11 +197,11 @@ export function ManualScrapeAction({
   });
 
   const rescrape = useAction(rescrapeReleases, {
-    async onSuccess({ data: { newCount } }) {
+    async onSuccess({ data }) {
       const isFirst = isFirstScrape.current;
 
       toast.success(isFirst ? "Scrape finished" : "Re-scrape finished", {
-        description: describeScrape(newCount, isFirst),
+        description: describeScrape(data, isFirst, mediaType),
       });
 
       await releases.refetch();

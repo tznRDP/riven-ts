@@ -11,8 +11,8 @@ import {
 } from "../manual-scrape.fixtures.ts";
 import { ManualScrapeReleases } from "./manual-scrape-releases.tsx";
 
-const nameOf = ({ stream }: typeof currentRelease) =>
-  String(stream.parsedData["rawTitle"]);
+const nameOf = ({ parsedData }: typeof currentRelease) =>
+  String(parsedData["rawTitle"]);
 
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / ManualScrapeReleases",
