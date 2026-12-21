@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 
 import { it } from "#__tests__/test-context.ts";
+import { mapItemsToFiles } from "#message-queue/sandboxed-jobs/jobs/map-items-to-files/utilities/map-items-to-files.ts";
 
 import { validateTorrentFiles } from "./validate-torrent-files.ts";
 
@@ -252,6 +253,43 @@ it("returns valid matched files for a show", async ({
 
   expect(result[0].name).toBe(`${indexedShow.title}.E1.1080p.WEB-DL.mkv`);
   expect(result[0].matchedMediaItemId).toBe(episodes[0].id);
+});
+
+it("matches a season pack's double episode to each of its episodes", async ({
+  season,
+  stream,
+}) => {
+  const [first, second, ...rest] = season.episodes;
+
+  expect.assert(first && second);
+
+  const name = (episodes: string) =>
+    `Show.S${season.number.toString().padStart(2, "0")}${episodes}.1080p.BluRay.mkv`;
+  const position = (number: number) => `E${number.toString().padStart(2, "0")}`;
+  const files = [
+    `${position(first.number)}-${position(second.number)}`,
+    ...rest.map(({ number }) => position(number)),
+  ].map((episodes) => ({
+    name: name(episodes),
+    path: `/Show.S01/${name(episodes)}`,
+    size: 5_000_000_000,
+    link: "http://example.com/file.mkv",
+  }));
+
+  // One file fewer than the season has episodes, as the first is a double
+  const result = await validateTorrentFiles(
+    season.id,
+    stream.infoHash,
+    mapItemsToFiles(files),
+    false,
+  );
+
+  expect(result).toHaveLength(season.episodes.length);
+  expect(
+    result
+      .filter(({ name: fileName }) => fileName === files[0]?.name)
+      .map(({ matchedMediaItemId }) => matchedMediaItemId),
+  ).toStrictEqual([first.id, second.id]);
 });
 
 it("does not match episodes from a different season", async ({

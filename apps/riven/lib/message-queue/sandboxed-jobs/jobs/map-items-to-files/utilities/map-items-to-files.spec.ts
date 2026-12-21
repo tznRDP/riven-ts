@@ -172,3 +172,16 @@ it("returns empty result for empty input", () => {
     episodes: {},
   });
 });
+
+it("maps a double episode's file to each of its episodes", () => {
+  const file = {
+    name: "Friends.S08E22-E23.1080p.BluRay.mkv",
+    path: "/Friends.S08/Friends.S08E22-E23.1080p.BluRay.mkv",
+    size: 2048,
+  };
+
+  expect(mapItemsToFiles([file])).toStrictEqual({
+    movies: {},
+    episodes: { "8:22": file, "8:23": file },
+  });
+});

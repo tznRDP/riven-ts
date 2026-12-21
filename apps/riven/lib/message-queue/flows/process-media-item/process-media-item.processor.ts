@@ -51,7 +51,11 @@ async function enqueueDownload(
     item: await mediaItemService.getMediaItemById(mediaItem.id),
     opts: { parent },
     // The job's id is unique to the pick
-    manualScrape: { infoHash: manualScrape.infoHash, attemptId: parent.id },
+    manualScrape: {
+      infoHash: manualScrape.infoHash,
+      attemptId: parent.id,
+      ...(manualScrape.files && { files: manualScrape.files }),
+    },
   });
 }
 

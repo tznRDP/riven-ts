@@ -201,6 +201,16 @@ function getLookupKeys(item: ShowLikeValidateTorrentFilesItem) {
 }
 
 /**
+ * The episode a lookup key points at: `8:23` for season 8's episode 23, or
+ * `abs:185` for the episode numbered 185 counting from the show's start.
+ */
+function parseLookupKey(lookupKey: string) {
+  const [, episode = ""] = lookupKey.split(":");
+
+  return { episodeNumber: Number(episode) };
+}
+
+/**
  * Validates that a file corresponds to the expected episode of the item.
  *
  * @returns The ID of the episode that the file matches
@@ -208,6 +218,7 @@ function getLookupKeys(item: ShowLikeValidateTorrentFilesItem) {
 async function getMatchedEpisodeId(
   item: ShowLikeValidateTorrentFilesItem,
   file: TorrentFile,
+  lookupKey: string,
   isManualScrape: boolean,
 ) {
   const { scraping } = getRuntimeSettings().general;
@@ -223,11 +234,20 @@ async function getMatchedEpisodeId(
     "File must have at least one episode number",
   );
 
+  // A double episode's file is found under each of its episodes, and goes
+  // to the one looked up; any other file goes to the episode it's named for
+  const { episodeNumber: lookedUpEpisode } = parseLookupKey(lookupKey);
+  const episodeNumber =
+    parseData.episodes.length > 1 &&
+    parseData.episodes.includes(lookedUpEpisode)
+      ? lookedUpEpisode
+      : parseData.episodes[0];
+
   const episodeResult = await client.query({
     query: GET_VALIDATE_TORRENT_FILES_EPISODE_QUERY,
     variables: {
       tvdbId: item.tvdbId,
-      episodeNumber: parseData.episodes[0],
+      episodeNumber,
       seasonNumber: parseData.seasons[0] ?? null,
     },
   });
@@ -304,6 +324,7 @@ async function getValidEpisodeFiles(
       const matchedEpisodeId = await getMatchedEpisodeId(
         item,
         file,
+        lookupKey,
         isManualScrape,
       );
 

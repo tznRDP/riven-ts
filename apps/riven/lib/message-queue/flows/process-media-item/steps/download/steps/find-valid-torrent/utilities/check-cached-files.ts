@@ -53,7 +53,7 @@ export async function checkCachedFiles(
       cachedFiles[infoHash],
       true,
       parent,
-      manualScrape?.attemptId,
+      manualScrape,
     );
 
     await job.log(`${infoHash}: Cached files are valid`);

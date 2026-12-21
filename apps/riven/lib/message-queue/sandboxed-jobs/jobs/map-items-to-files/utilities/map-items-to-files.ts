@@ -9,7 +9,7 @@ import { logger } from "#utilities/logger/logger.ts";
 import type { MapItemsToFilesSandboxedJob } from "#message-queue/sandboxed-jobs/jobs/map-items-to-files/map-items-to-files.schema.ts";
 import type { DebridFile } from "@repo/util-plugin-sdk/schemas/torrents/debrid-file";
 
-const VALID_FILE_EXTENSIONS = z.enum([
+export const VALID_FILE_EXTENSIONS = z.enum([
   ".mp4",
   ".mkv",
   ".avi",
@@ -43,13 +43,17 @@ export function mapItemsToFiles(items: DebridFile[]) {
       }
 
       const seasonNumber = parseData.seasons[0] ?? "abs";
-      const [episodeNumber] = parseData.episodes;
 
-      assert.ok(episodeNumber, "Episode number is required for show files");
+      assert.ok(
+        parseData.episodes[0],
+        "Episode number is required for show files",
+      );
 
-      const key = `${seasonNumber.toString()}:${episodeNumber.toString()}`;
-
-      acc.episodes[key] = file;
+      // A double episode, like S08E22-E23, is the file for each of its episodes
+      for (const episodeNumber of parseData.episodes) {
+        acc.episodes[`${seasonNumber.toString()}:${episodeNumber.toString()}`] =
+          file;
+      }
     } catch (error) {
       logger.silly(`Error mapping file ${file.name}: ${String(error)}`);
     }
