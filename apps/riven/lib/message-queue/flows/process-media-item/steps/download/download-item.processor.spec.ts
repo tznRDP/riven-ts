@@ -5,6 +5,7 @@ import { Settings } from "luxon";
 import { expect, vi } from "vitest";
 
 import { it as baseIt } from "#__tests__/test-context.ts";
+import { pubSub } from "#graphql/pubsub.ts";
 
 import { downloadItemProcessor } from "./download-item.processor.ts";
 
@@ -365,6 +366,48 @@ it("leaves the item as it was when no downloader can get a release picked by han
 
   // The error event would have Riven get the show's episodes one by one
   expect(sendEvent).not.toHaveBeenCalled();
+});
+
+it("tells the item's page to refresh once a release picked by hand is downloaded", async ({
+  createFindValidTorrentResult,
+  completedMovieContext: {
+    completedMovie,
+    streams: [, pickedStream],
+  },
+  createMockJob,
+  createMockJobChildKey,
+  mockSentryScope,
+  services,
+}) => {
+  expect.assert(pickedStream);
+
+  const publish = vi.spyOn(pubSub, "publish");
+  const job = await createMockJob({
+    id: completedMovie.id,
+    isManualScrape: true as const,
+  });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({
+    [createMockJobChildKey("download-item.find-valid-torrent")]:
+      createFindValidTorrentResult(pickedStream.infoHash, completedMovie.id),
+  });
+
+  await downloadItemProcessor(
+    { job, scope: mockSentryScope },
+    {
+      sendEvent: vi.fn<MainRunnerMachineIntake>(),
+      services,
+      plugins: new Map(),
+    },
+  );
+
+  const itemRequest = await completedMovie.itemRequest.loadOrFail();
+
+  expect(publish).toHaveBeenCalledWith(
+    "ITEM_REQUEST_CHANGED",
+    expect.stringMatching(/^(?:tmdb|tvdb|imdb):/u),
+    itemRequest.id,
+  );
 });
 
 it("replaces a completed movie's files with those of a release picked by hand", async ({
