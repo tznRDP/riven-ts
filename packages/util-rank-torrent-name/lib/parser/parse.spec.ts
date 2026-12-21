@@ -39,6 +39,20 @@ describe(parse, () => {
     expect(data.hdr?.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    [
+      "Spider-Man.Brand.New.Day.2026.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HDR10P.HEVC.HYBRID.REMUX-FraMeSToR.mkv",
+      ["DV", "HDR10+"],
+    ],
+    ["Movie.2026.2160p.BluRay.REMUX.HDR10P.HEVC-GROUP", ["HDR10+"]],
+    ["Movie.2026.2160p.WEB-DL.DV.HDR10.Plus.HEVC-GROUP", ["DV", "HDR10+"]],
+    ["Movie 2026 2160p WEB-DL HDR10 Plus HEVC-GROUP", ["HDR10+"]],
+    ["Movie.2026.2160p.WEB-DL.DV.HDR10+.HEVC-GROUP", ["DV", "HDR10+"]],
+    ["Movie.2026.2160p.WEB-DL.HDR10.HEVC-GROUP", ["HDR"]],
+  ])("should read HDR10+ in %s", (title, hdr) => {
+    expect(parse(title).hdr).toStrictEqual(hdr);
+  });
+
   it("should detect WEB-DL quality", () => {
     const data = parse("Movie.2024.1080p.WEB-DL.DD5.1.H264-GROUP");
 

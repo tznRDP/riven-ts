@@ -16,7 +16,11 @@ import type { HTMLAttributes } from "react";
 export function RecentlyAdded({
   className,
 }: Pick<HTMLAttributes<HTMLDivElement>, "className">) {
-  const { data } = useQuery(GET_RECENTLY_ADDED);
+  // Asks Riven again each time the row shows, as the copy kept from an earlier
+  // visit misses what was added since
+  const { data } = useQuery(GET_RECENTLY_ADDED, {
+    fetchPolicy: "cache-and-network",
+  });
 
   if (!data?.recentlyAdded.length) {
     return null;

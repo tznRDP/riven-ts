@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import {
   airDateRows,
   formatEpisodeCode,
+  knownAmount,
   shownReleaseDates,
 } from "./more-details.ts";
 
@@ -141,4 +142,15 @@ it("has no air dates for a show TMDB has none for", () => {
   expect(
     airDateRows({ firstAired: null, lastAired: null, nextEpisode: null }, now),
   ).toStrictEqual([]);
+});
+
+it.each([0, -1, null, undefined])(
+  "has no amount to show when TMDB gives %s",
+  (amount) => {
+    expect(knownAmount(amount)).toBeNull();
+  },
+);
+
+it("shows an amount TMDB knows", () => {
+  expect(knownAmount(150_000_000)).toBe(150_000_000);
 });

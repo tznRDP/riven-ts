@@ -6,18 +6,15 @@ import {
   airDateRows,
   findDuplicateCompanyNames,
   formatCalendarDate,
+  knownAmount,
   noneListed,
   releaseTypes,
+  wholeAmount,
 } from "./more-details.ts";
 import { PeopleLinks } from "./people-links.tsx";
 
 import type { MoreDetailsPanelProps } from "./more-details-panel.tsx";
 import type { ReactNode } from "react";
-
-const wholeAmount = {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-} as const;
 
 const chipClassName = `
   rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
@@ -125,13 +122,19 @@ export function MoreDetailsAside({
     </dl>
   );
 
-  const money = Boolean(budget ?? revenue) && (
+  const shownBudget = knownAmount(budget);
+  const shownRevenue = knownAmount(revenue);
+  const money = (shownBudget !== null || shownRevenue !== null) && (
     <dl key="money" className="py-3">
-      {budget && (
-        <Row label="Budget">{formatCurrency(budget, "USD", wholeAmount)}</Row>
+      {shownBudget !== null && (
+        <Row label="Budget">
+          {formatCurrency(shownBudget, "USD", wholeAmount)}
+        </Row>
       )}
-      {revenue && (
-        <Row label="Revenue">{formatCurrency(revenue, "USD", wholeAmount)}</Row>
+      {shownRevenue !== null && (
+        <Row label="Revenue">
+          {formatCurrency(shownRevenue, "USD", wholeAmount)}
+        </Row>
       )}
     </dl>
   );

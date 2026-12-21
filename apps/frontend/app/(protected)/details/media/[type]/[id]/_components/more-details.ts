@@ -128,6 +128,19 @@ export function findDuplicateCompanyNames(
  */
 export const noneListed: never[] = [];
 
+/**
+ * A budget or revenue to show, or `null` for none: TMDB gives 0 for an amount
+ * it doesn't know.
+ */
+export const knownAmount = (amount: number | null | undefined) =>
+  amount !== null && amount !== undefined && amount > 0 ? amount : null;
+
+/** Budgets and revenues are shown in whole dollars */
+export const wholeAmount = {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+} as const;
+
 /** When a show aired: its first episode, its latest one, and the next. */
 export interface ShowAirDates {
   firstAired: string | null;

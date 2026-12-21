@@ -12,7 +12,10 @@ import { downloadItemProcessorSchema } from "./download-item.schema.ts";
 export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
   async (
     { job },
-    { sendEvent, services: { mediaItemService, downloaderService } },
+    {
+      sendEvent,
+      services: { mediaItemService, downloaderService, streamService },
+    },
   ) => {
     const childrenValues = filterChildrenValues(
       await job.getChildrenValues(),
@@ -31,6 +34,8 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
       // A release picked by hand that can't be used leaves the item as it was,
       // instead of having Riven get its episodes one by one
       if (!job.data.isManualScrape) {
+        await streamService.settleReleaseReplacements(job.data.id, null);
+
         sendEvent({
           type: "riven.media-item.download.error",
           item,
@@ -49,6 +54,11 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
         finalResult.result,
         finalResult.plugin,
         job.data.isManualScrape ?? false,
+      );
+
+      await streamService.settleReleaseReplacements(
+        job.data.id,
+        finalResult.result.infoHash,
       );
 
       const incompleteItems = await updatedItem.getIncompleteItems();

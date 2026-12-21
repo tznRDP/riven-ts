@@ -5,8 +5,10 @@ import {
   airDateRows,
   findDuplicateCompanyNames,
   formatCalendarDate,
+  knownAmount,
   noneListed,
   releaseTypes,
+  wholeAmount,
 } from "./more-details.ts";
 import { PeopleLinks } from "./people-links.tsx";
 
@@ -86,6 +88,8 @@ export function MoreDetailsPanel({
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const airRows = airDates ? airDateRows(airDates) : [];
+  const shownBudget = knownAmount(budget);
+  const shownRevenue = knownAmount(revenue);
 
   return (
     <div className="min-w-0 flex-1">
@@ -160,9 +164,9 @@ export function MoreDetailsPanel({
             )}
           </div>
         )}
-        {Boolean(budget ?? revenue) && (
+        {(shownBudget !== null || shownRevenue !== null) && (
           <div className="flex flex-wrap gap-12">
-            {budget && (
+            {shownBudget !== null && (
               <div className="flex min-w-30 flex-col gap-1">
                 <span
                   className="
@@ -173,11 +177,11 @@ export function MoreDetailsPanel({
                   Budget
                 </span>
                 <span className="font-mono text-foreground">
-                  {formatCurrency(budget, "USD")}
+                  {formatCurrency(shownBudget, "USD", wholeAmount)}
                 </span>
               </div>
             )}
-            {revenue && (
+            {shownRevenue !== null && (
               <div className="flex min-w-30 flex-col gap-1">
                 <span
                   className="
@@ -188,7 +192,7 @@ export function MoreDetailsPanel({
                   Revenue
                 </span>
                 <span className="font-mono text-foreground">
-                  {formatCurrency(revenue, "USD")}
+                  {formatCurrency(shownRevenue, "USD", wholeAmount)}
                 </span>
               </div>
             )}
