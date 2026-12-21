@@ -346,7 +346,15 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
     const nextState = await this.#computeNextState(entity, nextStatesMap);
 
     if (nextState === entity.state) {
-      return false;
+      if (!this.#hasStateChangedBeforeFlush(entity, changeSet)) {
+        return false;
+      }
+
+      // A state set before the flush, like a resumed season's, still has to
+      // reach the item's parent, which would otherwise reload the old state
+      nextStatesMap.set(entity.id, nextState);
+
+      return true;
     }
 
     nextStatesMap.set(entity.id, nextState);
@@ -364,11 +372,25 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
     return true;
   }
 
+  /** Whether the item's state was changed before the flush, not by this subscriber */
+  #hasStateChangedBeforeFlush(
+    entity: MediaItem,
+    changeSet: ChangeSet<Partial<MediaItem>> | undefined,
+  ) {
+    const originalState = changeSet?.originalEntity?.state;
+
+    return originalState !== undefined && originalState !== entity.state;
+  }
+
   #computeStateWithChildren(
     item: Show | Season,
     children: (Season | Episode)[],
     nextStatesMap: NextStatesMap,
   ): Promisable<MediaItemState> {
+    if (item instanceof Show) {
+      return this.#computeShowState(item, children, nextStatesMap);
+    }
+
     return (
       this.#determineFixedState(item) ??
       this.#determineParentStateFromChildren(children, nextStatesMap) ??
@@ -376,13 +398,48 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
     );
   }
 
-  async #computeState(item: MediaItem): Promise<MediaItemState> {
+  /**
+   * A show is paused while one of its requested seasons is, and only then:
+   * once none is, as each was picked by hand, resumed or requested, the show
+   * is worked out from its seasons like any other, so Riven gets new seasons
+   * as they come.
+   */
+  #computeShowState(
+    show: Show,
+    seasons: (Season | Episode)[],
+    nextStatesMap: NextStatesMap,
+  ): Promisable<MediaItemState> {
+    const hasPausedSeason = seasons.some(
+      (season) =>
+        season.isRequested &&
+        (nextStatesMap.get(season.id) ?? season.state) === "paused",
+    );
+
+    if (hasPausedSeason) {
+      return "paused";
+    }
+
+    const fixedState = this.#determineFixedState(show);
+
+    return (
+      (fixedState === "paused" ? null : fixedState) ??
+      this.#determineParentStateFromChildren(seasons, nextStatesMap) ??
+      this.#computeState(show, { isPauseOver: true })
+    );
+  }
+
+  async #computeState(
+    item: MediaItem,
+    { isPauseOver = false }: { isPauseOver?: boolean } = {},
+  ): Promise<MediaItemState> {
     if (!item.isReleased) {
       return "unreleased";
     }
 
-    if (this.#determineFixedState(item)) {
-      return item.state;
+    const fixedState = this.#determineFixedState(item);
+
+    if (fixedState && !(isPauseOver && fixedState === "paused")) {
+      return fixedState;
     }
 
     const { getRuntimeSettings } =
