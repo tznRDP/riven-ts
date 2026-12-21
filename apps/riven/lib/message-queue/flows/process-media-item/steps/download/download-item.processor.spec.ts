@@ -193,6 +193,81 @@ it('sends a "riven.media-item.download.error" event if no valid torrent is found
   });
 });
 
+it("settles a release replacement with the release downloaded", async ({
+  createFindValidTorrentResult,
+  createMockJob,
+  createMockJobChildKey,
+  mockSentryScope,
+  scrapedMovieContext: { scrapedMovie },
+  services,
+}) => {
+  const [{ infoHash: streamInfoHash } = {}] = await scrapedMovie.streams.load();
+
+  expect.assert(streamInfoHash);
+
+  const settleReleaseReplacements = vi.spyOn(
+    services.streamService,
+    "settleReleaseReplacements",
+  );
+
+  const job = await createMockJob({ id: scrapedMovie.id });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({
+    [createMockJobChildKey("download-item.find-valid-torrent")]:
+      createFindValidTorrentResult(streamInfoHash, scrapedMovie.id),
+  });
+
+  await downloadItemProcessor(
+    {
+      job,
+      scope: mockSentryScope,
+    },
+    {
+      sendEvent: vi.fn<MainRunnerMachineIntake>(),
+      services,
+      plugins: new Map(),
+    },
+  );
+
+  expect(settleReleaseReplacements).toHaveBeenCalledExactlyOnceWith(
+    scrapedMovie.id,
+    streamInfoHash,
+  );
+});
+
+it("settles a release replacement with no release when no valid torrent is found", async ({
+  createMockJob,
+  mockSentryScope,
+  scrapedMovieContext: { scrapedMovie },
+  services,
+}) => {
+  const settleReleaseReplacements = vi.spyOn(
+    services.streamService,
+    "settleReleaseReplacements",
+  );
+
+  const job = await createMockJob({ id: scrapedMovie.id });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({});
+
+  await downloadItemProcessor(
+    {
+      job,
+      scope: mockSentryScope,
+    },
+    {
+      sendEvent: vi.fn<MainRunnerMachineIntake>(),
+      services,
+      plugins: new Map(),
+    },
+  ).catch(() => undefined);
+
+  expect(settleReleaseReplacements).toHaveBeenCalledExactlyOnceWith(
+    scrapedMovie.id,
+    null,
+  );
+});
+
 it("sends the download error event and fails permanently when the results cannot be persisted", async ({
   createFindValidTorrentResult,
   completedMovieContext: {

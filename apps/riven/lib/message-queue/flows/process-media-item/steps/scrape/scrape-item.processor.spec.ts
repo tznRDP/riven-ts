@@ -100,6 +100,43 @@ it("sends a 'riven.media-item.scrape.error.no-streams-found' event if no streams
   });
 });
 
+it("settles a release replacement with no release when no streams are found", async ({
+  createMockJob,
+  mockSentryScope,
+  seeders: { seedIndexedMovie },
+  services,
+}) => {
+  const { movie } = await seedIndexedMovie();
+
+  const settleReleaseReplacements = vi.spyOn(
+    services.streamService,
+    "settleReleaseReplacements",
+  );
+
+  const job = await createMockJob({ id: movie.id });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({});
+
+  await scrapeItemProcessor(
+    {
+      job,
+      scope: mockSentryScope,
+    },
+    {
+      sendEvent: vi.fn<MainRunnerMachineIntake>(),
+      services,
+      plugins: new Map(),
+    },
+  ).catch(() => {
+    /* empty */
+  });
+
+  expect(settleReleaseReplacements).toHaveBeenCalledExactlyOnceWith(
+    movie.id,
+    null,
+  );
+});
+
 it("throws an UnrecoverableError if the item exceeds the maximum failed attempts", async ({
   createMockJob,
   mockSentryScope,

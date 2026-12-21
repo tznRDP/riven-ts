@@ -14,7 +14,7 @@ import { handleExpiredLink } from "./utilities/handle-expired-link.ts";
 import type { StepContext } from "#message-queue/flows/request-stream-link/request-stream-link.processor.ts";
 
 export async function processHealthCheckResponse(context: StepContext) {
-  const { job, mediaEntry } = context;
+  const { job, mediaEntry, streamService } = context;
   const { success, data, error } =
     MediaItemStreamLinkHealthCheckRequestedResponse.safeParse(
       filterChildrenValues(
@@ -67,8 +67,39 @@ export async function processHealthCheckResponse(context: StepContext) {
     }
   }
 
-  await job.updateData({
-    ...job.data,
-    step: nextStep,
-  });
+  if (nextStep !== "dead-link") {
+    await job.updateData({
+      ...job.data,
+      step: nextStep,
+    });
+
+    return;
+  }
+
+  // A release taken down for legal reasons won't come back
+  if (streamService.isFatalStatusCode(data.statusCode)) {
+    await job.updateData({
+      ...job.data,
+      step: "blacklist-stream",
+    });
+
+    return;
+  }
+
+  // The debrid service most likely lost the torrent riven saved, rather than the release
+  // being gone: add the same release again if it's still cached, or pick another. Only
+  // once: if the link is still dead after that, it fails.
+  if (job.data.refreshStatusCode === undefined) {
+    await job.updateData({
+      ...job.data,
+      step: "check-release-cache",
+      refreshStatusCode: data.statusCode,
+    });
+
+    return;
+  }
+
+  throw new UnrecoverableError(
+    `Plugin failed to generate stream link for ${mediaEntry.path} with status code ${data.statusCode.toString()}, even after adding its release again`,
+  );
 }

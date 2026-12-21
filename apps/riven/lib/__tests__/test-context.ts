@@ -530,12 +530,16 @@ export const it = testBase
       }
     });
 
-    return (flowSchema: ZodObject, processor: AnyFunction) => {
+    return (
+      flowSchema: ZodObject,
+      processor: AnyFunction,
+      plugins: ValidPluginMap = new Map(),
+    ) => {
       const { queue, worker } = createFlowWorker(
         flowSchema as never,
         processor as never,
         vi.fn(),
-        new Map(),
+        plugins,
       );
 
       workers.add(worker);
