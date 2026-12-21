@@ -4,12 +4,8 @@ import { Loader2, X } from "lucide-react";
 import { useId, useState } from "react";
 
 import { Button } from "#components/_ui/button.tsx";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  InputGroupText,
-} from "#components/_ui/input-group.tsx";
+import { Field, FieldLabel } from "#components/_ui/field.tsx";
+import { Input } from "#components/_ui/input.tsx";
 
 import { formatEpisodePosition } from "./episode-numbers.ts";
 import { checkFileRows, toFileRows } from "./file-mapping.ts";
@@ -79,34 +75,46 @@ function FileRowFields({
   onRemove: () => void;
 }) {
   const errorId = useId();
+  const seasonId = useId();
+  const episodeId = useId();
 
+  // Laid out like a release in the list: the name in mono, the size on the right
   return (
     <li className="rounded-md border border-white/10 bg-white/2 p-3">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm" title={row.path}>
-            {row.name}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {formatReleaseSize(row.size)}
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`Remove ${row.name}`}
-          onClick={onRemove}
+      <div className="flex items-start justify-between gap-4">
+        <p
+          className="
+            min-w-0 font-mono text-xs/relaxed break-all text-foreground
+          "
+          title={row.path}
         >
-          <X />
-        </Button>
+          {row.name}
+        </p>
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="text-sm text-foreground tabular-nums">
+            {formatReleaseSize(row.size)}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Remove ${row.name}`}
+            onClick={onRemove}
+          >
+            <X />
+          </Button>
+        </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <InputGroup className="w-32">
-          <InputGroupAddon>
-            <InputGroupText>Season</InputGroupText>
-          </InputGroupAddon>
-          <InputGroupInput
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <Field className="w-20 gap-1">
+          <FieldLabel
+            htmlFor={seasonId}
+            className="text-xs text-muted-foreground"
+          >
+            Season
+          </FieldLabel>
+          <Input
+            id={seasonId}
             aria-label={`Season for ${row.name}`}
             aria-invalid={error !== undefined}
             aria-describedby={error ? errorId : undefined}
@@ -116,12 +124,16 @@ function FileRowFields({
               onChange({ ...row, season: event.target.value });
             }}
           />
-        </InputGroup>
-        <InputGroup className="w-44">
-          <InputGroupAddon>
-            <InputGroupText>Episode</InputGroupText>
-          </InputGroupAddon>
-          <InputGroupInput
+        </Field>
+        <Field className="w-36 gap-1">
+          <FieldLabel
+            htmlFor={episodeId}
+            className="text-xs text-muted-foreground"
+          >
+            Episode
+          </FieldLabel>
+          <Input
+            id={episodeId}
             aria-label={`Episode for ${row.name}`}
             aria-invalid={error !== undefined}
             aria-describedby={error ? errorId : undefined}
@@ -130,9 +142,9 @@ function FileRowFields({
               onChange({ ...row, episodes: event.target.value });
             }}
           />
-        </InputGroup>
+        </Field>
         {!error && !isMapped && (
-          <span className="text-xs text-muted-foreground">
+          <span className="pb-2 text-xs text-muted-foreground">
             Not mapped, so it&apos;s left out
           </span>
         )}
