@@ -12,6 +12,7 @@ import { expect, vi } from "vitest";
 import { it as baseIt } from "#__tests__/test-context.ts";
 import { MapItemsToFilesSandboxedJob } from "#message-queue/sandboxed-jobs/jobs/map-items-to-files/map-items-to-files.schema.ts";
 import { ValidateTorrentFilesSandboxedJob } from "#message-queue/sandboxed-jobs/jobs/validate-torrent-files/validate-torrent-files.schema.ts";
+import { logger } from "#utilities/logger/logger.ts";
 
 import { findValidTorrentProcessor } from "./find-valid-torrent.processor.ts";
 import { FindValidTorrentFlow } from "./find-valid-torrent.schema.ts";
@@ -340,7 +341,7 @@ it("blacklists the stream when the provider reports it taken down for legal reas
 });
 
 it.for([503, 404, 410])(
-  "does not blacklist the stream when the download fails with status code %s",
+  "says why, and does not blacklist the stream, when the download fails with status code %s",
   async (
     statusCode,
     {
@@ -352,8 +353,14 @@ it.for([503, 404, 410])(
       setup: { cacheCheck, download, infoHash, job, mockProviderList },
     },
   ) => {
+    const verbose = vi.spyOn(logger, "verbose");
+
     cacheCheck.mockResolvedValue({ [infoHash]: [torrentFile] });
-    download.mockResolvedValue({ success: false, statusCode });
+    download.mockResolvedValue({
+      success: false,
+      statusCode,
+      reason: "Torrent not found.",
+    });
 
     mockProviderList({ providers: ["alpha"], rateLimitedProviders: {} });
 
@@ -365,6 +372,11 @@ it.for([503, 404, 410])(
     ).resolves.toBeNull();
 
     expect(download).toHaveBeenCalledOnce();
+    expect(verbose).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `(status ${statusCode.toString()}: Torrent not found.)`,
+      ),
+    );
 
     await expect(
       streamService.isStreamBlacklisted({

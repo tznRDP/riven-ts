@@ -1,7 +1,9 @@
-import { BaseDataSource } from "@repo/util-plugin-sdk";
+import { BaseDataSource, DataSourceHTTPError } from "@repo/util-plugin-sdk";
 import { Duration } from "@repo/util-plugin-sdk/helpers/dates";
+import { StatusCodes } from "@repo/util-plugin-sdk/utilities/status-codes";
 
 import { TTLCache } from "@isaacs/ttlcache";
+import { setTimeout } from "node:timers/promises";
 
 import { AddTorrentResponse } from "../schemas/add-torrent-response.schema.ts";
 import { CacheCheckResponse } from "../schemas/cache-check-response.schema.ts";
@@ -11,6 +13,7 @@ import { GetTorrentResponse } from "../schemas/get-torrent-response.schema.ts";
 import { ItemStatus } from "../schemas/item-status.schema.ts";
 import { StoreUserResponse } from "../schemas/store-user-response.schema.ts";
 import { Store } from "../schemas/store.schema.ts";
+import { getStoreErrorReason } from "../utilities/get-store-error-reason.ts";
 
 import type { StremThruSettings } from "../stremthru-settings.schema.ts";
 import type { AugmentedRequest } from "@apollo/datasource-rest";
@@ -24,10 +27,32 @@ import type { DebridFile } from "@repo/util-plugin-sdk/schemas/torrents/debrid-f
 import type { URL } from "node:url";
 
 const storeNameHeader = "x-stremthru-store-name";
+const addTorrentPath = "v0/store/torz";
+
+/**
+ * How long to wait before each new try at adding a torrent the store said it can't find.
+ */
+const notFoundRetryDelays = [
+  Duration.fromObject({ seconds: 3 }),
+  Duration.fromObject({ seconds: 7 }),
+];
 
 class StremThruTorzAPIError extends Error {
   public override name = "StremThruTorzAPIError";
 }
+
+/**
+ * A torrent the store took, but has to download before its files can be used.
+ */
+export class TorrentNotDownloadedError extends StremThruTorzAPIError {
+  public override name = "TorrentNotDownloadedError";
+}
+
+const notFoundStatusCode: number = StatusCodes.NOT_FOUND;
+
+const isNotFoundError = (error: unknown): error is DataSourceHTTPError =>
+  error instanceof DataSourceHTTPError &&
+  error.response.status === notFoundStatusCode;
 
 export class StremThruTorzAPI extends BaseDataSource<StremThruSettings> {
   public override baseURL = this.settings.stremThruUrl;
@@ -200,14 +225,61 @@ export class StremThruTorzAPI extends BaseDataSource<StremThruSettings> {
     return true;
   }
 
-  public async addTorrent(infoHash: string, store: Store) {
-    const response = await this.post<unknown>("v0/store/torz", {
+  protected override didEncounterError(
+    error: Error,
+    request: RequestOptions & { method?: string },
+    url: URL,
+  ): void {
+    const isAddingTorrent =
+      request.method === "POST" && url.pathname.endsWith(`/${addTorrentPath}`);
+
+    // `addTorrent` tries again, and says so
+    if (isAddingTorrent && isNotFoundError(error)) {
+      return;
+    }
+
+    super.didEncounterError(error, request, url);
+  }
+
+  async #postTorrent(infoHash: string, store: Store) {
+    return this.post<unknown>(addTorrentPath, {
       headers: this.#buildCommonHeaders(store),
       body: JSON.stringify({
         link: infoHash,
       }),
     });
+  }
 
+  /**
+   * Adds a torrent to the store, trying again when the store can't find it.
+   *
+   * StremThru looks a torrent up right after adding it. A store that doesn't list it by then
+   * answers 404, for a torrent it did add, so it gets a little time before it's asked again.
+   */
+  async #postTorrentUntilFound(infoHash: string, store: Store) {
+    for (const delay of notFoundRetryDelays) {
+      try {
+        return await this.#postTorrent(infoHash, store);
+      } catch (error) {
+        if (!isNotFoundError(error)) {
+          throw error;
+        }
+
+        const reason = getStoreErrorReason(error) ?? "no reason given";
+
+        this.logger.info(
+          `[${this.serviceName}] ${store} couldn't find ${infoHash} right after adding it (404: ${reason}). Adding it again in ${delay.toHuman()}.`,
+        );
+
+        await setTimeout(delay.toMillis());
+      }
+    }
+
+    return this.#postTorrent(infoHash, store);
+  }
+
+  public async addTorrent(infoHash: string, store: Store) {
+    const response = await this.#postTorrentUntilFound(infoHash, store);
     const { data } = AddTorrentResponse.parse(response);
 
     if (!data) {
@@ -225,7 +297,7 @@ export class StremThruTorzAPI extends BaseDataSource<StremThruSettings> {
         );
       }
 
-      throw new StremThruTorzAPIError(
+      throw new TorrentNotDownloadedError(
         `${infoHash} was in the ${data.status} state on ${store}; the torrent will not be downloaded.`,
       );
     }

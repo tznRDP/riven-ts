@@ -3,12 +3,16 @@ import { DateTime } from "@repo/util-plugin-sdk/helpers/dates";
 import { StatusCodes } from "@repo/util-plugin-sdk/utilities/status-codes";
 
 import packageJson from "../package.json" with { type: "json" };
-import { StremThruTorzAPI } from "./datasource/stremthru-torz.datasource.ts";
+import {
+  StremThruTorzAPI,
+  TorrentNotDownloadedError,
+} from "./datasource/stremthru-torz.datasource.ts";
 import { StremThruTorznabAPI } from "./datasource/stremthru-torznab.datasource.ts";
 import { StremThruResolver } from "./schema/stremthru.resolver.ts";
 import { Store } from "./schemas/store.schema.ts";
 import { pluginConfig } from "./stremthru-plugin.config.ts";
 import { StremThruSettings } from "./stremthru-settings.schema.ts";
+import { getStoreErrorReason } from "./utilities/get-store-error-reason.ts";
 import { storeExpiredLinkStatusCodes } from "./utilities/store-expired-link-status-codes.ts";
 
 import type { RivenPlugin } from "@repo/util-plugin-sdk";
@@ -38,9 +42,20 @@ export const plugin: RivenPlugin = {
         };
       } catch (error) {
         if (error instanceof DataSourceHTTPError) {
+          const reason = getStoreErrorReason(error);
+
           return {
             success: false,
             statusCode: error.response.status,
+            ...(reason && { reason }),
+          };
+        }
+
+        if (error instanceof TorrentNotDownloadedError) {
+          return {
+            success: false,
+            statusCode: StatusCodes.ACCEPTED,
+            reason: error.message,
           };
         }
 

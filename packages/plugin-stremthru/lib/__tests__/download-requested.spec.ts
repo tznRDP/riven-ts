@@ -1,9 +1,21 @@
 import { HttpResponse, http } from "msw/http";
-import { expect } from "vitest";
+import { setTimeout } from "node:timers/promises";
+import { expect, vi } from "vitest";
 
 import { it as baseIt } from "./stremthru.test-context.ts";
 
 import type { AddTorrentResponse } from "../schemas/add-torrent-response.schema.ts";
+import type { ErrorResponse } from "../schemas/error-response.schema.ts";
+
+// The waits between tries at adding a torrent
+vi.mock(import("node:timers/promises"), async (importOriginal) => {
+  const originalModule = await importOriginal();
+
+  return {
+    ...originalModule,
+    setTimeout: vi.fn<() => Promise<never>>(),
+  };
+});
 
 const it = baseIt.extend("files", () => [
   {
@@ -94,9 +106,11 @@ it.for(["queued", "downloading", "failed"] as const)(
         logger,
         settings,
       }),
-    ).rejects.toThrow(
-      `Failed to get instant availability for ${INFO_HASH} from realdebrid: ${INFO_HASH} was in the ${status} state on realdebrid; the torrent will not be downloaded.`,
-    );
+    ).resolves.toStrictEqual({
+      success: false,
+      statusCode: 202,
+      reason: `${INFO_HASH} was in the ${status} state on realdebrid; the torrent will not be downloaded.`,
+    });
 
     expect(removedTorrents).toStrictEqual(["torrent-id"]);
   },
@@ -132,7 +146,138 @@ it("still rejects the torrent when it cannot be removed", async ({
       logger,
       settings,
     }),
-  ).rejects.toThrow(`${INFO_HASH} was in the queued state on realdebrid`);
+  ).resolves.toMatchObject({ success: false, statusCode: 202 });
+});
+
+const notFoundResponse = () =>
+  HttpResponse.json<ErrorResponse>(
+    { error: { code: "NOT_FOUND", message: "Torrent not found." } },
+    { status: 404 },
+  );
+
+it("adds a torrent the store can't find again a little later", async ({
+  files,
+  server,
+  plugin,
+  settings,
+  logger,
+  dataSourceMap,
+}) => {
+  vi.mocked(setTimeout).mockClear();
+
+  const downloadRequestedHook =
+    plugin.hooks["riven.media-item.download.requested"];
+
+  expect.assert(downloadRequestedHook);
+
+  server.use(
+    http.post("**/v0/store/torz", notFoundResponse, { once: true }),
+    http.post("**/v0/store/torz", () =>
+      HttpResponse.json<AddTorrentResponse>({
+        data: { id: "torrent-id", files, status: "downloaded" },
+      }),
+    ),
+  );
+
+  await expect(
+    downloadRequestedHook({
+      dataSources: dataSourceMap,
+      event: { infoHash: INFO_HASH, provider: "realdebrid" },
+      logger,
+      settings,
+    }),
+  ).resolves.toStrictEqual({
+    success: true,
+    data: { torrentId: "torrent-id", files },
+  });
+
+  expect(vi.mocked(setTimeout).mock.calls).toStrictEqual([[3000]]);
+});
+
+it("gives up on a torrent the store can't find on any of three tries, and says why", async ({
+  server,
+  plugin,
+  settings,
+  logger,
+  dataSourceMap,
+}) => {
+  vi.mocked(setTimeout).mockClear();
+
+  const downloadRequestedHook =
+    plugin.hooks["riven.media-item.download.requested"];
+
+  expect.assert(downloadRequestedHook);
+
+  let requestCount = 0;
+
+  server.use(
+    http.post("**/v0/store/torz", () => {
+      requestCount += 1;
+
+      return notFoundResponse();
+    }),
+  );
+
+  await expect(
+    downloadRequestedHook({
+      dataSources: dataSourceMap,
+      event: { infoHash: INFO_HASH, provider: "realdebrid" },
+      logger,
+      settings,
+    }),
+  ).resolves.toStrictEqual({
+    success: false,
+    statusCode: 404,
+    reason: "Torrent not found.",
+  });
+
+  expect(requestCount).toBe(3);
+  expect(vi.mocked(setTimeout).mock.calls).toStrictEqual([[3000], [7000]]);
+});
+
+it("doesn't try again when the store refuses a torrent, and says why", async ({
+  server,
+  plugin,
+  settings,
+  logger,
+  dataSourceMap,
+}) => {
+  vi.mocked(setTimeout).mockClear();
+
+  const downloadRequestedHook =
+    plugin.hooks["riven.media-item.download.requested"];
+
+  expect.assert(downloadRequestedHook);
+
+  let requestCount = 0;
+
+  server.use(
+    http.post("**/v0/store/torz", () => {
+      requestCount += 1;
+
+      // Without a message, the code says why
+      return HttpResponse.json(
+        { error: { code: "STORE_LIMIT_EXCEEDED", message: "" } },
+        { status: 403 },
+      );
+    }),
+  );
+
+  await expect(
+    downloadRequestedHook({
+      dataSources: dataSourceMap,
+      event: { infoHash: INFO_HASH, provider: "realdebrid" },
+      logger,
+      settings,
+    }),
+  ).resolves.toStrictEqual({
+    success: false,
+    statusCode: 403,
+    reason: "STORE_LIMIT_EXCEEDED",
+  });
+
+  expect(requestCount).toBe(1);
+  expect(setTimeout).not.toHaveBeenCalled();
 });
 
 it("returns the status code of an HTTP error from the store", async ({

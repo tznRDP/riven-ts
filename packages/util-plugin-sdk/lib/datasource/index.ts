@@ -68,12 +68,22 @@ export class DataSourceHTTPError extends Error {
 
   public response!: DataSourceFetchResult<never>["response"];
 
-  public constructor(response: DataSourceFetchResult<never>["response"]) {
+  /**
+   * The response's body if it's JSON, which often says why the request failed, or `null`.
+   */
+  public readonly parsedBody: object | null;
+
+  public constructor(
+    response: DataSourceFetchResult<never>["response"],
+    parsedBody: unknown = null,
+  ) {
     super(
       `${response.status.toString()} ${response.statusText} for ${response.url}`,
     );
 
     this.response = response;
+    // Text is left out: it's usually a whole HTML page
+    this.parsedBody = typeof parsedBody === "object" ? parsedBody : null;
   }
 }
 
@@ -244,7 +254,7 @@ export abstract class BaseDataSource<
           if (error instanceof DataSourceHTTPError) {
             return {
               success: false,
-              parsedBody: null,
+              parsedBody: error.parsedBody,
               response: {
                 headers: Object.fromEntries(error.response.headers),
                 ok: error.response.ok,
@@ -585,7 +595,7 @@ export abstract class BaseDataSource<
     const clonedResponse = new Response(null, result.response);
 
     if (!result.success) {
-      throw new DataSourceHTTPError(clonedResponse);
+      throw new DataSourceHTTPError(clonedResponse, result.parsedBody);
     }
 
     const commonResponseFields = {
@@ -661,6 +671,7 @@ export abstract class BaseDataSource<
   public override async throwIfResponseIsError({
     request,
     response,
+    parsedBody,
   }: {
     url: URL;
     request: RequestOptions;
@@ -684,7 +695,7 @@ export abstract class BaseDataSource<
       );
     }
 
-    throw new DataSourceHTTPError(response);
+    throw new DataSourceHTTPError(response, parsedBody);
   }
 
   protected override didEncounterError(
