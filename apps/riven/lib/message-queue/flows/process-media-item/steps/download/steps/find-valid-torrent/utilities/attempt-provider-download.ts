@@ -12,6 +12,12 @@ import { getValidTorrentFiles } from "./get-valid-torrent-files.ts";
 import type { FindValidTorrentContext } from "#message-queue/flows/process-media-item/steps/download/steps/find-valid-torrent/find-valid-torrent.processor.ts";
 import type { ValidTorrent } from "#message-queue/flows/process-media-item/steps/download/steps/find-valid-torrent/find-valid-torrent.schema.ts";
 import type { RivenPlugin } from "@repo/util-plugin-sdk";
+import type { MediaItemDownloadRequestedResponse } from "@repo/util-plugin-sdk/schemas/events/media-item.download-requested.event";
+
+type FailedDownload = Extract<
+  MediaItemDownloadRequestedResponse,
+  { success: false }
+>;
 
 /**
  * Blacklists a release the downloader says is dead, unless it was picked by
@@ -22,15 +28,20 @@ async function handleFailedDownload(
   infoHash: string,
   pluginName: string,
   provider: string | null,
-  statusCode: number,
+  { statusCode, reason }: FailedDownload,
 ) {
+  const why = [`status ${statusCode.toString()}`, reason]
+    .filter(Boolean)
+    .join(": ");
+  const message = `${pluginName}${describeProvider("via", provider)} couldn't get ${infoHash} for ${chalk.bold(mediaItem.fullTitle)} (${why})`;
+
   if (manualScrape) {
-    logger.info(
-      `${pluginName}${describeProvider("via", provider)} couldn't get ${infoHash} for ${chalk.bold(mediaItem.fullTitle)} (status ${statusCode.toString()})`,
-    );
+    logger.info(message);
 
     return;
   }
+
+  logger.verbose(message);
 
   if (!streamService.isFatalStatusCode(statusCode)) {
     return;
@@ -123,7 +134,7 @@ export async function attemptProviderDownload(
         infoHash,
         pluginName,
         provider,
-        pluginDownloadResult.statusCode,
+        pluginDownloadResult,
       );
 
       return null;
