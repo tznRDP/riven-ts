@@ -8,6 +8,7 @@ import {
 import { DateTime } from "luxon";
 
 import type {
+  IndexerData,
   ProductionCompany,
   TmdbReleaseDate,
   TmdbReleaseType,
@@ -140,6 +141,44 @@ export const wholeAmount = {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 } as const;
+
+/**
+ * A language's standard code, from TMDB's, which has one of its own for
+ * Cantonese.
+ */
+export const languageTag = (language: string) =>
+  language === "cn" ? "yue" : language;
+
+const languageNames = new Intl.DisplayNames("en", {
+  type: "language",
+  fallback: "none",
+});
+
+/**
+ * The name of the language an item was made in, like Thai for `th`, or `null`
+ * for none: TMDB gives `xx` when nothing is said in it.
+ */
+export const languageName = (language: string | null | undefined) =>
+  language ? (languageNames.of(languageTag(language)) ?? null) : null;
+
+/**
+ * The scores an item has, by where they're from, IMDb first, or `null` when
+ * it has none.
+ */
+export function knownScores(ratings: IndexerData["ratings"]) {
+  const scores = new Map(
+    (
+      [
+        ["IMDb", ratings?.imdb],
+        ["TMDb", ratings?.tmdb],
+      ] as const
+    ).flatMap(([source, rating]) =>
+      rating ? [[source, rating] as const] : [],
+    ),
+  );
+
+  return scores.size > 0 ? scores : null;
+}
 
 /** When a show aired: its first episode, its latest one, and the next. */
 export interface ShowAirDates {

@@ -8,6 +8,7 @@ import { ShowExternalIds } from "./show-external-ids.schema.ts";
 export const ShowDetails = z.object({
   id: z.int(),
   name: z.string(),
+  original_name: z.string().optional(),
   overview: z.string(),
   backdrop_path: z.string().nullable(),
   poster_path: z.string().nullable(),

@@ -13,6 +13,7 @@ import { RESUME_ITEM } from "#app/(protected)/details/media/[type]/[id]/_compone
 import { RETRY_ITEM } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/actions/retry-item/_mutations/retry-item.mutation.ts";
 import { GET_MEDIA_ITEM } from "#app/(protected)/details/media/[type]/[id]/_queries/get-media-item.query.ts";
 import {
+  foreignMovie,
   movieCast,
   movieRecommendations,
   movieSource,
@@ -162,8 +163,28 @@ const meta = preview.meta({
 });
 
 // More Details is on the page twice, beside the overview and below the cast, and one is always hidden
-const visible = (elements: HTMLElement[]) =>
+const visible = <T extends Element>(elements: T[]) =>
   elements.filter((element) => element.checkVisibility());
+
+/** Shows a story on a screen wide enough for More Details to sit beside the overview */
+const wideScreen = {
+  globals: {
+    viewport: {
+      value: "wide",
+    },
+  },
+  parameters: {
+    viewport: {
+      options: {
+        wide: {
+          name: "Wide screen",
+          styles: { width: "2560px", height: "1440px" },
+          type: "desktop",
+        },
+      },
+    },
+  },
+} as const;
 
 //#region Movie stories
 //#region Unrequested movie
@@ -271,6 +292,79 @@ UnrequestedMovie.test(
     await expect(
       await canvas.findByRole("link", { name: /it collection/iu }),
     ).toHaveAttribute("href", "/details/collection/477208");
+  },
+);
+//#endregion
+
+//#region Foreign movie
+/** What shows of the overview's line of details, like its year and runtime */
+const shownDetails = (canvas: StoryContext["canvas"]) =>
+  visible([...(canvas.getByText("2021").parentElement?.children ?? [])]).map(
+    ({ textContent }) => textContent.replace("•", ""),
+  );
+
+export const ForeignMovie = UnrequestedMovie.extend({
+  args: {
+    data: foreignMovie,
+  },
+});
+
+ForeignMovie.test(
+  "Shows what the movie is called where it's from, under its title",
+  async ({ canvas }) => {
+    const title = await canvas.findByRole("heading", { name: "The Medium" });
+    const originalTitle = canvas.getByTitle("Original title");
+
+    await expect(originalTitle).toHaveTextContent("Rang Zong (ร่างทรง)");
+    await expect(
+      originalTitle.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom);
+  },
+);
+
+ForeignMovie.test(
+  "Keeps its runtime, language and ratings in the overview while More Details is below the cast",
+  async ({ canvas }) => {
+    await canvas.findByRole("heading", { name: "Cast" });
+
+    await expect(shownDetails(canvas)).toStrictEqual([
+      "2021",
+      "131 minutes",
+      "TH",
+      "R",
+      "Released",
+    ]);
+    await expect(
+      visible(canvas.getAllByRole("link", { name: "IMDb logo 7.3" })),
+    ).toHaveLength(1);
+    // More Details below the cast spells the language out
+    await expect(visible(canvas.getAllByText("Thai"))).toHaveLength(1);
+  },
+);
+
+export const ForeignMovieOnWideScreen = ForeignMovie.extend(wideScreen);
+
+ForeignMovieOnWideScreen.test(
+  "Moves its runtime, language and ratings to More Details beside the overview",
+  async ({ canvas }) => {
+    const heading = await canvas.findByRole("heading", {
+      name: "More Details",
+    });
+    const moreDetails = heading.closest("section");
+
+    expect.assert(moreDetails);
+
+    // Each shows once, in More Details
+    for (const [shown, ...others] of [
+      visible(canvas.getAllByText("131 minutes")),
+      visible(canvas.getAllByText("Thai")),
+      visible(canvas.getAllByRole("link", { name: "IMDb logo 7.3" })),
+    ]) {
+      await expect(moreDetails).toContainElement(shown ?? null);
+      await expect(others).toHaveLength(0);
+    }
+
+    await expect(shownDetails(canvas)).toStrictEqual(["2021", "R", "Released"]);
   },
 );
 //#endregion
@@ -539,24 +633,7 @@ CompletedMovie.test(
 //#endregion
 
 //#region Completed movie on a wide screen
-export const CompletedMovieOnWideScreen = CompletedMovie.extend({
-  globals: {
-    viewport: {
-      value: "wide",
-    },
-  },
-  parameters: {
-    viewport: {
-      options: {
-        wide: {
-          name: "Wide screen",
-          styles: { width: "2560px", height: "1440px" },
-          type: "desktop",
-        },
-      },
-    },
-  },
-});
+export const CompletedMovieOnWideScreen = CompletedMovie.extend(wideScreen);
 
 CompletedMovieOnWideScreen.test(
   "Shows More Details beside the overview, above the cast",

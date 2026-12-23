@@ -81,6 +81,12 @@ export const movieAdapter: TmdbMediaAdapter = {
     return externalIds.imdb_id ?? null;
   },
 
+  async getAlternativeTitles(api, item) {
+    const { titles } = await api.getMovieAlternativeTitles(item.tmdbId);
+
+    return titles ?? [];
+  },
+
   async getRecommendations(api, item) {
     const { results: recommendations } = await api.getMovieRecommendations(
       item.tmdbId,
