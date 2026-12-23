@@ -29,6 +29,8 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
         url
       }
       title
+      originalTitle
+      romanisedOriginalTitle
       posterUrl
       overview
       genres {
