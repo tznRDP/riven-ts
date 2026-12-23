@@ -31,6 +31,7 @@ export function showDetailsToTmdbShow(details: ShowDetails): TmdbIndexerData {
     tvdbId: details.external_ids.tvdb_id?.toString() ?? null,
     imdbId: details.external_ids.imdb_id ?? null,
     title: details.name,
+    originalTitle: details.original_name ?? null,
     overview: details.overview,
     genres: details.genres.map((genre) => ({
       id: genre.id.toString(),
