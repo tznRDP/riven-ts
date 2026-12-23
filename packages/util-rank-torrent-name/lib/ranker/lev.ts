@@ -19,9 +19,15 @@ function levRatio(a: string, b: string): number {
   return (totalLen - distance(a, b)) / totalLen;
 }
 
+const withoutSpaces = (title: string) => title.replaceAll(" ", "");
+
 /**
  * Compare a parsed title against a correct title (and optional aliases)
  * using the Levenshtein ratio on normalised titles.
+ *
+ * Titles that only differ in their spaces are the same: an abbreviation is
+ * often spelled out in a release's name ("V.H.S.85" for V/H/S/85), or closed
+ * up ("SWAT" for S.W.A.T.), and is too short for the ratio to look past that.
  *
  * Ratios below the threshold are returned as 0, matching
  * python-Levenshtein's score_cutoff behavior.
@@ -55,7 +61,10 @@ export function getLevRatio(
   let best = 0;
 
   for (const candidate of candidates) {
-    const ratio = levRatio(candidate, normalisedParsed);
+    const ratio =
+      withoutSpaces(candidate) === withoutSpaces(normalisedParsed)
+        ? 1
+        : levRatio(candidate, normalisedParsed);
 
     if (ratio > best) {
       best = ratio;
