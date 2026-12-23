@@ -188,6 +188,7 @@ it("ends the StremThru download at once when the gates are cleared, as a status 
   await expect(download).resolves.toStrictEqual({
     success: false,
     statusCode: 409,
+    reason: "The E2E instance was reset",
   });
 }, 5000);
 
