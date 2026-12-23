@@ -363,6 +363,8 @@ export const mockMediaItemQuery = (
       data: {
         tmdbItem: {
           // Riven always answers these; a query missing one couldn't refresh the page
+          originalTitle: null,
+          romanisedOriginalTitle: null,
           collection: null,
           showStatus: null,
           firstAirDate: null,

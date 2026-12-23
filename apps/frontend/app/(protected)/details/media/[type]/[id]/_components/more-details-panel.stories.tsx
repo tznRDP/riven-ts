@@ -4,7 +4,7 @@ import { preview } from "#.storybook/preview.tsx";
 
 import { unrequestedMovie } from "../media-details.fixtures.ts";
 import { MoreDetailsPanel } from "./more-details-panel.tsx";
-import { isShownRelease } from "./more-details.ts";
+import { isShownRelease, languageName } from "./more-details.ts";
 
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / MoreDetailsPanel",
@@ -17,7 +17,7 @@ export const Movie = meta.story({
     budget: unrequestedMovie.budget ?? null,
     revenue: unrequestedMovie.revenue ?? null,
     originCountry: unrequestedMovie.originCountry ?? [],
-    spokenLanguages: unrequestedMovie.spokenLanguages ?? [],
+    language: languageName(unrequestedMovie.language),
     productionCompanies: unrequestedMovie.productionCompanies ?? [],
     homepage: unrequestedMovie.homepage ?? null,
     imdbId: unrequestedMovie.imdbId ?? null,
@@ -37,6 +37,15 @@ Movie.test(
     ).toHaveTextContent("US$719,766,009");
   },
 );
+
+Movie.test("Shows its language beside where it's from", async ({ canvas }) => {
+  await expect(canvas.getByText("Origin").nextElementSibling).toHaveTextContent(
+    "US",
+  );
+  await expect(
+    canvas.getByText("Language").nextElementSibling,
+  ).toHaveTextContent("English");
+});
 
 /** TMDB gives 0 for a revenue it doesn't know */
 export const UnknownRevenue = Movie.extend({
