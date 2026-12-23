@@ -54,8 +54,11 @@ export async function processRefreshDownloadResponse({
   }
 
   if (!data.success) {
+    const { statusCode, reason } = data;
+    const why = reason ? ` (${reason})` : "";
+
     throw new UnrecoverableError(
-      `${failure}, and adding its release again failed with status code ${data.statusCode.toString()}`,
+      `${failure}, and adding its release again failed with status code ${statusCode.toString()}${why}`,
     );
   }
 

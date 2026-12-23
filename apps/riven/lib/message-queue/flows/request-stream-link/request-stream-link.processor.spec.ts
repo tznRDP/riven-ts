@@ -974,62 +974,79 @@ describe("when the debrid service can't make a link from the torrent riven saved
     ).resolves.toBeNull();
   });
 
-  it("leaves the entry as it was when the release can't be added again", async ({
-    em,
-    completedMovieContext: { completedMovie },
-    createPluginWorker,
-    services: { mediaEntryService },
-  }) => {
-    const [mediaEntry] = await completedMovie.getMediaEntries();
+  it.for([
+    {
+      how: "the downloader fails",
+      addAgain: async () => Promise.reject(new Error("The downloader broke")),
+      why: ": The downloader broke",
+    },
+    {
+      how: "the debrid service refuses it",
+      addAgain: async () =>
+        Promise.resolve({
+          success: false,
+          statusCode: 404,
+          reason: "Torrent not found.",
+        }),
+      why: " with status code 404 (Torrent not found.)",
+    },
+  ])(
+    "leaves the entry as it was when the release can't be added again: $how",
+    async (
+      { addAgain, why },
+      {
+        em,
+        completedMovieContext: { completedMovie },
+        createPluginWorker,
+        services: { mediaEntryService },
+      },
+    ) => {
+      const [mediaEntry] = await completedMovie.getMediaEntries();
 
-    expect.assert(mediaEntry);
+      expect.assert(mediaEntry);
 
-    await em.persist(Object.assign(mediaEntry, lostDownload)).flush();
+      await em.persist(Object.assign(mediaEntry, lostDownload)).flush();
 
-    const { activeStream } = completedMovie;
+      const { activeStream } = completedMovie;
 
-    expect.assert(activeStream);
+      expect.assert(activeStream);
 
-    const streamLinkRequested = vi
-      .fn<Processor>()
-      .mockResolvedValue(serverError);
-
-    createPluginWorker(
-      "riven.media-item.stream-link.requested",
-      mediaEntry.plugin,
-      streamLinkRequested,
-    );
-
-    // The downloader won't add a release the debrid service no longer has cached
-    createPluginWorker(
-      "riven.media-item.download.requested",
-      mediaEntry.plugin,
-      vi
+      const streamLinkRequested = vi
         .fn<Processor>()
-        .mockRejectedValue(
-          new Error("The torrent was queued; it will not be downloaded"),
-        ),
-    );
+        .mockResolvedValue(serverError);
 
-    const { job } = await enqueueRequestStreamLink({
-      mediaEntryId: mediaEntry.id,
-      mediaItemTitle: mediaEntry.mediaItem.unwrap().fullTitle,
-    });
+      createPluginWorker(
+        "riven.media-item.stream-link.requested",
+        mediaEntry.plugin,
+        streamLinkRequested,
+      );
 
-    await expect(runSingleJob(job)).rejects.toThrow(
-      `Plugin failed to generate stream link for ${mediaEntry.path} with status code 500, and adding its release again failed: The torrent was queued; it will not be downloaded`,
-    );
+      createPluginWorker(
+        "riven.media-item.download.requested",
+        mediaEntry.plugin,
+        vi.fn<Processor>().mockImplementation(addAgain),
+      );
 
-    expect(streamLinkRequested).toHaveBeenCalledOnce();
+      const { job } = await enqueueRequestStreamLink({
+        mediaEntryId: mediaEntry.id,
+        mediaItemTitle: mediaEntry.mediaItem.unwrap().fullTitle,
+      });
 
-    await expect(
-      mediaEntryService.getMediaEntryById(mediaEntry.id),
-    ).resolves.toMatchObject(lostDownload);
+      await expect(runSingleJob(job)).rejects.toThrow(
+        `Plugin failed to generate stream link for ${mediaEntry.path} with status code 500, and adding its release again failed${why}`,
+      );
 
-    await expect(
-      em.findOne(BlacklistedStream, { stream: activeStream.infoHash }),
-    ).resolves.toBeNull();
-  });
+      expect(streamLinkRequested).toHaveBeenCalledOnce();
+
+      await expect(
+        mediaEntryService.getMediaEntryById(mediaEntry.id),
+      ).resolves.toMatchObject(lostDownload);
+
+      await expect(
+        em.findOne(BlacklistedStream, { stream: activeStream.infoHash }),
+      ).resolves.toBeNull();
+    },
+  );
 
   it("adds the release again only once when the link still fails", async ({
     em,
