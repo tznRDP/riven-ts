@@ -28,6 +28,12 @@ export const showAdapter: TmdbMediaAdapter = {
     return externalIds.imdb_id ?? null;
   },
 
+  async getAlternativeTitles(api, item) {
+    const { results } = await api.getShowAlternativeTitles(item.tmdbId);
+
+    return results ?? [];
+  },
+
   async getRecommendations(api, item) {
     const { results } = await api.getShowRecommendations(item.tmdbId);
 

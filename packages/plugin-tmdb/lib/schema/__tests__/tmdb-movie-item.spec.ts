@@ -122,6 +122,90 @@ it("defaults the details TMDB omits", async ({
   });
 });
 
+const originalTitleQuery = `
+  query TmdbMovieOriginalTitle {
+    tmdbItem(id: 496243) {
+      title
+      originalTitle
+      romanisedOriginalTitle
+    }
+  }
+`;
+
+it("gives a foreign movie its original title, in its own letters and in ours", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  server.use(
+    http.get("https://api.themoviedb.org/3/movie/496243", () =>
+      HttpResponse.json({
+        id: 496_243,
+        genres: [],
+        title: "Parasite",
+        original_title: "기생충",
+        original_language: "ko",
+        origin_country: ["KR"],
+      }),
+    ),
+    http.get(
+      "https://api.themoviedb.org/3/movie/496243/alternative_titles",
+      () =>
+        HttpResponse.json({
+          id: 496_243,
+          titles: [
+            { iso_3166_1: "TR", title: "Parazit", type: "" },
+            { iso_3166_1: "KR", title: "Gisaengchung", type: "" },
+          ],
+        }),
+    ),
+  );
+
+  const { body } = await gqlServer.executeOperation<{
+    tmdbItem: TmdbIndexerData;
+  }>({ query: originalTitleQuery }, { contextValue: gqlContext });
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.tmdbItem)).toStrictEqual({
+    title: "Parasite",
+    originalTitle: "기생충",
+    romanisedOriginalTitle: "Gisaengchung",
+  });
+});
+
+it("doesn't look for another spelling when the original title is in our letters", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  // A request for its alternative titles would have no handler, and fail the query
+  server.use(
+    http.get("https://api.themoviedb.org/3/movie/496243", () =>
+      HttpResponse.json({
+        id: 496_243,
+        genres: [],
+        title: "Let the Right One In",
+        original_title: "Låt den rätte komma in",
+        original_language: "sv",
+        origin_country: ["SE"],
+      }),
+    ),
+  );
+
+  const { body } = await gqlServer.executeOperation<{
+    tmdbItem: TmdbIndexerData;
+  }>({ query: originalTitleQuery }, { contextValue: gqlContext });
+
+  expect.assert(body.kind === "single");
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.tmdbItem)).toStrictEqual({
+    title: "Let the Right One In",
+    originalTitle: "Låt den rätte komma in",
+    romanisedOriginalTitle: null,
+  });
+});
+
 const movieOriginQuery = `
   query TmdbMovieOrigin {
     tmdbItem(id: 603) {

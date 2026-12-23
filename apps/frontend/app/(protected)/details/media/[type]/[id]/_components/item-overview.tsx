@@ -1,6 +1,5 @@
 import { cn } from "cn";
 import { startCase } from "es-toolkit";
-import React from "react";
 
 import { fly } from "#components/_animations/fly.ts";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
@@ -9,45 +8,39 @@ import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 
 import { ItemActionToolbar } from "./item-action-toolbar/item-action-toolbar";
+import { knownScores } from "./more-details.ts";
+import { OriginalTitle } from "./original-title.tsx";
 
 import type {
   IndexerData,
   MediaItem,
 } from "#app/_types/__generated__/graphql.ts";
+import type { OriginalTitleProps } from "./original-title.tsx";
 import type { ReactNode } from "react";
 
 interface ItemOverviewProps {
-  data: Omit<IndexerData, "mediaItem"> & {
-    mediaItem?: Pick<MediaItem, "id" | "isRequested" | "state"> | null;
-  };
+  data: Omit<IndexerData, "mediaItem"> &
+    Pick<OriginalTitleProps, "originalTitle" | "romanisedOriginalTitle"> & {
+      mediaItem?: Pick<MediaItem, "id" | "isRequested" | "state"> | null;
+    };
   /**
    * Shown to the right of the overview when the page has room for it (`details-wide`), and hidden otherwise.
+   * It has the item's runtime, language and ratings, so the overview leaves those out beside it.
    */
   aside?: ReactNode;
 }
 
 export function ItemOverview({ data, aside }: ItemOverviewProps) {
   const hasAside = Boolean(aside);
-
-  // Only the scores the item has, IMDb first
-  const scores = new Map(
-    (
-      [
-        ["IMDb", data.ratings?.imdb],
-        ["TMDb", data.ratings?.tmdb],
-      ] as const
-    ).flatMap(([source, rating]) =>
-      rating ? [[source, rating] as const] : [],
-    ),
-  );
+  const scores = knownScores(data.ratings);
 
   const details = [
-    data.year,
-    data.runtime,
-    data.language?.toUpperCase(),
-    data.certification,
-    startCase(data.status),
-  ].filter(Boolean);
+    { detail: data.year },
+    { detail: data.runtime, isInAside: hasAside },
+    { detail: data.language?.toUpperCase(), isInAside: hasAside },
+    { detail: data.certification },
+    { detail: startCase(data.status) },
+  ].filter(({ detail }) => Boolean(detail));
 
   return (
     <div
@@ -81,26 +74,35 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
       <div className="flex flex-col gap-5">
         <div
           className={cn(
-            "flex flex-wrap items-center gap-3 delay-100 animation-duration-400",
+            "flex flex-col gap-2 delay-100 animation-duration-400",
             fly,
           )}
         >
-          <h1
-            className="
-              text-3xl font-black tracking-tight text-foreground drop-shadow-md
-              sm:text-4xl
-              lg:text-5xl
-            "
-          >
-            {data.title}
-          </h1>
-          {data.mediaItem && (
-            <ItemStateBadge
-              className="inline-block h-8 px-3 py-1.5 text-sm font-medium"
-              id={data.mediaItem.id}
-              large
-            />
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <h1
+              className="
+                text-3xl font-black tracking-tight text-foreground
+                drop-shadow-md
+                sm:text-4xl
+                lg:text-5xl
+              "
+            >
+              {data.title}
+            </h1>
+            {data.mediaItem && (
+              <ItemStateBadge
+                className="inline-block h-8 px-3 py-1.5 text-sm font-medium"
+                id={data.mediaItem.id}
+                large
+              />
+            )}
+          </div>
+          <OriginalTitle
+            title={data.title}
+            language={data.language}
+            originalTitle={data.originalTitle}
+            romanisedOriginalTitle={data.romanisedOriginalTitle}
+          />
         </div>
         <ErrorFallback message="Failed to load item action toolbar.">
           <ItemActionToolbar
@@ -118,11 +120,17 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
             fly,
           )}
         >
-          {details.map((detail, i) => (
-            <React.Fragment key={detail}>
-              <span>{detail}</span>
+          {details.map(({ detail, isInAside }, i) => (
+            <span
+              key={detail}
+              className={cn(
+                "flex items-center gap-x-2.5",
+                isInAside && "details-wide:hidden",
+              )}
+            >
+              {detail}
               {i < details.length - 1 && <span className="text-border">•</span>}
-            </React.Fragment>
+            </span>
           ))}
         </div>
         {data.genres.length > 0 && (
@@ -148,7 +156,11 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
             ))}
           </div>
         )}
-        <RatingsRow scores={scores.size > 0 ? scores : null} loading={false} />
+        {scores && (
+          <div className={cn(hasAside && "details-wide:hidden")}>
+            <RatingsRow scores={scores} loading={false} />
+          </div>
+        )}
         <p
           className={cn(
             `

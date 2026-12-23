@@ -106,6 +106,63 @@ it("looks up a show by its TVDB ID", async ({
   });
 });
 
+it("gives a foreign show its original title, in its own letters and in ours", async ({
+  gqlContext,
+  gqlServer,
+  server,
+}) => {
+  server.use(
+    findHandler,
+    http.get("**/tv/1396", () =>
+      HttpResponse.json({
+        ...breakingBad,
+        name: "Squid Game",
+        original_name: "오징어 게임",
+        original_language: "ko",
+        origin_country: ["KR"],
+      }),
+    ),
+    http.get("**/tv/1396/alternative_titles", () =>
+      HttpResponse.json({
+        id: 1396,
+        results: [
+          {
+            iso_3166_1: "KR",
+            title: "Ojingeo Geim",
+            type: "Revised romanization",
+          },
+        ],
+      }),
+    ),
+  );
+
+  const { body } = await gqlServer.executeOperation<{
+    tmdbItem: IndexerData;
+  }>(
+    {
+      query: `
+        query TmdbShowOriginalTitle {
+          tmdbItem(id: "81189", type: show) {
+            title
+            originalTitle
+            romanisedOriginalTitle
+          }
+        }
+      `,
+    },
+    { contextValue: gqlContext },
+  );
+
+  assert.ok(body.kind === "single");
+
+  expect(body.singleResult.errors).toBeUndefined();
+  expect(structuredClone(body.singleResult.data?.tmdbItem)).toStrictEqual({
+    title: "Squid Game",
+    originalTitle: "오징어 게임",
+    romanisedOriginalTitle: "Ojingeo Geim",
+  });
+});
+
 const showDetailsQuery = `
   query TmdbShowDetails {
     tmdbItem(id: "81189", type: show) {

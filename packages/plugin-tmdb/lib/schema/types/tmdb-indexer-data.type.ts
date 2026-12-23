@@ -93,6 +93,13 @@ export class TmdbIndexerData
 
   public originCountry?: string[] | null;
 
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "The title in the language a movie or show was made in, in that language's own letters, when looked up on its own.",
+  })
+  public originalTitle?: string | null;
+
   @Field(() => TmdbCollection, {
     nullable: true,
     description:
