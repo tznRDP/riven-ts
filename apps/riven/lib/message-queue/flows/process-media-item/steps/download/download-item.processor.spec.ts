@@ -342,8 +342,9 @@ it("rethrows unexpected errors whilst persisting the results", async ({
   expect(sendEvent).not.toHaveBeenCalled();
 });
 
-it("leaves the item as it was when no downloader can get a release picked by hand", async ({
+it("leaves the item as it was, and says why, when no downloader can get a release picked by hand", async ({
   createMockJob,
+  createMockJobChildKey,
   scrapedShowContext: { scrapedShow },
   mockSentryScope,
   services,
@@ -353,7 +354,13 @@ it("leaves the item as it was when no downloader can get a release picked by han
     isManualScrape: true as const,
   });
 
-  vi.spyOn(job, "getChildrenValues").mockResolvedValue({});
+  const failureReason = "The release isn't cached on TorBox.";
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({
+    [createMockJobChildKey("download-item.find-valid-torrent")]: {
+      failureReason,
+    },
+  });
 
   const sendEvent = vi.fn<MainRunnerMachineIntake>();
 
@@ -362,10 +369,42 @@ it("leaves the item as it was when no downloader can get a release picked by han
       { job, scope: mockSentryScope },
       { sendEvent, services, plugins: new Map() },
     ),
-  ).rejects.toThrow(UnrecoverableError);
+  ).rejects.toThrow(new UnrecoverableError(failureReason));
 
   // The error event would have Riven get the show's episodes one by one
   expect(sendEvent).not.toHaveBeenCalled();
+});
+
+it("passes on what went wrong when the search for a release picked by hand breaks down", async ({
+  createMockJob,
+  createMockJobChildKey,
+  scrapedMovieContext: { scrapedMovie },
+  mockSentryScope,
+  services,
+}) => {
+  const job = await createMockJob({
+    id: scrapedMovie.id,
+    isManualScrape: true as const,
+  });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({});
+  vi.spyOn(job, "getIgnoredChildrenFailures").mockResolvedValue({
+    [createMockJobChildKey("download-item.find-valid-torrent")]:
+      "Connection terminated unexpectedly",
+  });
+
+  await expect(
+    downloadItemProcessor(
+      { job, scope: mockSentryScope },
+      {
+        sendEvent: vi.fn<MainRunnerMachineIntake>(),
+        services,
+        plugins: new Map(),
+      },
+    ),
+  ).rejects.toThrow(
+    new UnrecoverableError("Connection terminated unexpectedly"),
+  );
 });
 
 it("tells the item's page to refresh once a release picked by hand is downloaded", async ({

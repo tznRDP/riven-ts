@@ -3,6 +3,7 @@ import chalk from "chalk";
 import { logger } from "#utilities/logger/logger.ts";
 import { getRuntimeSettings } from "#utilities/runtime-settings.ts";
 
+import { getDownloaderName } from "./describe-failed-download.ts";
 import { describeProvider } from "./describe-provider.ts";
 import { getCachedTorrentFiles } from "./get-cached-torrent-files.ts";
 import { getValidTorrentFiles } from "./get-valid-torrent-files.ts";
@@ -22,6 +23,7 @@ export async function checkCachedFiles(
     parent,
     rivenContext,
     manualScrape,
+    failureReasons,
   }: FindValidTorrentContext,
   infoHash: string,
   pluginName: string,
@@ -70,6 +72,10 @@ export async function checkCachedFiles(
   logger.log(
     manualScrape ? "info" : "verbose",
     `${infoHash} is not immediately available on ${pluginName}${describeProvider("via", provider)} for ${mediaItem.fullTitle}; skipping...`,
+  );
+
+  failureReasons.push(
+    `The release isn't cached on ${getDownloaderName(pluginName, provider)}.`,
   );
 
   return false;

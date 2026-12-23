@@ -5,31 +5,38 @@ import { InvalidTorrentError } from "#message-queue/sandboxed-jobs/jobs/validate
 import { logger } from "#utilities/logger/logger.ts";
 
 import { checkCachedFiles } from "./check-cached-files.ts";
+import {
+  describeFailedDownload,
+  getDownloaderName,
+  toSentence,
+} from "./describe-failed-download.ts";
 import { describeProvider } from "./describe-provider.ts";
 import { getPluginDownloadResult } from "./get-plugin-download-result.ts";
 import { getValidTorrentFiles } from "./get-valid-torrent-files.ts";
 
 import type { FindValidTorrentContext } from "#message-queue/flows/process-media-item/steps/download/steps/find-valid-torrent/find-valid-torrent.processor.ts";
 import type { ValidTorrent } from "#message-queue/flows/process-media-item/steps/download/steps/find-valid-torrent/find-valid-torrent.schema.ts";
+import type { FailedDownload } from "./describe-failed-download.ts";
 import type { RivenPlugin } from "@repo/util-plugin-sdk";
-import type { MediaItemDownloadRequestedResponse } from "@repo/util-plugin-sdk/schemas/events/media-item.download-requested.event";
-
-type FailedDownload = Extract<
-  MediaItemDownloadRequestedResponse,
-  { success: false }
->;
 
 /**
  * Blacklists a release the downloader says is dead, unless it was picked by
  * hand: the picker is told why it can't be used instead.
  */
 async function handleFailedDownload(
-  { job, mediaItem, streamService, manualScrape }: FindValidTorrentContext,
+  {
+    job,
+    mediaItem,
+    streamService,
+    manualScrape,
+    failureReasons,
+  }: FindValidTorrentContext,
   infoHash: string,
   pluginName: string,
   provider: string | null,
-  { statusCode, reason }: FailedDownload,
+  failedDownload: FailedDownload,
 ) {
+  const { statusCode, reason } = failedDownload;
   const why = [`status ${statusCode.toString()}`, reason]
     .filter(Boolean)
     .join(": ");
@@ -37,6 +44,13 @@ async function handleFailedDownload(
 
   if (manualScrape) {
     logger.info(message);
+
+    failureReasons.push(
+      describeFailedDownload(
+        getDownloaderName(pluginName, provider),
+        failedDownload,
+      ),
+    );
 
     return;
   }
@@ -84,6 +98,7 @@ export async function attemptProviderDownload(
     rivenContext,
     streamService,
     manualScrape,
+    failureReasons,
   } = context;
 
   const isBlacklisted = await streamService.isStreamBlacklisted({
@@ -170,6 +185,10 @@ export async function attemptProviderDownload(
     logger.log(
       manualScrape ? "info" : "debug",
       `${mediaItem.type} ${mediaItem.fullTitle} - ${errorMessage}`,
+    );
+
+    failureReasons.push(
+      `Something went wrong with ${getDownloaderName(pluginName, provider)}: ${toSentence(errorMessage.replace(/^\w*Error: /u, ""))}`,
     );
 
     return null;

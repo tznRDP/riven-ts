@@ -158,7 +158,9 @@ export const processMediaItemProcessor =
           "partially_completed",
         ]);
 
-        if (!successfulStates.has(item.state)) {
+        // A release picked by hand has been downloaded by now, for what it
+        // covers: the rest of a show can stay paused, or missing
+        if (!job.data.manualScrape && !successfulStates.has(item.state)) {
           throw new UnrecoverableError(
             `Processing of ${chalk.bold(item.fullTitle)} did not complete successfully. Final state: ${item.state}`,
           );

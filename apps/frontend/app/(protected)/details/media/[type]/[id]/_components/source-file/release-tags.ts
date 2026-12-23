@@ -8,17 +8,6 @@ const codecNames: Partial<Record<string, string>> = {
   x265: "HEVC",
 };
 
-const providerNames: Partial<Record<string, string>> = {
-  alldebrid: "AllDebrid",
-  debridlink: "Debrid-Link",
-  easydebrid: "EasyDebrid",
-  offcloud: "Offcloud",
-  pikpak: "PikPak",
-  premiumize: "Premiumize",
-  realdebrid: "Real-Debrid",
-  torbox: "TorBox",
-};
-
 const text = (value: unknown) =>
   typeof value === "string" && value.length > 0 ? value : undefined;
 
@@ -63,9 +52,4 @@ export function releaseGroup(parsedData: Record<string, unknown> | undefined) {
 /** The release's full name, as its torrent is called. */
 export function releaseName(parsedData: Record<string, unknown> | undefined) {
   return text(parsedData?.["rawTitle"]);
-}
-
-/** How a debrid service is usually written, e.g. `TorBox` for `torbox`. */
-export function providerName(provider: string) {
-  return providerNames[provider.toLowerCase()] ?? provider;
 }

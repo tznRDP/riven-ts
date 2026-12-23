@@ -113,7 +113,7 @@ const it = baseIt
         download,
       );
 
-      const job = await createMockJob({
+      const job = await createMockJob<FindValidTorrentFlow["input"]>({
         failedInfoHashes: [],
         id: scrapedMovie.id,
         itemTitle: scrapedMovie.title,
@@ -388,6 +388,89 @@ it.for([503, 404, 410])(
     ).resolves.toBe(false);
   },
 );
+
+it("says why each provider couldn't get a release picked by hand", async ({
+  torrentFile,
+  mockFlowProcessorContext,
+  mockSentryScope,
+  setup: { cacheCheck, download, infoHash, job, mockProviderList },
+}) => {
+  job.data.manualScrape = { infoHash, attemptId: "attempt-1" };
+
+  cacheCheck.mockImplementation(async ({ data: { provider } }) =>
+    Promise.resolve(provider === "torbox" ? {} : { [infoHash]: [torrentFile] }),
+  );
+  download.mockImplementation(async ({ data: { provider } }) =>
+    provider === "premiumize"
+      ? Promise.reject(new Error("fetch failed"))
+      : Promise.resolve({
+          success: false,
+          statusCode: 500,
+          reason: "Database error",
+        }),
+  );
+
+  mockProviderList({
+    providers: ["torbox", "realdebrid", "premiumize"],
+    rateLimitedProviders: {},
+  });
+
+  await expect(
+    findValidTorrentProcessor(
+      { job, scope: mockSentryScope, token: "test-token" },
+      mockFlowProcessorContext,
+    ),
+  ).resolves.toStrictEqual({
+    failureReason:
+      "The release isn't cached on TorBox. Real-Debrid couldn't get the release (500): Database error. Something went wrong with Premiumize: fetch failed.",
+  });
+});
+
+it("says why the files of a release picked by hand can't be used", async ({
+  torrentFile,
+  mockFlowProcessorContext,
+  mockSentryScope,
+  setup: { cacheCheck, infoHash, job, mockProviderList, validate },
+}) => {
+  job.data.manualScrape = { infoHash, attemptId: "attempt-1" };
+
+  cacheCheck.mockResolvedValue({ [infoHash]: [torrentFile] });
+  validate.mockResolvedValue({
+    success: false,
+    reason: "None of the release's video files could be matched to Movie",
+  });
+
+  mockProviderList({ providers: ["torbox"], rateLimitedProviders: {} });
+
+  await expect(
+    findValidTorrentProcessor(
+      { job, scope: mockSentryScope, token: "test-token" },
+      mockFlowProcessorContext,
+    ),
+  ).resolves.toStrictEqual({
+    failureReason:
+      "None of the release's video files could be matched to Movie.",
+  });
+});
+
+it("says so when there's no downloader to get a release picked by hand with", async ({
+  mockFlowProcessorContext,
+  mockSentryScope,
+  setup: { infoHash, job, mockProviderList },
+}) => {
+  job.data.manualScrape = { infoHash, attemptId: "attempt-1" };
+
+  mockProviderList({ providers: [], rateLimitedProviders: {} });
+
+  await expect(
+    findValidTorrentProcessor(
+      { job, scope: mockSentryScope, token: "test-token" },
+      mockFlowProcessorContext,
+    ),
+  ).resolves.toStrictEqual({
+    failureReason: "Riven has no downloader to get it with.",
+  });
+});
 
 it("stops trying other providers once the torrent's files fail validation", async ({
   torrentFile,

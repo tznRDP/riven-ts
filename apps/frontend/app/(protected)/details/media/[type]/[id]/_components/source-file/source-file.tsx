@@ -1,6 +1,6 @@
-import { cn } from "cn";
+import { getDebridServiceName } from "@repo/util-plugin-sdk/utilities/debrid-service-name";
 
-import { providerName } from "./release-tags.ts";
+import { cn } from "cn";
 
 export interface SourceFileProps {
   /** What it's called above the name: `Source file`, or `Source` for a pack. */
@@ -50,7 +50,7 @@ export function SourceFile({
     fileCount !== undefined &&
       `${fileCount.toString()} ${fileCount === 1 ? "file" : "files"}`,
     group,
-    provider && `via ${providerName(provider)}`,
+    provider && `via ${getDebridServiceName(provider)}`,
   ].filter(Boolean);
 
   return (

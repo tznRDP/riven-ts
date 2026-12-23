@@ -62,6 +62,11 @@
       "production": "./dist/helpers/*.js",
       "default": "./lib/helpers/*.ts"
     },
+    "./utilities/debrid-service-name": {
+      "types": "./dist/utilities/debrid-service-name.d.ts",
+      "production": "./dist/utilities/debrid-service-name.js",
+      "default": "./lib/utilities/debrid-service-name.ts"
+    },
     "./utilities/datasource-map": {
       "types": "./dist/utilities/datasource-map.d.ts",
       "production": "./dist/utilities/datasource-map.js",
