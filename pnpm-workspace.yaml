@@ -220,7 +220,7 @@ catalog:
   luxon: ^3.7.2
   msw: ^3.0.3
   msw-storybook-addon: ^3.0.3
-  next: ^16.5.1
+  next: ^16.5.3
   next-safe-action: ^8.5.5
   nyc: ^18.0.0
   oxfmt: ^0.75.0
