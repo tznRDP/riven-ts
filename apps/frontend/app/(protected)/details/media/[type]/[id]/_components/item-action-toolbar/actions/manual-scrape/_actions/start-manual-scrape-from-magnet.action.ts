@@ -19,8 +19,8 @@ const inputSchema = z.object({
 
 /**
  * Adds a release to an item from a magnet link, or a bare info hash, and
- * downloads it. Riven's reason for refusing the link is returned as the
- * magnet's validation error.
+ * downloads it. Returns the ID to follow how that goes with. Riven's reason
+ * for refusing the link is returned as the magnet's validation error.
  */
 export const startManualScrapeFromMagnet = permissionActionClient
   .metadata({ permissions: { item: ["scrape"] } })
@@ -57,5 +57,5 @@ export const startManualScrapeFromMagnet = permissionActionClient
       throw new Error("Failed to start the manual scrape");
     }
 
-    return { infoHash };
+    return { attemptId: data.startManualScrape };
   });

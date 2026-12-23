@@ -27,7 +27,8 @@ const inputSchema = z.object({
 
 /**
  * Downloads a release Riven already has for an item, picked by hand, with its
- * files mapped to episodes by hand, if they were.
+ * files mapped to episodes by hand, if they were. Returns the ID to follow how
+ * that goes with.
  */
 export const startManualScrape = permissionActionClient
   .metadata({ permissions: { item: ["scrape"] } })
@@ -42,5 +43,5 @@ export const startManualScrape = permissionActionClient
       throw new Error("Failed to start the manual scrape");
     }
 
-    return { success: true };
+    return { attemptId: data.startManualScrape };
   });
