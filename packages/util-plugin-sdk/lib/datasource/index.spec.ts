@@ -422,6 +422,33 @@ it("rejects with the response of a request that fails with a fatal status", asyn
   expect(requestCount).toBe(1);
 });
 
+it.for([
+  {
+    kind: "JSON",
+    respond: () =>
+      HttpResponse.json({ error: { message: "Gone" } }, { status: 410 }),
+    parsedBody: { error: { message: "Gone" } },
+  },
+  {
+    kind: "text",
+    respond: () => HttpResponse.html("<h1>Gone</h1>", { status: 410 }),
+    parsedBody: null,
+  },
+])(
+  "keeps the body of a request that fails when it's JSON: $kind",
+  async ({ respond, parsedBody }, { server, dataSourceConfig }) => {
+    server.use(http.get("**/endpoint", respond));
+
+    const dataSource = new TestDataSource(dataSourceConfig);
+    const error = await dataSource
+      .fetch("endpoint")
+      .catch((fetchError: unknown) => fetchError);
+
+    expect.assert(error instanceof DataSourceHTTPError);
+    expect(error.parsedBody).toStrictEqual(parsedBody);
+  },
+);
+
 it("retries a request that fails with a non-fatal status", async ({
   server,
   dataSourceConfig,
