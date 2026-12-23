@@ -26,6 +26,11 @@ describe(getLevRatio, () => {
     ["The Simpsons Movie", "The Simpsons Movie", 1],
     ["American Horror Story", "American Story Horror", 0],
     ["S W A T", "S.W.A.T.", 1],
+    // An abbreviation's letters come out of a release's name spaced, or closed up
+    ["S.W.A.T.", "SWAT", 1],
+    ["V/H/S/85", "V H S 85", 1],
+    ["V/H/S/85", "V H S 99", 0],
+    ["V/H/S", "V H S 2", 0],
   ] as const)("getLevRatio(%s, %s) => %s", ([a, b, expected]) => {
     expect(getLevRatio(a, b, 0.85, {})).toBe(expected);
   });
