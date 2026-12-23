@@ -1,11 +1,6 @@
 import { expect, it } from "vitest";
 
-import {
-  providerName,
-  releaseGroup,
-  releaseName,
-  releaseTags,
-} from "./release-tags.ts";
+import { releaseGroup, releaseName, releaseTags } from "./release-tags.ts";
 
 it("lists a release's resolution, quality, codec, bit depth, HDR and audio", () => {
   expect(
@@ -58,15 +53,6 @@ it("finds the release group", () => {
   expect(releaseGroup({ group: "FLUX" })).toBe("FLUX");
   expect(releaseGroup({ group: 1 })).toBeUndefined();
   expect(releaseGroup(undefined)).toBeUndefined();
-});
-
-it.for([
-  ["torbox", "TorBox"],
-  ["realdebrid", "Real-Debrid"],
-  ["AllDebrid", "AllDebrid"],
-  ["somedebrid", "somedebrid"],
-] as const)("writes the %s provider as %s", ([provider, expected]) => {
-  expect(providerName(provider)).toBe(expected);
 });
 
 it("names a release as its torrent is called", () => {

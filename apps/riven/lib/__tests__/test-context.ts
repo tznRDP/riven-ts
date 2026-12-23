@@ -467,10 +467,11 @@ export const it = testBase
   )
   .extend(
     "gqlSubscribe",
-    ({ gqlSchema, gqlContext }, { onCleanup }) =>
+    ({ gqlSchema, gqlContext, createGqlContext }, { onCleanup }) =>
       async <TResult, TVariables extends Record<string, unknown>>(
         document: TypedDocumentNode<TResult, TVariables>,
         variables: TVariables,
+        principal?: Principal,
       ) => {
         // Vite resolves `graphql` to its ESM build, whereas type-graphql (loaded by Node)
         // uses the CJS build, so the schema must be executed by the same CJS module.
@@ -482,7 +483,7 @@ export const it = testBase
           schema: gqlSchema,
           document,
           variableValues: variables,
-          contextValue: gqlContext,
+          contextValue: principal ? createGqlContext(principal) : gqlContext,
         });
 
         if (!(Symbol.asyncIterator in result)) {

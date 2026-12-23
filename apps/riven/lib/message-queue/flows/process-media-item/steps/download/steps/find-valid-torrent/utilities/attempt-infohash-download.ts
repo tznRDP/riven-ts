@@ -2,6 +2,7 @@ import { InvalidTorrentError } from "#message-queue/sandboxed-jobs/jobs/validate
 import { logger } from "#utilities/logger/logger.ts";
 
 import { attemptPluginDownload } from "./attempt-plugin-download.ts";
+import { toSentence } from "./describe-failed-download.ts";
 
 import type {
   FindValidTorrentContext,
@@ -45,6 +46,8 @@ export async function attemptInfoHashDownload(
       );
 
       await context.job.log(`${infoHash} failed validation: ${error.message}`);
+
+      context.failureReasons.push(toSentence(error.message));
 
       break;
     }

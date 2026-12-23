@@ -12,22 +12,32 @@ import {
   Mutation,
   Query,
   Resolver,
+  Root,
+  Subscription,
 } from "type-graphql";
 
 import { parseMagnetLink } from "#database/services/stream/utilities/parse-magnet-link.ts";
 import { mediaItemActionPermissions } from "#graphql/auth/media-item-action-permissions.ts";
 import { CoreContext } from "#graphql/decorators/core-context.ts";
 import { RequestItemInput } from "#graphql/resolvers/item-request/inputs/request-item.input.ts";
+import { subscribeToQueueView } from "#graphql/resolvers/queue/utilities/queue-live-pollers.ts";
 import { clearDeduplicationJob } from "#message-queue/utilities/clear-deduplication-job.ts";
 
 import { StartManualScrapeInput } from "./inputs/start-manual-scrape.input.ts";
 import { ManualRescrapeResult } from "./types/manual-rescrape-result.type.ts";
 import { ManualScrapeFiles } from "./types/manual-scrape-files.type.ts";
+import { ManualScrapeProgress } from "./types/manual-scrape-progress.type.ts";
 import { ManualScrapeRelease } from "./types/manual-scrape-release.type.ts";
+import {
+  loadManualScrapeProgress,
+  manualScrapeQueueName,
+} from "./utilities/load-manual-scrape-progress.ts";
 
 import type { ApolloServerContext } from "#graphql/context.ts";
+import type { LiveEmission } from "#graphql/resolvers/queue/utilities/live-poller.ts";
 import type { Stream } from "@repo/util-plugin-sdk/dto/entities";
 import type { UUID } from "node:crypto";
+import type { SubscribeResolverData } from "type-graphql";
 
 /**
  * How long to wait for an item added for a manual scrape to be indexed:
@@ -298,9 +308,9 @@ export class ManualScrapingResolver {
   }
 
   @RequirePermissions(mediaItemActionPermissions.manualScrape)
-  @Mutation(() => Boolean, {
+  @Mutation(() => ID, {
     description:
-      "Downloads a release picked by hand for a media item, whether Riven would pick it or not. It replaces the files the item has for the episodes it covers, and takes the release off the blacklist. Anything Riven is already doing for the item is stopped.",
+      "Downloads a release picked by hand for a media item, whether Riven would pick it or not. It replaces the files the item has for the episodes it covers, and takes the release off the blacklist. Anything Riven is already doing for the item is stopped. Returns the ID to follow `manualScrapeProgress` with.",
   })
   public async startManualScrape(
     @Arg("input", () => StartManualScrapeInput)
@@ -334,7 +344,7 @@ export class ManualScrapingResolver {
       `process-${item.type}-${item.id}`,
     );
 
-    await enqueueProcessMediaItem({
+    const nodes = await enqueueProcessMediaItem({
       id: item.id,
       step: "download",
       isRootItem: mediaItemService.rootItemTypes.has(item.type),
@@ -359,7 +369,37 @@ export class ManualScrapingResolver {
       `Manual scrape: getting ${chalk.bold(stream.parsedData.rawTitle)} (${infoHash}) for ${chalk.bold(item.fullTitle)}${mappedByHand}`,
     );
 
-    return true;
+    const attemptId = nodes?.[0]?.job.id;
+
+    assert.ok(attemptId, `No job was added for ${item.fullTitle}`);
+
+    return attemptId;
+  }
+
+  @RequirePermissions(mediaItemActionPermissions.manualScrape)
+  @Subscription(() => ManualScrapeProgress, {
+    description:
+      "Emits how getting a release picked by hand is going straight away, and again whenever that changes, until it's done, it failed or it was stopped.",
+    subscribe: async ({
+      args: { attemptId },
+    }: SubscribeResolverData<unknown, { attemptId: string }>) =>
+      subscribeToQueueView(
+        JSON.stringify(["manualScrape", attemptId]),
+        manualScrapeQueueName,
+        async () => loadManualScrapeProgress(attemptId),
+      ),
+  })
+  public manualScrapeProgress(
+    @Arg("attemptId", () => ID, {
+      description: "The ID `startManualScrape` returned.",
+    })
+    _attemptId: string,
+    @Root() emission: LiveEmission<ManualScrapeProgress>,
+  ): ManualScrapeProgress {
+    // While Redis can't be read, it's as good as still going
+    return emission.kind === "snapshot"
+      ? emission.value
+      : { status: "in-progress", failureReason: null };
   }
 
   @RequirePermissions(mediaItemActionPermissions.manualScrape)

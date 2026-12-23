@@ -67,7 +67,18 @@ export const FindValidTorrentFlow = createFlowSchema(
         })
         .optional(),
     }),
-    output: createPluginResultSchema(ValidTorrent).nullable(),
+    output: z
+      .union([
+        createPluginResultSchema(ValidTorrent),
+        z.object({
+          /**
+           * Why a release picked by hand can't be used, for the person who
+           * picked it.
+           */
+          failureReason: z.string().min(1),
+        }),
+      ])
+      .nullable(),
   },
 );
 

@@ -539,7 +539,7 @@ it("tries only a release picked by hand, unranked, in jobs of its own", async ({
   });
 });
 
-it("doesn't blacklist a release picked by hand that a downloader says is gone", async ({
+it("says why, and doesn't blacklist it, when a downloader can't find a release picked by hand", async ({
   em,
   createMockJob,
   createPluginWorker,
@@ -572,7 +572,10 @@ it("doesn't blacklist a release picked by hand that a downloader says is gone", 
       { job, scope: mockSentryScope, token: "test-token" },
       mockFlowProcessorContext,
     ),
-  ).resolves.toBeNull();
+  ).resolves.toStrictEqual({
+    failureReason:
+      "@repo/plugin-test couldn't find the release (404). Try it again later, or select another.",
+  });
 
   await expect(em.fork().count(BlacklistedStream, {})).resolves.toBe(0);
 });

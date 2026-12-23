@@ -48,6 +48,11 @@ export interface FindValidTorrentContext {
    * isn't blacklisted when a downloader refuses it.
    */
   manualScrape: FindValidTorrentJob["data"]["manualScrape"];
+  /**
+   * Why each downloader couldn't get a release picked by hand, in sentences
+   * for the person who picked it.
+   */
+  failureReasons: string[];
 }
 
 export interface InfoHashAttemptState {
@@ -112,6 +117,7 @@ export const findValidTorrentProcessor =
         ),
         rateLimitReattemptDatetime: null,
         manualScrape,
+        failureReasons: [],
       };
 
       for (const infoHash of uncheckedInfoHashes) {
@@ -154,6 +160,14 @@ export const findValidTorrentProcessor =
         await job.moveToDelayed(rateLimitReattemptDatetime.toMillis(), token);
 
         throw new DelayedError();
+      }
+
+      if (manualScrape) {
+        return {
+          failureReason:
+            context.failureReasons.join(" ") ||
+            "Riven has no downloader to get it with.",
+        };
       }
 
       return null;

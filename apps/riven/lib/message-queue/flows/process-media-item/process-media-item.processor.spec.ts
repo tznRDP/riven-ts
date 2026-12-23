@@ -347,6 +347,26 @@ it("fails when the item has not been downloaded after processing", async ({
   );
 });
 
+it("finishes with a release picked by hand, whatever state the rest of the item is in", async ({
+  createProcessorJob,
+  processJob,
+  scrapedMovieContext: {
+    scrapedMovie,
+    streams: [stream],
+  },
+}) => {
+  expect.assert(stream);
+
+  const job = await createProcessorJob(scrapedMovie, {
+    step: "validate-download",
+    manualScrape: { infoHash: stream.infoHash },
+  });
+
+  await expect(processJob(job)).resolves.toBeUndefined();
+
+  expect(job.data.step).toBe("complete");
+});
+
 it("fails when the item does not exist", async ({
   createProcessorJob,
   processJob,

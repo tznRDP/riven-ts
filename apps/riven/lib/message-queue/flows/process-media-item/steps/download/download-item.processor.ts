@@ -27,22 +27,28 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
 
     const item = await mediaItemService.getMediaItemById(job.data.id);
 
-    if (!finalResult) {
+    if (!finalResult || "failureReason" in finalResult) {
       const error = new Error(
         "No valid torrent found after trying all downloaders",
       );
 
       // A release picked by hand that can't be used leaves the item as it was,
       // instead of having Riven get its episodes one by one
-      if (!job.data.isManualScrape) {
-        await streamService.settleReleaseReplacements(job.data.id, null);
+      if (job.data.isManualScrape) {
+        const failures = Object.values(await job.getIgnoredChildrenFailures());
 
-        sendEvent({
-          type: "riven.media-item.download.error",
-          item,
-          error,
-        });
+        throw new UnrecoverableError(
+          finalResult?.failureReason ?? (failures.join("; ") || error.message),
+        );
       }
+
+      await streamService.settleReleaseReplacements(job.data.id, null);
+
+      sendEvent({
+        type: "riven.media-item.download.error",
+        item,
+        error,
+      });
 
       throw new UnrecoverableError(
         `Failed to download ${chalk.bold(item.fullTitle)}: ${error.message}`,

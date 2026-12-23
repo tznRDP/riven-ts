@@ -7,12 +7,19 @@ import {
 } from "@repo/util-plugin-sdk/dto/entities";
 
 import { gql } from "@apollo/client";
+import { UnrecoverableError } from "bullmq";
 import { DateTime } from "luxon";
+import { randomUUID } from "node:crypto";
 import { describe, expect, vi } from "vitest";
 
 import { it } from "#__tests__/test-context.ts";
 import { mediaItemActionPermissions } from "#graphql/auth/media-item-action-permissions.ts";
 import { enqueueProcessItemRequest } from "#message-queue/flows/process-item-request/enqueue-process-item-request.ts";
+import { processMediaItemProcessor } from "#message-queue/flows/process-media-item/process-media-item.processor.ts";
+import { ProcessMediaItemFlow } from "#message-queue/flows/process-media-item/process-media-item.schema.ts";
+import { downloadItemProcessor } from "#message-queue/flows/process-media-item/steps/download/download-item.processor.ts";
+import { DownloadItemFlow } from "#message-queue/flows/process-media-item/steps/download/download-item.schema.ts";
+import { FindValidTorrentFlow } from "#message-queue/flows/process-media-item/steps/download/steps/find-valid-torrent/find-valid-torrent.schema.ts";
 import { createQueue } from "#message-queue/utilities/create-queue.ts";
 import { runSingleJob } from "#message-queue/utilities/run-single-job.ts";
 
@@ -27,6 +34,8 @@ import type {
   ManualScrapingResolverSpecGetFilesQueryVariables,
   ManualScrapingResolverSpecGetReleasesQuery,
   ManualScrapingResolverSpecGetReleasesQueryVariables,
+  ManualScrapingResolverSpecManualScrapeProgressSubscription,
+  ManualScrapingResolverSpecManualScrapeProgressSubscriptionVariables,
   ManualScrapingResolverSpecRequestItemForManualScrapeMutation,
   ManualScrapingResolverSpecRequestItemForManualScrapeMutationVariables,
   ManualScrapingResolverSpecRescrapeReleasesMutation,
@@ -120,6 +129,18 @@ const START_MANUAL_SCRAPE: TypedDocumentNode<
     $input: StartManualScrapeInput!
   ) {
     startManualScrape(input: $input)
+  }
+`;
+
+const MANUAL_SCRAPE_PROGRESS: TypedDocumentNode<
+  ManualScrapingResolverSpecManualScrapeProgressSubscription,
+  ManualScrapingResolverSpecManualScrapeProgressSubscriptionVariables
+> = gql`
+  subscription ManualScrapingResolverSpecManualScrapeProgress($attemptId: ID!) {
+    manualScrapeProgress(attemptId: $attemptId) {
+      status
+      failureReason
+    }
   }
 `;
 
@@ -497,7 +518,6 @@ it("starts a manual scrape: the release comes off the blacklist and the item's j
 
   expect.assert(body.kind === "single");
   expect(body.singleResult.errors).toBeUndefined();
-  expect(body.singleResult.data?.startManualScrape).toBe(true);
 
   await expect(
     em.fork().count(BlacklistedStream, { stream: pickedStream.infoHash }),
@@ -506,14 +526,184 @@ it("starts a manual scrape: the release comes off the blacklist and the item's j
   const jobs = await queue.getJobs();
 
   expect(jobs.map(({ id }) => id)).not.toContain(previousJob.id);
-  expect(jobs.map(({ data }) => data)).toMatchObject([
+  expect(jobs).toMatchObject([
     {
-      step: "download",
-      isRootItem: true,
-      mediaItem: { id: completedMovie.id },
-      manualScrape: { infoHash: pickedStream.infoHash },
+      id: body.singleResult.data?.startManualScrape,
+      data: {
+        step: "download",
+        isRootItem: true,
+        mediaItem: { id: completedMovie.id },
+        manualScrape: { infoHash: pickedStream.infoHash },
+      },
     },
   ]);
+});
+
+it("tells why a release picked by hand couldn't be used", async ({
+  createFlowWorker,
+  gqlContext,
+  gqlServer,
+  gqlSubscribe,
+  completedMovieContext: { completedMovie, streams },
+}) => {
+  const [, pickedStream] = streams;
+  const failureReason =
+    "TorBox couldn't find the release (404). Try it again later, or select another.";
+
+  expect.assert(pickedStream);
+
+  createFlowWorker(
+    FindValidTorrentFlow,
+    vi.fn().mockResolvedValue({ failureReason }),
+  );
+  createFlowWorker(DownloadItemFlow, downloadItemProcessor);
+
+  const { queue } = createFlowWorker(
+    ProcessMediaItemFlow,
+    processMediaItemProcessor,
+  );
+
+  const { body } = await gqlServer.executeOperation<
+    ManualScrapingResolverSpecStartManualScrapeMutation,
+    ManualScrapingResolverSpecStartManualScrapeMutationVariables
+  >(
+    {
+      query: START_MANUAL_SCRAPE,
+      variables: {
+        input: {
+          mediaItemId: completedMovie.id,
+          infoHash: pickedStream.infoHash,
+        },
+      },
+    },
+    { contextValue: gqlContext },
+  );
+
+  expect.assert(body.kind === "single");
+
+  const attemptId = body.singleResult.data?.startManualScrape;
+
+  expect.assert(attemptId);
+
+  const job = await queue.getJob(attemptId);
+
+  expect.assert(job);
+
+  await expect(runSingleJob(job)).rejects.toThrow(failureReason);
+
+  const { nextEvent } = await gqlSubscribe(MANUAL_SCRAPE_PROGRESS, {
+    attemptId,
+  });
+
+  await expect(nextEvent).resolves.toStrictEqual({
+    data: { manualScrapeProgress: { status: "FAILED", failureReason } },
+  });
+});
+
+it("tells when a release picked by hand is in", async ({
+  createFlowWorker,
+  gqlSubscribe,
+}) => {
+  const { queue } = createFlowWorker(ProcessMediaItemFlow, vi.fn());
+  const job = await queue.add("process", {});
+
+  await runSingleJob(job);
+
+  const { nextEvent } = await gqlSubscribe(MANUAL_SCRAPE_PROGRESS, {
+    attemptId: String(job.id),
+  });
+
+  await expect(nextEvent).resolves.toStrictEqual({
+    data: {
+      manualScrapeProgress: { status: "SUCCEEDED", failureReason: null },
+    },
+  });
+});
+
+it("tells what went wrong when a manual scrape breaks down before the download", async ({
+  createFlowWorker,
+  gqlSubscribe,
+}) => {
+  const { queue } = createFlowWorker(
+    ProcessMediaItemFlow,
+    vi
+      .fn()
+      .mockRejectedValue(
+        new UnrecoverableError("\u{1B}[1mTest Movie\u{1B}[22m is gone"),
+      ),
+  );
+  const job = await queue.add("process", {});
+
+  await expect(runSingleJob(job)).rejects.toThrow("is gone");
+
+  const { nextEvent } = await gqlSubscribe(MANUAL_SCRAPE_PROGRESS, {
+    attemptId: String(job.id),
+  });
+
+  // Without the bold it has in the log
+  await expect(nextEvent).resolves.toStrictEqual({
+    data: {
+      manualScrapeProgress: {
+        status: "FAILED",
+        failureReason: "Test Movie is gone",
+      },
+    },
+  });
+});
+
+it("tells that a manual scrape is still going", async ({
+  createFlowWorker,
+  gqlSubscribe,
+}) => {
+  const { queue, worker } = createFlowWorker(ProcessMediaItemFlow, vi.fn());
+
+  // Closed, so the job stays where it is
+  await worker.close();
+
+  const job = await queue.add("process", {});
+  const { nextEvent } = await gqlSubscribe(MANUAL_SCRAPE_PROGRESS, {
+    attemptId: String(job.id),
+  });
+
+  await expect(nextEvent).resolves.toStrictEqual({
+    data: {
+      manualScrapeProgress: { status: "IN_PROGRESS", failureReason: null },
+    },
+  });
+});
+
+it("tells that a manual scrape was stopped, as when another release is picked", async ({
+  createFlowWorker,
+  gqlSubscribe,
+}) => {
+  const { queue, worker } = createFlowWorker(ProcessMediaItemFlow, vi.fn());
+
+  await worker.close();
+
+  const job = await queue.add("process", {});
+
+  await job.remove();
+
+  const { nextEvent } = await gqlSubscribe(MANUAL_SCRAPE_PROGRESS, {
+    attemptId: String(job.id),
+  });
+
+  await expect(nextEvent).resolves.toStrictEqual({
+    data: { manualScrapeProgress: { status: "STOPPED", failureReason: null } },
+  });
+});
+
+it("doesn't let a user who may not scrape by hand follow a manual scrape", async ({
+  gqlSubscribe,
+  userWithout,
+}) => {
+  await expect(
+    gqlSubscribe(
+      MANUAL_SCRAPE_PROGRESS,
+      { attemptId: randomUUID() },
+      userWithout(mediaItemActionPermissions.manualScrape),
+    ),
+  ).rejects.toThrow("UNAUTHORIZED");
 });
 
 it("gets a season's release with its files mapped by hand", async ({
