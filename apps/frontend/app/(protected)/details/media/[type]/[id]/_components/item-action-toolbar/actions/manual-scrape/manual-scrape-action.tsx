@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@apollo/client/react";
+import { useApolloClient, useQuery } from "@apollo/client/react";
 import { List, Loader2, RefreshCw, Search } from "lucide-react";
 import { useAction } from "next-safe-action/hooks";
 import { useRef, useState } from "react";
@@ -25,6 +25,7 @@ import { rescrapeReleases } from "./_actions/rescrape-releases.action.ts";
 import { startManualScrapeFromMagnet } from "./_actions/start-manual-scrape-from-magnet.action.ts";
 import { startManualScrape } from "./_actions/start-manual-scrape.action.ts";
 import { unblacklistRelease } from "./_actions/unblacklist-release.action.ts";
+import { followManualScrape } from "./_components/follow-manual-scrape.tsx";
 import { MagnetForm } from "./_components/magnet-form.tsx";
 import { ManualScrapeFilesStep } from "./_components/manual-scrape-files-step.tsx";
 import { ManualScrapeReleases } from "./_components/manual-scrape-releases.tsx";
@@ -144,6 +145,7 @@ export function ManualScrapeAction({
   const [filesStep, setFilesStep] = useState<FilesStep>();
   // Whether the scrape under way is the item's first, for its message
   const isFirstScrape = useRef(false);
+  const client = useApolloClient();
 
   const itemId = mediaItemId ?? addedItemId;
   const mapsFiles = mediaType !== "movie";
@@ -154,14 +156,22 @@ export function ManualScrapeAction({
     fetchPolicy: "network-only",
   });
 
-  const onStarted = () => {
+  const onStarted = ({
+    data: { attemptId },
+    input: { mediaItemId: startedItemId },
+  }: {
+    data: { attemptId: string };
+    input: { mediaItemId: string };
+  }) => {
     setIsOpen(false);
     setIsListShown(false);
     setFilesStep(undefined);
     setMagnet("");
 
-    toast.success("Manual scrape started", {
-      description: `Riven is getting the release you selected for "${title}".`,
+    followManualScrape(client, {
+      attemptId,
+      mediaItemId: startedItemId,
+      title,
     });
   };
 

@@ -13,6 +13,7 @@ import { startManualScrape } from "./_actions/start-manual-scrape.action.ts";
 import { unblacklistRelease } from "./_actions/unblacklist-release.action.ts";
 import { GET_MANUAL_SCRAPE_FILES } from "./_queries/get-manual-scrape-files.query.ts";
 import { GET_MANUAL_SCRAPE_RELEASES } from "./_queries/get-manual-scrape-releases.query.ts";
+import { ON_MANUAL_SCRAPE_PROGRESS } from "./_subscriptions/on-manual-scrape-progress.subscription.ts";
 import { ManualScrapeAction } from "./manual-scrape-action.tsx";
 import {
   blacklistedRelease,
@@ -23,6 +24,9 @@ import {
   seasonFiles,
   seasonRelease,
 } from "./manual-scrape.fixtures.ts";
+
+import type { OnManualScrapeProgressSubscription } from "./_subscriptions/on-manual-scrape-progress.subscription.typegen.ts";
+import type { StoryContext } from "@storybook/nextjs-vite";
 
 const nameOf = ({ parsedData }: typeof currentRelease) =>
   String(parsedData["rawTitle"]);
@@ -35,6 +39,46 @@ const seasonMagnet = `magnet:?xt=urn:btih:${"ab".repeat(20)}&dn=${nameOf(seasonR
 /** The season added to the library for a manual scrape, in the stories of one that wasn't there */
 const addedItemId = "8a4e1c2d-0b7f-4e3a-9c61-5d2f7b8e9a01";
 
+/** What starting a manual scrape returns, to follow how it goes with */
+const attemptId = "5c1f7a90-3d2e-4b8c-8f16-7e9d0a2b4c63";
+
+/** Why a selected release couldn't be used, as Riven says it */
+const failureReason =
+  "TorBox couldn't find the release (404). Try it again later, or select another.";
+
+type Progress = Omit<
+  OnManualScrapeProgressSubscription["manualScrapeProgress"],
+  "__typename"
+>;
+
+/** Riven getting the selected release, and how that went, if it's done */
+const mockProgress = (outcome?: Progress) =>
+  api.subscription(ON_MANUAL_SCRAPE_PROGRESS, ({ subscription }) => {
+    if (subscription.variables.attemptId !== attemptId) {
+      subscription.error([
+        { message: `Invalid attempt: ${subscription.variables.attemptId}` },
+      ]);
+
+      return;
+    }
+
+    const updates: Progress[] = [
+      { status: "IN_PROGRESS", failureReason: null },
+      ...(outcome ? [outcome] : []),
+    ];
+
+    for (const progress of updates) {
+      subscription.publish({
+        data: {
+          manualScrapeProgress: {
+            __typename: "ManualScrapeProgress",
+            ...progress,
+          },
+        },
+      });
+    }
+  });
+
 /**
  * Waits for the window to fade in: until it has, nothing in it counts as
  * visible
@@ -45,6 +89,62 @@ async function waitForWindow(canvasElement: HTMLElement) {
       within(canvasElement.ownerDocument.body).getByRole("dialog"),
     ).toBeVisible(),
   );
+}
+
+/** Opens the window, and asks for the releases */
+async function showReleases({
+  canvas,
+  canvasElement,
+  userEvent,
+}: Pick<StoryContext, "canvas" | "canvasElement" | "userEvent">) {
+  const body = within(canvasElement.ownerDocument.body);
+
+  // The page can't be used until a window that was open has faded out
+  await userEvent.click(
+    await canvas.findByRole("button", { name: "Manual Scrape" }),
+  );
+  await waitForWindow(canvasElement);
+  await userEvent.click(
+    await body.findByRole("button", { name: "Show releases" }),
+  );
+
+  await body.findByText(nameOf(currentRelease));
+}
+
+/** Selects the cached release in the list */
+async function selectRelease({
+  canvasElement,
+  userEvent,
+}: Pick<StoryContext, "canvasElement" | "userEvent">) {
+  await userEvent.click(
+    within(canvasElement.ownerDocument.body).getByRole("button", {
+      name: "Select",
+      description: nameOf(cachedRelease),
+    }),
+  );
+}
+
+/** The messages at the bottom of the page that aren't on their way out */
+const messagesIn = (canvasElement: HTMLElement) =>
+  within(
+    within(canvasElement.ownerDocument.body).getByRole("region", {
+      name: /^Notifications/u,
+    }),
+  )
+    .queryAllByRole("listitem")
+    .filter(({ dataset }) => dataset["removed"] !== "true");
+
+/** The one message at the bottom of the page */
+async function findMessage(canvasElement: HTMLElement) {
+  return waitFor(() => {
+    const [message] = messagesIn(canvasElement);
+
+    if (!message) {
+      throw new Error("There's no message");
+    }
+
+    return message;
+  });
 }
 
 const meta = preview.meta({
@@ -61,6 +161,7 @@ const meta = preview.meta({
     let requests = 0;
 
     msw.use(
+      mockProgress(),
       api.query(GET_MANUAL_SCRAPE_RELEASES, () => {
         requests += 1;
 
@@ -82,9 +183,9 @@ const meta = preview.meta({
       }),
     );
 
-    mocked(startManualScrape).mockResolvedValue({ data: { success: true } });
+    mocked(startManualScrape).mockResolvedValue({ data: { attemptId } });
     mocked(startManualScrapeFromMagnet).mockResolvedValue({
-      data: { infoHash: "ab".repeat(20) },
+      data: { attemptId },
     });
     mocked(unblacklistRelease).mockResolvedValue({ data: { success: true } });
     mocked(rescrapeReleases).mockResolvedValue({
@@ -152,24 +253,13 @@ Open.test("Uses a magnet link", async ({ args, canvasElement, userEvent }) => {
   await waitFor(async () =>
     expect(body.queryByRole("dialog")).not.toBeInTheDocument(),
   );
+  await expect(await body.findByText("Getting release…")).toBeVisible();
 });
 
 /** The releases Riven has for the item, once asked for. */
 export const ReleasesShown = meta.story({
   name: "Releases shown",
-  async play({ canvas, canvasElement, userEvent }) {
-    const body = within(canvasElement.ownerDocument.body);
-
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Manual Scrape" }),
-    );
-    await waitForWindow(canvasElement);
-    await userEvent.click(
-      await body.findByRole("button", { name: "Show releases" }),
-    );
-
-    await body.findByText(nameOf(currentRelease));
-  },
+  play: showReleases,
 });
 
 ReleasesShown.test(
@@ -189,16 +279,11 @@ ReleasesShown.test(
 );
 
 ReleasesShown.test(
-  "Selects a release and closes",
+  "Selects a release, closes, and says Riven is getting it",
   async ({ args, canvasElement, userEvent }) => {
     const body = within(canvasElement.ownerDocument.body);
 
-    await userEvent.click(
-      body.getByRole("button", {
-        name: "Select",
-        description: nameOf(cachedRelease),
-      }),
-    );
+    await selectRelease({ canvasElement, userEvent });
 
     await expect(mocked(startManualScrape)).toHaveBeenCalledWith({
       mediaItemId: args.mediaItemId,
@@ -207,9 +292,134 @@ ReleasesShown.test(
     await waitFor(async () =>
       expect(body.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    await expect(await body.findByText("Manual scrape started")).toBeVisible();
+
+    const message = within(await findMessage(canvasElement));
+
+    await expect(message.getByText("Getting release…")).toBeVisible();
+    await expect(message.getByText(args.title)).toBeVisible();
+
+    // It can be closed, as it stays for as long as it takes
+    await userEvent.click(message.getByRole("button", { name: "Close toast" }));
+    await waitFor(async () =>
+      expect(body.queryByText("Getting release…")).not.toBeInTheDocument(),
+    );
   },
 );
+
+/** The selected release is in: the message about getting it says so. */
+export const ReleaseIn = meta.story({
+  name: "Release in",
+  beforeEach({ msw }) {
+    msw.use(mockProgress({ status: "SUCCEEDED", failureReason: null }));
+  },
+  async play(context) {
+    const { canvasElement } = context;
+
+    await showReleases(context);
+    await selectRelease(context);
+
+    await within(canvasElement.ownerDocument.body).findByText(
+      'Got the release for "Batman Begins"',
+    );
+  },
+});
+
+ReleaseIn.test(
+  "Turns the one message into how it went",
+  async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    await expect(
+      body.getByText('Got the release for "Batman Begins"'),
+    ).toBeVisible();
+    await expect(body.queryByText("Getting release…")).not.toBeInTheDocument();
+    await expect(messagesIn(canvasElement)).toHaveLength(1);
+  },
+);
+
+/** The selected release couldn't be used: the message says why. */
+export const ReleaseFailed = meta.story({
+  name: "Release failed",
+  beforeEach({ msw }) {
+    msw.use(mockProgress({ status: "FAILED", failureReason }));
+  },
+  async play(context) {
+    const { canvasElement } = context;
+
+    await showReleases(context);
+    await selectRelease(context);
+
+    await within(canvasElement.ownerDocument.body).findByText(failureReason);
+  },
+});
+
+ReleaseFailed.test("Says why", async ({ canvasElement }) => {
+  const message = within(await findMessage(canvasElement));
+
+  await expect(
+    message.getByText('Couldn\'t get the release for "Batman Begins"'),
+  ).toBeVisible();
+  await expect(message.getByText(failureReason)).toBeVisible();
+  await expect(messagesIn(canvasElement)).toHaveLength(1);
+});
+
+ReleaseFailed.test(
+  "Is about the next release selected for the item from then on",
+  async ({ canvas, canvasElement, msw, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+
+    msw.use(mockProgress({ status: "SUCCEEDED", failureReason: null }));
+
+    await showReleases({ canvas, canvasElement, userEvent });
+    await selectRelease({ canvasElement, userEvent });
+
+    await expect(
+      await body.findByText('Got the release for "Batman Begins"'),
+    ).toBeVisible();
+    await expect(body.queryByText(failureReason)).not.toBeInTheDocument();
+    await expect(messagesIn(canvasElement)).toHaveLength(1);
+  },
+);
+
+/** Something else took the selected release's place, like one selected in another tab. */
+export const ReleaseStopped = meta.story({
+  name: "Release stopped",
+  beforeEach({ msw }) {
+    msw.use(mockProgress({ status: "STOPPED", failureReason: null }));
+  },
+  async play(context) {
+    const { canvasElement } = context;
+
+    await showReleases(context);
+    await selectRelease(context);
+
+    await within(canvasElement.ownerDocument.body).findByText(
+      'Stopped getting the release for "Batman Begins"',
+    );
+  },
+});
+
+/** The live connection is down, so how it goes can't be shown. */
+export const ReleaseNotFollowed = meta.story({
+  name: "Release not followed",
+  beforeEach({ msw }) {
+    msw.use(
+      api.subscription(ON_MANUAL_SCRAPE_PROGRESS, ({ subscription }) => {
+        subscription.error([{ message: "Can't follow it" }]);
+      }),
+    );
+  },
+  async play(context) {
+    const { canvasElement } = context;
+
+    await showReleases(context);
+    await selectRelease(context);
+
+    await within(canvasElement.ownerDocument.body).findByText(
+      'Riven is getting the release for "Batman Begins"',
+    );
+  },
+});
 
 ReleasesShown.test(
   "Takes a release off the blacklist and loads the list again",
