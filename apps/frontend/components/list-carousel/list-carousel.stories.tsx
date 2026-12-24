@@ -1,5 +1,4 @@
 import { faker } from "@faker-js/faker";
-import { ListChecks, Loader2, Trash } from "lucide-react";
 import { expect, fn } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
@@ -21,26 +20,7 @@ const meta = preview.meta({
   },
   decorators: [
     (Story) => (
-      <CardSelectionProvider
-        actions={[
-          {
-            label: "Reset",
-            icon: ListChecks,
-            handleClick: fn(),
-          },
-          {
-            label: "Retry",
-            icon: Loader2,
-            handleClick: fn(),
-          },
-          {
-            label: "Remove",
-            icon: Trash,
-            variant: "destructive",
-            handleClick: fn(),
-          },
-        ]}
-      >
+      <CardSelectionProvider>
         <div className="mx-12">
           <Story />
         </div>

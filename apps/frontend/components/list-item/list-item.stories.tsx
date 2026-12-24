@@ -1,6 +1,5 @@
 import { faker } from "@faker-js/faker";
-import { ListChecks, Loader2, Trash } from "lucide-react";
-import { expect, fn } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { ListItem } from "#components/list-item/list-item.tsx";
@@ -11,26 +10,7 @@ const meta = preview.meta({
   component: ListItem,
   decorators: [
     (Story) => (
-      <CardSelectionProvider
-        actions={[
-          {
-            label: "Reset",
-            icon: ListChecks,
-            handleClick: fn(),
-          },
-          {
-            label: "Retry",
-            icon: Loader2,
-            handleClick: fn(),
-          },
-          {
-            label: "Remove",
-            icon: Trash,
-            variant: "destructive",
-            handleClick: fn(),
-          },
-        ]}
-      >
+      <CardSelectionProvider>
         <div className="w-48">
           <Story />
         </div>
@@ -97,8 +77,24 @@ NotRequestable.test(
 export const Selectable = Default.extend({
   args: {
     isSelectable: true,
+    href: `/details/media/movie/1`,
   },
 });
+
+Selectable.test(
+  "Is selected with its checkbox, and from then on with a click anywhere",
+  async ({ canvas, userEvent }) => {
+    const checkbox = canvas.getByRole("checkbox", {
+      name: "Select The Matrix",
+    });
+
+    await userEvent.click(checkbox);
+    await waitFor(async () => expect(checkbox).toBeChecked());
+
+    await userEvent.click(canvas.getByRole("link"));
+    await waitFor(async () => expect(checkbox).not.toBeChecked());
+  },
+);
 
 export const InLibrary = Default.extend({
   args: {

@@ -6,7 +6,6 @@ const enabledFeatures = {
   logsPage: false,
   queuesPage: true,
   notificationCentre: false,
-  selectableLibraryItems: false,
 } as const satisfies Record<string, boolean>;
 
 export function isFeatureEnabled(

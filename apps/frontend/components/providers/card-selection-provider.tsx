@@ -1,13 +1,20 @@
 import { createContext, startTransition, use, useMemo, useState } from "react";
 
-import { SelectionActionBar } from "#components/selection-action-bar/selection-action-bar.tsx";
-
-import type { SelectionAction } from "#components/selection-action-bar/selection-action-bar.tsx";
 import type { PropsWithChildren } from "react";
 
 interface CardSelectionContextValue {
-  selectedItems: Set<string>;
+  selectedItems: ReadonlySet<string>;
+  /**
+   * Whether cards are being selected, so a click anywhere on one selects it
+   * rather than opening it. That's from `startSelecting` or the first one that
+   * is ticked, until the selection is cleared.
+   */
+  isSelecting: boolean;
+  startSelecting: () => void;
   toggleItemSelection: (id: string) => void;
+  /** Selects these items, and no others. */
+  selectItems: (ids: string[]) => void;
+  /** Unselects everything, and ends the selecting. */
   clearSelection: () => void;
 }
 
@@ -16,61 +23,63 @@ const CardSelectionContext = createContext<
 >(undefined);
 
 interface CardSelectionProviderProps {
-  actions: [SelectionAction, ...SelectionAction[]];
+  /**
+   * Names the list that's selected from, when it can change. A selection only
+   * holds for the list it was made in.
+   */
+  scope?: string | number;
 }
 
+const noItems: ReadonlySet<string> = new Set();
+
+/** Holds which of the cards inside are selected. */
 export function CardSelectionProvider({
   children,
-  actions,
+  scope,
 }: PropsWithChildren<CardSelectionProviderProps>) {
-  const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
-
-  function toggleItemSelection(id: string) {
-    startTransition(() => {
-      setSelectedItems((prev) => {
-        const newSet = new Set(prev);
-
-        if (newSet.has(id)) {
-          newSet.delete(id);
-        } else {
-          newSet.add(id);
-        }
-
-        return newSet;
-      });
-    });
-  }
-
-  function clearSelection() {
-    setSelectedItems(new Set());
-  }
+  const [hasStarted, setHasStarted] = useState(false);
+  const [selection, setSelection] = useState({ scope, ids: noItems });
+  const selectedItems = selection.scope === scope ? selection.ids : noItems;
 
   const value = useMemo<CardSelectionContextValue>(
     () => ({
       selectedItems,
-      toggleItemSelection,
-      clearSelection,
+      isSelecting: hasStarted || selectedItems.size > 0,
+      startSelecting() {
+        startTransition(() => {
+          setHasStarted(true);
+        });
+      },
+      toggleItemSelection(id) {
+        startTransition(() => {
+          setSelection((prev) => {
+            const ids = new Set(prev.scope === scope ? prev.ids : noItems);
+
+            if (!ids.delete(id)) {
+              ids.add(id);
+            }
+
+            return { scope, ids };
+          });
+        });
+      },
+      selectItems(ids) {
+        setSelection({ scope, ids: new Set(ids) });
+      },
+      clearSelection() {
+        startTransition(() => {
+          setHasStarted(false);
+          setSelection({ scope, ids: noItems });
+        });
+      },
     }),
-    [selectedItems],
+    [selectedItems, hasStarted, scope],
   );
 
-  return (
-    <CardSelectionContext value={value}>
-      {children}
-      {selectedItems.size > 0 && (
-        <SelectionActionBar
-          count={selectedItems.size}
-          actions={actions}
-          // disabled={actionInProgress}
-          onClear={() => {
-            clearSelection();
-          }}
-        />
-      )}
-    </CardSelectionContext>
-  );
+  return <CardSelectionContext value={value}>{children}</CardSelectionContext>;
 }
 
+/** The selection of the `CardSelectionProvider` above, if there is one. */
 export function useCardSelection() {
   return use(CardSelectionContext);
 }
