@@ -9,7 +9,11 @@ import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
-import { languageCode, shownReleaseDates } from "./more-details.ts";
+import {
+  knownScores,
+  languageCode,
+  shownReleaseDates,
+} from "./more-details.ts";
 import { PackSourceFile } from "./source-file/pack-source-file.tsx";
 import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
 import { SourceFile } from "./source-file/source-file.tsx";
@@ -37,6 +41,7 @@ interface ItemMetadataProps {
     | "revenue"
     | "originCountry"
     | "language"
+    | "ratings"
     | "productionCompanies"
     | "homepage"
     | "imdbId"
@@ -145,6 +150,7 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
       <div className={cn("h-full delay-400 animation-duration-400", fly)}>
         <MoreDetailsAside
           {...details}
+          scores={knownScores(data.ratings)}
           source={source}
           collection={collection}
         />

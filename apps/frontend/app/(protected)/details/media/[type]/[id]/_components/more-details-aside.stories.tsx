@@ -10,6 +10,7 @@ import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside.tsx";
 import {
   isShownRelease,
+  knownScores,
   languageCode,
   shownReleaseDates,
 } from "./more-details.ts";
@@ -34,6 +35,7 @@ export const Movie = meta.story({
     revenue: unrequestedMovie.revenue ?? null,
     originCountry: unrequestedMovie.originCountry ?? [],
     language: languageCode(unrequestedMovie.language),
+    scores: knownScores(unrequestedMovie.ratings),
     productionCompanies: unrequestedMovie.productionCompanies ?? [],
     homepage: unrequestedMovie.homepage ?? null,
     imdbId: unrequestedMovie.imdbId ?? null,
@@ -63,6 +65,25 @@ Movie.test(
     const budget = canvas.getByText("Budget");
 
     await expect(budget.nextElementSibling).toHaveTextContent("US$35,000,000");
+  },
+);
+
+Movie.test(
+  "Shows what it's rated at the end of the links",
+  async ({ canvas }) => {
+    const parentalGuide = canvas
+      .getByRole("link", { name: "Parental Guide" })
+      .getBoundingClientRect();
+    const imdb = canvas.getByRole("link", { name: "IMDb logo 7.3" });
+    const { left, top, bottom } = imdb.getBoundingClientRect();
+
+    await expect(imdb).toHaveAttribute(
+      "href",
+      "https://www.imdb.com/title/tt0000001/",
+    );
+    await expect(left).toBeGreaterThan(parentalGuide.right);
+    await expect(top).toBeGreaterThanOrEqual(parentalGuide.top);
+    await expect(bottom).toBeLessThanOrEqual(parentalGuide.bottom);
   },
 );
 
@@ -140,6 +161,7 @@ export const Show = meta.story({
     revenue: null,
     originCountry: unrequestedShow.originCountry ?? [],
     language: languageCode(unrequestedShow.language),
+    scores: knownScores(unrequestedShow.ratings),
     productionCompanies: unrequestedShow.productionCompanies ?? [],
     homepage: unrequestedShow.homepage ?? null,
     imdbId: unrequestedShow.imdbId ?? null,
@@ -266,6 +288,7 @@ export const CompaniesOnly = Show.extend({
   args: {
     originCountry: [],
     language: null,
+    scores: null,
     homepage: null,
     imdbId: null,
     showStatus: null,
