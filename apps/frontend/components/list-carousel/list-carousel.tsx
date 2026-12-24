@@ -37,7 +37,7 @@ export function ListCarousel({ items, ignoreAnimation }: ListCarouselProps) {
             <CarouselItem
               key={item.id}
               className={cn(
-                "max-w-max basis-1/3 pl-3 animation-duration-700",
+                "basis-auto pl-3 animation-duration-700",
                 !ignoreAnimation && fly,
               )}
               style={{ animationDelay: `${(i * 50).toString()}ms` }}
