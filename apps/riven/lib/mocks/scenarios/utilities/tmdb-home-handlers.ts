@@ -127,6 +127,13 @@ export const tmdbHomeHandlers = [
         ? HttpResponse.json(page([trendingShowsByTimeWindow[timeWindow]]))
         : undefined,
   ),
+  // The popular and upcoming rows, and the genres' pictures
+  http.get("https://api.themoviedb.org/3/discover/movie", () =>
+    HttpResponse.json(page([trendingMovies.week])),
+  ),
+  http.get("https://api.themoviedb.org/3/discover/tv", () =>
+    HttpResponse.json(page([trendingShowsByTimeWindow.week])),
+  ),
   // The trending shows' TVDB IDs, which make them requestable. Other shows aren't answered.
   http.get(
     "https://api.themoviedb.org/3/tv/:id/external_ids",

@@ -1,50 +1,39 @@
-"use client";
+import { ToggledSection } from "./toggled-section.tsx";
 
-import { useState } from "react";
-
-import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
-
-import {
-  TRENDING_TIME_OPTIONS,
-  TrendingItemsActions,
-} from "./trending-items-actions.tsx";
-
-import type { TimeWindow } from "./trending-items-actions.tsx";
+import type { TmdbTrendingTimeWindow } from "#app/_types/__generated__/graphql.ts";
+import type { ToggleOption } from "#components/animated-toggle/animated-toggle.tsx";
 import type { Route } from "next";
 import type { ReactNode } from "react";
+
+const trendingTimeOptions = [
+  {
+    label: "Today",
+    value: "day",
+  },
+  {
+    label: "This Week",
+    value: "week",
+  },
+] as const satisfies readonly ToggleOption<TmdbTrendingTimeWindow>[];
 
 interface TrendingTimeWindowSectionProps {
   title: string;
   viewAllHref: Route;
-  slots: Record<TimeWindow, ReactNode>;
+  slots: Record<TmdbTrendingTimeWindow, ReactNode>;
 }
 
-/**
- * Client shell which owns the selected time window and swaps between
- * server-rendered slots, so toggling never triggers a refetch.
- */
+/** What's trending, today or this week. */
 export function TrendingTimeWindowSection({
   title,
   viewAllHref,
   slots,
 }: TrendingTimeWindowSectionProps) {
-  const [timeWindow, setTimeWindow] = useState<TimeWindow>(
-    TRENDING_TIME_OPTIONS[0].value,
-  );
-
   return (
-    <>
-      <div className="mb-1 flex items-center justify-between">
-        <SectionHeading title={title} />
-        <TrendingItemsActions
-          aria-label={`${title} actions`}
-          setTimeWindow={(newTimeWindow) => {
-            setTimeWindow(newTimeWindow);
-          }}
-          viewAllHref={viewAllHref}
-        />
-      </div>
-      {slots[timeWindow]}
-    </>
+    <ToggledSection
+      title={title}
+      options={trendingTimeOptions}
+      slots={slots}
+      viewAllHrefs={{ day: viewAllHref, week: viewAllHref }}
+    />
   );
 }

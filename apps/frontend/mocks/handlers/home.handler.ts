@@ -4,16 +4,23 @@ import { DateTime } from "luxon";
 import { HttpResponse } from "msw/http";
 
 import { GET_RECENTLY_ADDED } from "#app/(protected)/(home)/_components/recently-added/_queries/get-recently-added.query.ts";
+import { GET_TMDB_GENRES } from "#app/(protected)/(home)/_components/tmdb-genres/_queries/get-tmdb-genres.query.ts";
 import { GET_TMDB_NOW_PLAYING } from "#app/(protected)/(home)/_components/tmdb-now-playing/_queries/get-tmdb-now-playing.query.ts";
 import { GET_TMDB_TRENDING_MOVIES } from "#app/(protected)/(home)/_components/tmdb-trending-movies/_queries/get-tmdb-trending-movies.ts";
 import { GET_TMDB_TRENDING_SHOWS } from "#app/(protected)/(home)/_components/tmdb-trending-shows/_queries/get-tmdb-trending-shows.ts";
+import { GET_TMDB_DISCOVER } from "#app/(protected)/_queries/get-tmdb-discover.query.ts";
 import { api } from "#mocks/graphql.ts";
 
 import type { GetRecentlyAddedQuery } from "#app/(protected)/(home)/_components/recently-added/_queries/get-recently-added.query.typegen.ts";
+import type { GetTmdbGenresQuery } from "#app/(protected)/(home)/_components/tmdb-genres/_queries/get-tmdb-genres.query.typegen.ts";
 import type { GetTmdbNowPlayingQuery } from "#app/(protected)/(home)/_components/tmdb-now-playing/_queries/get-tmdb-now-playing.query.typegen.ts";
 import type { GetTmdbTrendingMoviesQuery } from "#app/(protected)/(home)/_components/tmdb-trending-movies/_queries/get-tmdb-trending-movies.typegen.ts";
 import type { GetTmdbTrendingShowsQuery } from "#app/(protected)/(home)/_components/tmdb-trending-shows/_queries/get-tmdb-trending-shows.typegen.ts";
-import type { TmdbTrendingTimeWindow } from "#app/_types/__generated__/graphql.ts";
+import type { GetTmdbDiscoverQuery } from "#app/(protected)/_queries/get-tmdb-discover.query.typegen.ts";
+import type {
+  TmdbTrendingTimeWindow,
+  TopLevelMediaItemType,
+} from "#app/_types/__generated__/graphql.ts";
 
 const { home } = journeyFixtures;
 
@@ -148,6 +155,106 @@ export const trendingShows = {
   GetTmdbTrendingShowsQuery["tmdbTrendingShows"]
 >;
 
+type DiscoverItems = GetTmdbDiscoverQuery["tmdbDiscover"];
+
+const discoverMovie = {
+  __typename: "TmdbIndexerData",
+  type: "movie",
+  isRequestable: true,
+} as const;
+const discoverShow = { ...discoverMovie, type: "show" } as const;
+
+export const popular = {
+  movie: [
+    {
+      ...discoverMovie,
+      id: "346364",
+      title: "It",
+      posterUrl:
+        "https://image.tmdb.org/t/p/w300/9E2y5Q7WlCVNEhP5GiVTjhEhx1o.jpg",
+      year: 2017,
+    },
+    {
+      ...discoverMovie,
+      id: "1156593",
+      title: "Clown in a Cornfield",
+      posterUrl:
+        "https://image.tmdb.org/t/p/w300/6ep6gw90TJ8bYvJC6hEDo8SxjoJ.jpg",
+      year: 2025,
+    },
+  ],
+  show: [
+    {
+      ...discoverShow,
+      id: "371028",
+      title: "Arcane",
+      posterUrl:
+        "https://image.tmdb.org/t/p/w300/fqldf2t8ztc9aiwn3k6mlX3tvRT.jpg",
+      year: 2021,
+    },
+  ],
+} as const satisfies Record<TopLevelMediaItemType, DiscoverItems>;
+
+export const upcoming = {
+  movie: [
+    {
+      ...discoverMovie,
+      id: "1170608",
+      title: "It: Chapter Three",
+      posterUrl:
+        "https://image.tmdb.org/t/p/w300/zfE0R94v1E8cuKAerbskfD3VfUt.jpg",
+      year: 2027,
+    },
+  ],
+  show: [
+    {
+      ...discoverShow,
+      id: "450001",
+      // TMDB doesn't have a poster for everything that's a while away
+      title: "Welcome Home",
+      posterUrl: null,
+      year: 2027,
+    },
+  ],
+} as const satisfies Record<TopLevelMediaItemType, DiscoverItems>;
+
+export const genres = {
+  movie: [
+    {
+      __typename: "TmdbGenre",
+      id: "28",
+      name: "Action",
+      backdropUrl:
+        "https://image.tmdb.org/t/p/original/i3OTGmLNOZIo4SRQLVfLjeWegB6.jpg",
+    },
+    {
+      __typename: "TmdbGenre",
+      id: "27",
+      name: "Horror",
+      backdropUrl:
+        "https://image.tmdb.org/t/p/original/qVGpxnjrGlHaSTCqTQI6viBDSfp.jpg",
+    },
+    {
+      __typename: "TmdbGenre",
+      id: "10770",
+      name: "TV Movie",
+      backdropUrl: null,
+    },
+  ],
+  show: [
+    {
+      __typename: "TmdbGenre",
+      id: "10759",
+      name: "Action & Adventure",
+      backdropUrl:
+        "https://image.tmdb.org/t/p/original/sYXLeu5usz6yEz0k00FYvtEdodD.jpg",
+    },
+  ],
+} as const satisfies Record<
+  TopLevelMediaItemType,
+  GetTmdbGenresQuery["tmdbGenres"]
+>;
+
 export const recentlyAdded = [
   {
     __typename: "Show",
@@ -191,6 +298,18 @@ export const createTmdbTrendingShowsHandler = (
     HttpResponse.json({
       data: { tmdbTrendingShows: items[variables.timeWindow] },
     }),
+  );
+
+export const createTmdbDiscoverHandler = () =>
+  api.query(GET_TMDB_DISCOVER, ({ variables: { type, isUpcoming } }) =>
+    HttpResponse.json({
+      data: { tmdbDiscover: [...(isUpcoming ? upcoming : popular)[type]] },
+    }),
+  );
+
+export const createTmdbGenresHandler = () =>
+  api.query(GET_TMDB_GENRES, ({ variables: { type } }) =>
+    HttpResponse.json({ data: { tmdbGenres: [...genres[type]] } }),
   );
 
 export const createRecentlyAddedHandler = (
