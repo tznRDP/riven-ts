@@ -10,8 +10,7 @@ import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside.tsx";
 import {
   isShownRelease,
-  knownScores,
-  languageName,
+  languageCode,
   shownReleaseDates,
 } from "./more-details.ts";
 
@@ -34,9 +33,7 @@ export const Movie = meta.story({
     budget: unrequestedMovie.budget ?? null,
     revenue: unrequestedMovie.revenue ?? null,
     originCountry: unrequestedMovie.originCountry ?? [],
-    language: languageName(unrequestedMovie.language),
-    runtime: unrequestedMovie.runtime,
-    scores: knownScores(unrequestedMovie.ratings),
+    language: languageCode(unrequestedMovie.language),
     productionCompanies: unrequestedMovie.productionCompanies ?? [],
     homepage: unrequestedMovie.homepage ?? null,
     imdbId: unrequestedMovie.imdbId ?? null,
@@ -69,26 +66,14 @@ Movie.test(
   },
 );
 
-Movie.test(
-  "Shows what it's rated, how long it is, where it's from and its language",
-  async ({ canvas }) => {
-    const ratings = canvas.getByText("Ratings").nextElementSibling;
-
-    await expect(ratings).toHaveTextContent("7.37.1");
-    await expect(
-      canvas.getByRole("link", { name: "IMDb logo 7.3" }),
-    ).toHaveAttribute("href", "https://www.imdb.com/title/tt0000001/");
-    await expect(
-      canvas.getByText("Runtime").nextElementSibling,
-    ).toHaveTextContent("150 minutes");
-    await expect(
-      canvas.getByText("Origin").nextElementSibling,
-    ).toHaveTextContent("US");
-    await expect(
-      canvas.getByText("Language").nextElementSibling,
-    ).toHaveTextContent("English");
-  },
-);
+Movie.test("Shows its language beside where it's from", async ({ canvas }) => {
+  await expect(canvas.getByText("Origin").nextElementSibling).toHaveTextContent(
+    "US",
+  );
+  await expect(
+    canvas.getByText("Language").nextElementSibling,
+  ).toHaveTextContent("EN");
+});
 
 Movie.test(
   "Links to the movie's website and its parental guide",
@@ -154,9 +139,7 @@ export const Show = meta.story({
     budget: null,
     revenue: null,
     originCountry: unrequestedShow.originCountry ?? [],
-    language: languageName(unrequestedShow.language),
-    runtime: unrequestedShow.runtime,
-    scores: knownScores(unrequestedShow.ratings),
+    language: languageCode(unrequestedShow.language),
     productionCompanies: unrequestedShow.productionCompanies ?? [],
     homepage: unrequestedShow.homepage ?? null,
     imdbId: unrequestedShow.imdbId ?? null,
@@ -184,12 +167,6 @@ Show.test(
     ).toHaveTextContent("Christian Linke, Alex Yee");
   },
 );
-
-Show.test("Says Rating for a show with one", async ({ canvas }) => {
-  await expect(canvas.getByText("Rating").nextElementSibling).toHaveTextContent(
-    "8.4",
-  );
-});
 
 Show.test("Links each creator to their page", async ({ canvas }) => {
   await expect(
@@ -289,8 +266,6 @@ export const CompaniesOnly = Show.extend({
   args: {
     originCountry: [],
     language: null,
-    runtime: null,
-    scores: null,
     homepage: null,
     imdbId: null,
     showStatus: null,

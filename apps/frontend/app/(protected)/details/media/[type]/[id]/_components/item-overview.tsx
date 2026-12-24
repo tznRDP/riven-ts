@@ -8,7 +8,7 @@ import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 
 import { ItemActionToolbar } from "./item-action-toolbar/item-action-toolbar";
-import { knownScores } from "./more-details.ts";
+import { knownScores, languageCode } from "./more-details.ts";
 import { OriginalTitle } from "./original-title.tsx";
 
 import type {
@@ -25,7 +25,7 @@ interface ItemOverviewProps {
     };
   /**
    * Shown to the right of the overview when the page has room for it (`details-wide`), and hidden otherwise.
-   * It has the item's runtime, language and ratings, so the overview leaves those out beside it.
+   * It has the item's language, so the overview leaves that out beside it.
    */
   aside?: ReactNode;
 }
@@ -36,8 +36,8 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
 
   const details = [
     { detail: data.year },
-    { detail: data.runtime, isInAside: hasAside },
-    { detail: data.language?.toUpperCase(), isInAside: hasAside },
+    { detail: data.runtime },
+    { detail: languageCode(data.language), isInAside: hasAside },
     { detail: data.certification },
     { detail: startCase(data.status) },
   ].filter(({ detail }) => Boolean(detail));
@@ -156,11 +156,7 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
             ))}
           </div>
         )}
-        {scores && (
-          <div className={cn(hasAside && "details-wide:hidden")}>
-            <RatingsRow scores={scores} loading={false} />
-          </div>
-        )}
+        <RatingsRow scores={scores} loading={false} />
         <p
           className={cn(
             `
