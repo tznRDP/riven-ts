@@ -80,12 +80,13 @@ it("returns reset, blacklist_active_stream, delete and manual_scrape for a compl
   ]);
 });
 
-it("returns reset, pause, delete and manual_scrape for a scraped movie", async ({
+it("returns reset, retry, pause, delete and manual_scrape for a scraped movie", async ({
   scrapedMovieContext: { scrapedMovie },
   getAvailableActions,
 }) => {
   await expect(getAvailableActions(scrapedMovie.id)).resolves.toStrictEqual([
     "reset",
+    "retry",
     "pause",
     "delete",
     "manual_scrape",
@@ -155,19 +156,31 @@ it('does not include "blacklist_active_stream" when the media item has no active
   );
 });
 
-it('includes "retry" when the media item has failed', async ({
-  indexedMovieContext: { indexedMovie },
-  getAvailableActions,
-  setMediaItemState,
-}) => {
-  await setMediaItemState(indexedMovie.id, "failed");
+const retryableStates = [
+  "failed",
+  "indexed",
+  "scraped",
+] as const satisfies MediaItemState[];
 
-  await expect(getAvailableActions(indexedMovie.id)).resolves.toContain(
-    "retry",
-  );
-});
+it.for(retryableStates)(
+  'includes "retry" when the media item is %s',
+  async (
+    state,
+    {
+      indexedMovieContext: { indexedMovie },
+      getAvailableActions,
+      setMediaItemState,
+    },
+  ) => {
+    await setMediaItemState(indexedMovie.id, state);
 
-it.for(MediaItemState.exclude(["failed"]).options)(
+    await expect(getAvailableActions(indexedMovie.id)).resolves.toContain(
+      "retry",
+    );
+  },
+);
+
+it.for(MediaItemState.exclude(retryableStates).options)(
   'does not include "retry" when the media item is %s',
   async (
     state,
@@ -184,6 +197,34 @@ it.for(MediaItemState.exclude(["failed"]).options)(
     );
   },
 );
+
+it('only includes "retry" for a partially completed show while an episode that is out is missing', async ({
+  completedShowContext: { completedShow, seasons, episodes },
+  getAvailableActions,
+  setMediaItemState,
+}) => {
+  const [season] = seasons;
+  const [episode] = season?.episodes.getItems() ?? [];
+
+  expect.assert(season && episode);
+  expect(episodes.length).toBeGreaterThan(1);
+
+  await setMediaItemState(completedShow.id, "partially_completed");
+  await setMediaItemState(season.id, "partially_completed");
+  await setMediaItemState(episode.id, "unreleased");
+
+  await expect(getAvailableActions(completedShow.id)).resolves.not.toContain(
+    "retry",
+  );
+  await expect(getAvailableActions(season.id)).resolves.not.toContain("retry");
+
+  await setMediaItemState(episode.id, "failed");
+
+  await expect(getAvailableActions(completedShow.id)).resolves.toContain(
+    "retry",
+  );
+  await expect(getAvailableActions(season.id)).resolves.toContain("retry");
+});
 
 it.for(pausableStates)(
   'includes "pause" when the media item is %s',

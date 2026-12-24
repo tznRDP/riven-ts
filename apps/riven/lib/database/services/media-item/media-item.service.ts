@@ -17,9 +17,11 @@ import { services } from "#database/database.ts";
 import { BaseService } from "#database/services/core/base-service.ts";
 import { getRuntimeSettings } from "#utilities/runtime-settings.ts";
 
+import { findPageByReleaseDate } from "./utilities/find-page-by-release-date.ts";
 import { resetMediaItem } from "./utilities/reset-media-item.ts";
 
-import type { FindOneOrFailOptions } from "@mikro-orm/core";
+import type { MediaItemSort } from "./media-item-sort.ts";
+import type { FilterQuery, FindOneOrFailOptions } from "@mikro-orm/core";
 import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
 import type { MediaItemType } from "@repo/util-plugin-sdk/dto/enums/media-item-type.enum";
 import type { TopLevelMediaItemType } from "@repo/util-plugin-sdk/dto/enums/top-level-media-item-type.enum";
@@ -34,6 +36,22 @@ interface ExternalId {
   id: string;
   type: TopLevelMediaItemType;
 }
+
+/** Which items of the library to list. */
+interface MediaItemListFilter {
+  search?: string;
+  filter?: MediaItemType[];
+  state?: MediaItemState[];
+  includeUnrequestedItems?: boolean;
+}
+
+/**
+ * The states in which Riven is still after an item's files, or gave up on them.
+ */
+const missingStates = ["failed", "indexed", "scraped"] as const satisfies [
+  MediaItemState,
+  ...MediaItemState[],
+];
 
 /**
  * The states in which an item has files to play.
@@ -270,6 +288,47 @@ export class MediaItemService extends BaseService {
     }
   }
 
+  /**
+   * Finds what Riven has to work on to complete an item: the item itself while
+   * it has no files, or else only what it's missing.
+   */
+  @CreateRequestContext()
+  public async getItemsToRetry(id: UUID): Promise<MediaItem[]> {
+    const item = await this.em
+      .getRepository(MediaItem)
+      .findOneOrFail(id, { populate: ["itemRequest"] });
+
+    if (item.state === "partially_completed") {
+      return item.getIncompleteItems();
+    }
+
+    if (item.state !== "indexed" && item.state !== "scraped") {
+      return [];
+    }
+
+    return this.#shouldFanOut(item) ? await item.getIncompleteItems() : [item];
+  }
+
+  /**
+   * Whether an item is missing files Riven could look for: it has none yet, or
+   * some of its episodes that are out have none.
+   */
+  @EnsureRequestContext()
+  public async isMissingFiles(item: MediaItem) {
+    if (item.state !== "partially_completed") {
+      return missingStates.some((state) => state === item.state);
+    }
+
+    const missingEpisodes = await this.em.count(Episode, {
+      ...(item instanceof Season ? { season: item } : { show: item.id }),
+      isRequested: true,
+      isSpecial: false,
+      state: { $in: [...missingStates] },
+    });
+
+    return missingEpisodes > 0;
+  }
+
   @EnsureRequestContext()
   @Transactional()
   public async resetMediaItem(target: MediaItem) {
@@ -315,16 +374,8 @@ export class MediaItemService extends BaseService {
     return item;
   }
 
-  /**
-   * Hands a paused item, and its paused seasons and episodes, back to Riven:
-   * their states are worked out afresh, as if they had never been paused.
-   *
-   * @returns The resumed item
-   */
-  @EnsureRequestContext()
-  @Transactional()
-  public async resumeMediaItem(id: UUID) {
-    const item = await this.em.getRepository(MediaItem).findOneOrFail(id);
+  /** An item with everything under it: seasons and episodes, or episodes. */
+  async #getItemTree(item: MediaItem) {
     const items: MediaItem[] = [item];
 
     if (item instanceof Show) {
@@ -339,7 +390,21 @@ export class MediaItemService extends BaseService {
       items.push(...(await item.episodes.loadItems()));
     }
 
-    for (const itemToResume of items) {
+    return items;
+  }
+
+  /**
+   * Hands a paused item, and its paused seasons and episodes, back to Riven:
+   * their states are worked out afresh, as if they had never been paused.
+   *
+   * @returns The resumed item
+   */
+  @EnsureRequestContext()
+  @Transactional()
+  public async resumeMediaItem(id: UUID) {
+    const item = await this.em.getRepository(MediaItem).findOneOrFail(id);
+
+    for (const itemToResume of await this.#getItemTree(item)) {
       // Riven works out the state again, from the item's files and releases
       if (itemToResume.state === "paused") {
         itemToResume.state = "indexed";
@@ -351,20 +416,82 @@ export class MediaItemService extends BaseService {
     return item;
   }
 
+  /**
+   * Gives an item all its tries back, along with its seasons and episodes, and
+   * takes back that Riven gave up on any of them. The files and releases they
+   * have are kept.
+   *
+   * @returns The item, followed by everything under it
+   */
   @EnsureRequestContext()
-  public async getPaginatedMediaItems({
+  @Transactional()
+  public async renewTries(id: UUID) {
+    const item = await this.em.getRepository(MediaItem).findOneOrFail(id);
+    const items = await this.#getItemTree(item);
+
+    for (const itemToRetry of items) {
+      if (itemToRetry.state === "completed") {
+        continue;
+      }
+
+      itemToRetry.failedScrapeAttempts = 0;
+
+      // Riven works out the state again, from the item's files and releases
+      if (itemToRetry.state === "failed") {
+        itemToRetry.state = "indexed";
+      }
+    }
+
+    const itemRequest = await item.itemRequest.loadOrFail();
+
+    // Riven never looks up a failed request again, so a show would get no new episodes
+    if (itemRequest.state === "failed") {
+      itemRequest.state = "requested";
+    }
+
+    await this.em.flush();
+
+    return items;
+  }
+
+  #createListWhere({
     search,
     filter = ["movie", "show"],
     state,
     includeUnrequestedItems = false,
-    before,
-    after,
+  }: MediaItemListFilter) {
+    return {
+      type: { $in: filter },
+      isRequested: {
+        $in: [true, !includeUnrequestedItems],
+      },
+      ...(state ? { state: { $in: state } } : {}),
+      ...(search && { fullTitle: { $ilike: `%${search}%` } }),
+    } satisfies FilterQuery<MediaItem>;
+  }
+
+  /** The IDs of every item on the list, whatever page it's on. */
+  @EnsureRequestContext()
+  public async getMediaItemIds(listFilter: MediaItemListFilter = {}) {
+    const items = await this.em.find(
+      MediaItem,
+      this.#createListWhere(listFilter),
+      // These hold nothing but an ID, so nothing else should come across them
+      { fields: ["id"], disableIdentityMap: true },
+    );
+
+    return items.map(({ id }) => id);
+  }
+
+  @EnsureRequestContext()
+  public async getPaginatedMediaItems({
+    sort = "title",
+    before = null,
+    after = null,
     itemsPerPage = 25,
-  }: {
-    search?: string;
-    filter?: MediaItemType[];
-    state?: MediaItemState[];
-    includeUnrequestedItems?: boolean;
+    ...listFilter
+  }: MediaItemListFilter & {
+    sort?: MediaItemSort;
     before?: string | null;
     after?: string | null;
     itemsPerPage?: number;
@@ -375,17 +502,23 @@ export class MediaItemService extends BaseService {
       );
     }
 
+    const where = this.#createListWhere(listFilter);
+
+    if (sort === "release_date") {
+      return findPageByReleaseDate(this.em, where, {
+        before,
+        after,
+        itemsPerPage,
+      });
+    }
+
     return this.em.findByCursor(MediaItem, {
-      where: {
-        type: { $in: filter },
-        isRequested: {
-          $in: [true, !includeUnrequestedItems],
-        },
-        ...(state ? { state: { $in: state } } : {}),
-        ...(search && { fullTitle: { $ilike: `%${search}%` } }),
-      },
-      // Cursors need a unique sort key, otherwise items sharing a title and state are skipped across a page boundary
-      orderBy: [{ fullTitle: "ASC" }, { state: "ASC" }, { id: "ASC" }],
+      where,
+      // Cursors need a unique sort key, otherwise items that sort the same are skipped across a page boundary
+      orderBy:
+        sort === "recently_added"
+          ? [{ createdAt: "DESC" }, { id: "ASC" }]
+          : [{ fullTitle: "ASC" }, { state: "ASC" }, { id: "ASC" }],
       ...(before ? { before, last: itemsPerPage } : {}),
       ...(after ? { after, first: itemsPerPage } : {}),
       ...(before == null && after == null ? { first: itemsPerPage } : {}),

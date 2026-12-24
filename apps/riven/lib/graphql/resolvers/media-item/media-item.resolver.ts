@@ -43,7 +43,13 @@ import { createCursorType } from "#graphql/types/create-cursor-type.ts";
 import { clearDeduplicationJob } from "#message-queue/utilities/clear-deduplication-job.ts";
 import { queueRegistry } from "#message-queue/utilities/queue-registry.ts";
 
+import { removeRequest } from "../item-request/utilities/remove-request.ts";
+import { MediaItemSort } from "./enums/media-item-sort.enum.ts";
 import { MediaItemExternalIdInput } from "./inputs/media-item-external-id.input.ts";
+import { MediaItemBatchResult } from "./types/media-item-batch-result.type.ts";
+import { resetItem } from "./utilities/reset-item.ts";
+import { retryItem } from "./utilities/retry-item.ts";
+import { runMediaItemBatch } from "./utilities/run-media-item-batch.ts";
 
 import type { ApolloServerContext } from "#graphql/context.ts";
 import type { UUID } from "node:crypto";
@@ -102,6 +108,8 @@ export class MediaItemResolver {
     state: MediaItemState[] | null,
     @Arg("includeUnrequestedItems", () => Boolean, { defaultValue: false })
     includeUnrequestedItems: boolean,
+    @Arg("sort", () => MediaItemSort.enum, { defaultValue: "title" })
+    sort: MediaItemSort,
     @Args(() => PaginationArgs)
     { after, before, itemsPerPage }: PaginationArgs,
     @CoreContext() { services: { mediaItemService } }: CoreContext,
@@ -109,9 +117,32 @@ export class MediaItemResolver {
     return mediaItemService.getPaginatedMediaItems({
       filter,
       includeUnrequestedItems,
+      sort,
       itemsPerPage,
       after,
       before,
+      ...(state && { state }),
+      ...(search && { search }),
+    });
+  }
+
+  @Query(() => [ID], {
+    description:
+      "The IDs of every requested media item that matches, to act on all of them at once.",
+  })
+  public async mediaItemIds(
+    @Arg("search", () => String, { nullable: true })
+    search: string | null,
+    @Arg("type", () => [MediaItemType.enum], {
+      defaultValue: ["movie", "show"],
+    })
+    filter: MediaItemType[],
+    @Arg("state", () => [MediaItemState.enum], { nullable: true })
+    state: MediaItemState[] | null,
+    @CoreContext() { services: { mediaItemService } }: CoreContext,
+  ) {
+    return mediaItemService.getMediaItemIds({
+      filter,
       ...(state && { state }),
       ...(search && { search }),
     });
@@ -167,39 +198,77 @@ export class MediaItemResolver {
     @CoreContext() { services: { mediaItemService } }: CoreContext,
     @Ctx() { logger }: ApolloServerContext,
   ): Promise<MediaItem[]> {
-    const item = await mediaItemService.getMediaItemById(mediaItemId);
-    const resetItems = await mediaItemService.resetMediaItem(item);
+    return resetItem(mediaItemId, { logger, mediaItemService });
+  }
 
-    const { enqueueProcessMediaItem } =
-      await import("#message-queue/flows/process-media-item/enqueue-process-media-item.ts");
-
-    await clearDeduplicationJob(
-      "process-media-item",
-      `process-${item.type}-${item.id}`,
+  @RequirePermissions(mediaItemActionPermissions.reset)
+  @Mutation(() => MediaItemBatchResult, {
+    description: "Resets up to 50 media items, as `resetMediaItem` does one.",
+  })
+  public async resetMediaItems(
+    @Arg("mediaItemIds", () => [ID]) mediaItemIds: UUID[],
+    @CoreContext() { em, services: { mediaItemService } }: CoreContext,
+    @Ctx() { logger }: ApolloServerContext,
+  ): Promise<MediaItemBatchResult> {
+    return runMediaItemBatch(em, mediaItemIds, async (id) =>
+      resetItem(id, { logger, mediaItemService }),
     );
-
-    await enqueueProcessMediaItem({
-      id: item.id,
-      isRootItem: mediaItemService.rootItemTypes.has(item.type),
-      fanOut: false,
-    });
-
-    logger.info(
-      `Reset ${chalk.bold(item.fullTitle)} and enqueued for processing.`,
-    );
-
-    return [...resetItems];
   }
 
   @RequirePermissions(mediaItemActionPermissions.retry)
-  @Mutation(() => MediaItemUnion)
-  public retryMediaItem(
+  @Mutation(() => MediaItemUnion, {
+    description:
+      "Has Riven look again, right away, for what a media item is missing, with all its tries back. The files it has are kept.",
+  })
+  public async retryMediaItem(
     @Arg("mediaItemId", () => ID) mediaItemId: UUID,
+    @CoreContext() { services: { mediaItemService } }: CoreContext,
     @Ctx() { logger }: ApolloServerContext,
-  ) {
-    logger.warn(`[PLACEHOLDER]: Retrying media item with ID: ${mediaItemId}`);
+  ): Promise<MediaItem> {
+    return retryItem(mediaItemId, { logger, mediaItemService });
+  }
 
-    return null;
+  @RequirePermissions(mediaItemActionPermissions.retry)
+  @Mutation(() => MediaItemBatchResult, {
+    description: "Retries up to 50 media items, as `retryMediaItem` does one.",
+  })
+  public async retryMediaItems(
+    @Arg("mediaItemIds", () => [ID]) mediaItemIds: UUID[],
+    @CoreContext() { em, services: { mediaItemService } }: CoreContext,
+    @Ctx() { logger }: ApolloServerContext,
+  ): Promise<MediaItemBatchResult> {
+    return runMediaItemBatch(em, mediaItemIds, async (id) =>
+      retryItem(id, { logger, mediaItemService }),
+    );
+  }
+
+  @RequirePermissions(mediaItemActionPermissions.delete)
+  @Mutation(() => MediaItemBatchResult, {
+    description:
+      "Removes up to 50 movies and shows from the library, each with its request and files.",
+  })
+  public async removeMediaItems(
+    @Arg("mediaItemIds", () => [ID]) mediaItemIds: UUID[],
+    @CoreContext() coreContext: CoreContext,
+    @Ctx() { logger }: ApolloServerContext,
+  ): Promise<MediaItemBatchResult> {
+    const { em, services } = coreContext;
+
+    return runMediaItemBatch(em, mediaItemIds, async (id) => {
+      const item = await services.mediaItemService.getMediaItemById(id);
+
+      // A season's or an episode's request is that of its whole show
+      assert.ok(
+        item instanceof Movie || item instanceof Show,
+        "Only a whole movie or show can be removed",
+      );
+
+      await removeRequest(
+        await item.itemRequest.loadOrFail(),
+        coreContext,
+        logger,
+      );
+    });
   }
 
   @RequirePermissions(mediaItemActionPermissions.pause)
@@ -470,7 +539,7 @@ export class MediaItemResolver {
   })
   public async availableActions(
     @Root() item: MediaItem,
-    @CoreContext() { principal }: CoreContext,
+    @CoreContext() { principal, services: { mediaItemService } }: CoreContext,
   ) {
     if (!item.isRequested) {
       return [];
@@ -485,7 +554,7 @@ export class MediaItemResolver {
       actions.add("request_more");
     }
 
-    if (item.state === "failed") {
+    if (await mediaItemService.isMissingFiles(item)) {
       actions.add("retry");
     }
 
