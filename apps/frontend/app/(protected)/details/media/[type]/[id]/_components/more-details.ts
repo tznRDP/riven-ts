@@ -8,7 +8,6 @@ import {
 import { DateTime } from "luxon";
 
 import type {
-  IndexerData,
   ProductionCompany,
   TmdbReleaseDate,
   TmdbReleaseType,
@@ -155,25 +154,6 @@ export const languageTag = (language: string) =>
  */
 export const languageCode = (language: string | null | undefined) =>
   language && language !== "xx" ? languageTag(language).toUpperCase() : null;
-
-/**
- * The scores an item has, by where they're from, IMDb first, or `null` when
- * it has none.
- */
-export function knownScores(ratings: IndexerData["ratings"]) {
-  const scores = new Map(
-    (
-      [
-        ["IMDb", ratings?.imdb],
-        ["TMDb", ratings?.tmdb],
-      ] as const
-    ).flatMap(([source, rating]) =>
-      rating ? [[source, rating] as const] : [],
-    ),
-  );
-
-  return scores.size > 0 ? scores : null;
-}
 
 /** When a show aired: its first episode, its latest one, and the next. */
 export interface ShowAirDates {

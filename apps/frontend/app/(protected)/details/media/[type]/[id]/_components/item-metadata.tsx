@@ -4,16 +4,13 @@ import { Suspense } from "react";
 import { fly } from "#components/_animations/fly.ts";
 import { Skeleton } from "#components/_ui/skeleton.tsx";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
+import { knownScores } from "#components/media/ratings-row/known-scores.ts";
 // import { FileInformationPanel } from "#components/media/file-information-panel/file-information-panel.tsx";
 
 import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
-import {
-  knownScores,
-  languageCode,
-  shownReleaseDates,
-} from "./more-details.ts";
+import { languageCode, shownReleaseDates } from "./more-details.ts";
 import { PackSourceFile } from "./source-file/pack-source-file.tsx";
 import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
 import { SourceFile } from "./source-file/source-file.tsx";

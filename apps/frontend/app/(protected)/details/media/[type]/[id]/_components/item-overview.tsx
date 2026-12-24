@@ -4,11 +4,12 @@ import { startCase } from "es-toolkit";
 import { fly } from "#components/_animations/fly.ts";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { ItemStateBadge } from "#components/item-state-badge/item-state-badge.tsx";
+import { knownScores } from "#components/media/ratings-row/known-scores.ts";
 import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 
 import { ItemActionToolbar } from "./item-action-toolbar/item-action-toolbar";
-import { knownScores, languageCode } from "./more-details.ts";
+import { languageCode } from "./more-details.ts";
 import { OriginalTitle } from "./original-title.tsx";
 
 import type {
@@ -113,8 +114,9 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
         <div
           className={cn(
             `
-              flex items-center gap-x-2.5 text-sm text-muted-foreground
-              delay-200 animation-duration-400
+              flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm
+              text-muted-foreground delay-200 animation-duration-400
+              sm:gap-x-2.5
             `,
             fly,
           )}
@@ -123,7 +125,10 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
             <span
               key={detail}
               className={cn(
-                "flex items-center gap-x-2.5",
+                `
+                  flex items-center gap-x-1.5 whitespace-nowrap
+                  sm:gap-x-2.5
+                `,
                 isInAside && "details-wide:hidden",
               )}
             >
