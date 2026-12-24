@@ -341,7 +341,11 @@ ForeignMovie.test(
       "Released",
     ]);
     await expect(
-      visible(canvas.getAllByRole("link", { name: "IMDb logo 7.3" })),
+      visible(
+        canvas.getAllByRole("link", {
+          name: "Rotten Tomatoes critics logo 85%",
+        }),
+      ),
     ).toHaveLength(1);
   },
 );
@@ -363,12 +367,12 @@ ForeignMovieOnWideScreen.test(
     const heading = canvas.getByRole("heading", { name: "More Details" });
     const moreDetails = heading.closest("section");
     const [language, ...languages] = visible(canvas.getAllByText("Language"));
-    const [imdb, ...ratings] = visible(
-      canvas.getAllByRole("link", { name: "IMDb logo 7.3" }),
+    const [critics, ...ratings] = visible(
+      canvas.getAllByRole("link", { name: "Rotten Tomatoes critics logo 85%" }),
     );
 
     await expect(language?.nextElementSibling).toHaveTextContent("TH");
-    await expect(moreDetails).toContainElement(imdb ?? null);
+    await expect(moreDetails).toContainElement(critics ?? null);
     await expect([...languages, ...ratings]).toHaveLength(0);
   },
 );

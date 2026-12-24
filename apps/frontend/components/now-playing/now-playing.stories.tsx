@@ -19,7 +19,6 @@ const meta = preview.meta({
         title: "John Wick: Chapter 4",
         backdropUrl:
           "https://image.tmdb.org/t/p/original/i3OTGmLNOZIo4SRQLVfLjeWegB6.jpg",
-        voteAverage: 7.8,
         language: "en",
         overview:
           "With the price on his head ever increasing, John Wick uncovers a path to defeating The High Table.",
@@ -29,14 +28,14 @@ const meta = preview.meta({
         ],
         certification: "15",
         ratings: {
-          imdb: {
-            logo: "imdb.svg",
-            score: "7.6",
-            url: "https://www.imdb.com/title/tt10366206/",
-          },
           rottenTomatoes: {
             logo: "rottentomatoes_certified_fresh.svg",
             score: "94%",
+            url: "https://www.rottentomatoes.com/m/john_wick_chapter_4",
+          },
+          rottenTomatoesAudience: {
+            logo: "rottentomatoes_audience_fresh.svg",
+            score: "93%",
             url: "https://www.rottentomatoes.com/m/john_wick_chapter_4",
           },
         },
@@ -48,7 +47,6 @@ const meta = preview.meta({
         title: "Arcane",
         backdropUrl:
           "https://image.tmdb.org/t/p/original/sYXLeu5usz6yEz0k00FYvtEdodD.jpg",
-        voteAverage: 9.1,
         language: "en",
         overview:
           "Amid the stark discord of twin cities Piltover and Zaun, two sisters fight on rival sides of a war.",
@@ -66,7 +64,6 @@ const meta = preview.meta({
         title: "Insidious: Out of the Further",
         backdropUrl:
           "https://image.tmdb.org/t/p/original/hD8y787ciNWQ2bn396YrSsOIzdN.jpg",
-        voteAverage: 6.5,
         language: "en",
         overview:
           "Gemma, a young mother raising her daughter in the house she grew up in, discovers she can travel into The Further, where she possesses an ability to bring what lives there back to the real world.",
@@ -322,7 +319,6 @@ export const WithLongTitle = meta.story({
         backdropUrl:
           "https://image.tmdb.org/t/p/original/5r2BZajlRZqnOc6s2BS0aiFDcne.jpg",
         releaseDate: "2007-10-19",
-        voteAverage: 7.5,
         language: "en",
         overview:
           "Robert Ford, who has idolized Jesse James since childhood, tries hard to join the resurgent gang of the Missouri outlaw, but gradually becomes resentful of the bandit leader.",
@@ -345,7 +341,6 @@ export const WithLongTitle = meta.story({
         backdropUrl:
           "https://image.tmdb.org/t/p/original/4LmNLvXP5SZ5TrZEkNhC7dbjUNV.jpg",
         releaseDate: "1964-01-29",
-        voteAverage: 8.3,
         language: "en",
         overview:
           "After a rogue U.S. general orders an unauthorized nuclear attack on the Soviet Union, leaders in the War Room race to prevent global catastrophe.",
@@ -367,7 +362,6 @@ export const WithLongTitle = meta.story({
         backdropUrl:
           "https://image.tmdb.org/t/p/original/hD8y787ciNWQ2bn396YrSsOIzdN.jpg",
         releaseDate: "2026-08-21",
-        voteAverage: 6.5,
         language: "en",
         overview:
           "Gemma, a young mother raising her daughter in the house she grew up in, discovers she can travel into The Further, where she possesses an ability to bring what lives there back to the real world.",
@@ -392,7 +386,6 @@ export const WithLogos = meta.story({
         backdropUrl:
           "https://image.tmdb.org/t/p/original/i3OTGmLNOZIo4SRQLVfLjeWegB6.jpg",
         releaseDate: "2023-03-24",
-        voteAverage: 7.8,
         language: "en",
         overview:
           "With the price on his head ever increasing, John Wick uncovers a path to defeating The High Table.",
@@ -402,14 +395,14 @@ export const WithLogos = meta.story({
         ],
         certification: "15",
         ratings: {
-          imdb: {
-            logo: "imdb.svg",
-            score: "7.6",
-            url: "https://www.imdb.com/title/tt10366206/",
-          },
           rottenTomatoes: {
             logo: "rottentomatoes_certified_fresh.svg",
             score: "94%",
+            url: "https://www.rottentomatoes.com/m/john_wick_chapter_4",
+          },
+          rottenTomatoesAudience: {
+            logo: "rottentomatoes_audience_fresh.svg",
+            score: "93%",
             url: "https://www.rottentomatoes.com/m/john_wick_chapter_4",
           },
         },
@@ -429,7 +422,6 @@ export const WithLogos = meta.story({
         backdropUrl:
           "https://image.tmdb.org/t/p/original/sYXLeu5usz6yEz0k00FYvtEdodD.jpg",
         releaseDate: "2024-11-09",
-        voteAverage: 9.1,
         language: "en",
         overview:
           "Amid the stark discord of twin cities Piltover and Zaun, two sisters fight on rival sides of a war.",
@@ -455,7 +447,6 @@ export const WithLogos = meta.story({
         backdropUrl:
           "https://image.tmdb.org/t/p/original/hD8y787ciNWQ2bn396YrSsOIzdN.jpg",
         releaseDate: "2026-08-21",
-        voteAverage: 6.5,
         language: "en",
         overview:
           "Gemma, a young mother raising her daughter in the house she grew up in, discovers she can travel into The Further, where she possesses an ability to bring what lives there back to the real world.",

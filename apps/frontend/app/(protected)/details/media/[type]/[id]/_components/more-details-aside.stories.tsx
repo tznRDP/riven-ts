@@ -1,6 +1,7 @@
 import { expect } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
+import { knownScores } from "#components/media/ratings-row/known-scores.ts";
 
 import {
   unrequestedMovie,
@@ -10,7 +11,6 @@ import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside.tsx";
 import {
   isShownRelease,
-  knownScores,
   languageCode,
   shownReleaseDates,
 } from "./more-details.ts";
@@ -74,14 +74,20 @@ Movie.test(
     const parentalGuide = canvas
       .getByRole("link", { name: "Parental Guide" })
       .getBoundingClientRect();
-    const imdb = canvas.getByRole("link", { name: "IMDb logo 7.3" });
-    const { left, top, bottom } = imdb.getBoundingClientRect();
+    const critics = canvas.getByRole("link", {
+      name: "Rotten Tomatoes critics logo 85%",
+    });
+    const audience = canvas.getByRole("link", {
+      name: "Rotten Tomatoes audience logo 84%",
+    });
+    const { left, right, top, bottom } = critics.getBoundingClientRect();
 
-    await expect(imdb).toHaveAttribute(
+    await expect(critics).toHaveAttribute(
       "href",
-      "https://www.imdb.com/title/tt0000001/",
+      "https://www.rottentomatoes.com/m/it_2017",
     );
     await expect(left).toBeGreaterThan(parentalGuide.right);
+    await expect(audience.getBoundingClientRect().left).toBeGreaterThan(right);
     await expect(top).toBeGreaterThanOrEqual(parentalGuide.top);
     await expect(bottom).toBeLessThanOrEqual(parentalGuide.bottom);
   },

@@ -67,17 +67,17 @@ export const unrequestedMovie: MediaDetailsData = {
   ],
   ratings: {
     __typename: "Ratings",
-    imdb: {
+    rottenTomatoes: {
       __typename: "Rating",
-      logo: "imdb.svg",
-      score: "7.3",
-      url: "https://www.imdb.com/title/tt0000001/",
+      logo: "rottentomatoes_certified_fresh.svg",
+      score: "85%",
+      url: "https://www.rottentomatoes.com/m/it_2017",
     },
-    tmdb: {
+    rottenTomatoesAudience: {
       __typename: "Rating",
-      logo: "tmdb.svg",
-      score: "7.1",
-      url: "https://www.themoviedb.org/movie/1",
+      logo: "rottentomatoes_audience_fresh.svg",
+      score: "84%",
+      url: "https://www.rottentomatoes.com/m/it_2017",
     },
   },
   // The API also sends limited and TV releases, which More Details leaves out
@@ -253,12 +253,13 @@ export const unrequestedShow: MediaDetailsData = {
   ],
   ratings: {
     __typename: "Ratings",
-    imdb: null,
-    tmdb: {
+    // Too few critics have reviewed some shows for a score
+    rottenTomatoes: null,
+    rottenTomatoesAudience: {
       __typename: "Rating",
-      logo: "tmdb.svg",
-      score: "8.4",
-      url: "https://www.themoviedb.org/tv/1",
+      logo: "rottentomatoes_audience_fresh.svg",
+      score: "96%",
+      url: "https://www.rottentomatoes.com/tv/arcane_league_of_legends",
     },
   },
   releaseDates: [],

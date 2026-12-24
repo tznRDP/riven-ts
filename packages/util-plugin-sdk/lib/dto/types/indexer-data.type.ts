@@ -184,6 +184,14 @@ export abstract class IndexerData extends IndexerBaseItem {
   @Field(() => String, { nullable: true })
   public imdbId?: string | null;
 
+  /**
+   * The item's TMDB ID, when the indexer knows it. Scores from other sources
+   * are looked up with it, as `id` is the TVDB ID for shows.
+   *
+   * @internal
+   */
+  public tmdbId?: string | null;
+
   @Field(() => [IndexerSeason], { nullable: true })
   public seasons?: IndexerSeason[] | null;
 }

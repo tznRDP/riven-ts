@@ -29,7 +29,6 @@ export const nowPlaying = [
     backdropUrl:
       "https://image.tmdb.org/t/p/original/i3OTGmLNOZIo4SRQLVfLjeWegB6.jpg",
     releaseDate: DateTime.fromISO(home.nowPlaying.releaseDate).toISO(),
-    voteAverage: 7.8,
     language: "en",
     overview: `The overview of ${home.nowPlaying.title}.`,
     genres: [
@@ -39,9 +38,18 @@ export const nowPlaying = [
     certification: null,
     ratings: {
       __typename: "Ratings",
-      imdb: null,
-      rottenTomatoes: null,
-      tmdb: null,
+      rottenTomatoes: {
+        __typename: "Rating",
+        logo: "rottentomatoes_certified_fresh.svg",
+        score: "94%",
+        url: "https://www.rottentomatoes.com/m/john_wick_chapter_4",
+      },
+      rottenTomatoesAudience: {
+        __typename: "Rating",
+        logo: "rottentomatoes_audience_fresh.svg",
+        score: "93%",
+        url: "https://www.rottentomatoes.com/m/john_wick_chapter_4",
+      },
     },
     logo: {
       __typename: "ItemImage",
@@ -60,7 +68,6 @@ export const nowPlaying = [
     backdropUrl:
       "https://image.tmdb.org/t/p/original/hD8y787ciNWQ2bn396YrSsOIzdN.jpg",
     releaseDate: DateTime.fromObject({ year: 2026, month: 8, day: 21 }).toISO(),
-    voteAverage: 7.8,
     language: "en",
     overview: "The overview of Insidious: Out of the Further.",
     genres: [
@@ -70,9 +77,8 @@ export const nowPlaying = [
     certification: null,
     ratings: {
       __typename: "Ratings",
-      imdb: null,
       rottenTomatoes: null,
-      tmdb: null,
+      rottenTomatoesAudience: null,
     },
     logo: {
       __typename: "ItemImage",
