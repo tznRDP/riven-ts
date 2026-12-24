@@ -10,6 +10,8 @@ import { SectionHeading } from "#components/media/section-heading/section-headin
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 import { MediaItemStatesProvider } from "#components/providers/media-item-states/media-item-states-provider.tsx";
 
+import { RequestCollectionAction } from "./_components/request-collection/request-collection-action.tsx";
+
 import type { GetCollectionQuery } from "./_queries/get-collection.query.typegen.ts";
 
 interface CollectionPageProps {
@@ -17,8 +19,9 @@ interface CollectionPageProps {
 }
 
 /**
- * A TMDB collection, like a trilogy: its name and overview, and its movies
- * oldest first, each marked with its state in the library.
+ * A TMDB collection, like a trilogy: its name and overview, a button to request
+ * all of it, and its movies oldest first, each marked with its state in the
+ * library.
  */
 export function CollectionPage({ data }: CollectionPageProps) {
   const count = data.movies.length;
@@ -45,87 +48,102 @@ export function CollectionPage({ data }: CollectionPageProps) {
 
       <div className="z-10 mx-auto flex size-full max-w-600 flex-col">
         <HeroBanner backdropUrl={data.backdropUrl} logo={null} trailer={null} />
-        <div
-          className="
-            px-8 pb-24
-            md:px-20
-            lg:px-24
-          "
-        >
+        <MediaItemStatesProvider items={data.movies}>
           <div
             className="
-              grid grid-cols-1 gap-4
-              lg:grid-cols-[auto_1fr] lg:gap-6
+              px-8 pb-24
+              md:px-20
+              lg:px-24
             "
           >
             <div
-              className={cn(
-                `
-                  hidden delay-50 animation-duration-400
-                  lg:block
-                `,
-                fly,
-              )}
+              className="
+                grid grid-cols-1 gap-4
+                lg:grid-cols-[auto_1fr] lg:gap-6
+              "
             >
-              <PortraitCard
-                title={data.name}
-                image={data.posterUrl ?? null}
-                className="
-                  group w-48 rounded-xl shadow-2xl
-                  lg:w-64
-                "
-                showContent={false}
-              />
-            </div>
-            <div className="flex flex-col gap-5">
-              <h1
+              <div
                 className={cn(
                   `
-                    text-3xl font-black tracking-tight text-foreground
-                    drop-shadow-md delay-100 animation-duration-400
-                    sm:text-4xl
-                    lg:text-5xl
+                    hidden delay-50 animation-duration-400
+                    lg:block
                   `,
                   fly,
                 )}
               >
-                {data.name}
-              </h1>
-              <p
-                className={cn(
-                  `
-                    text-sm text-muted-foreground delay-200
-                    animation-duration-400
-                  `,
-                  fly,
-                )}
-              >
-                {count === 1 ? "1 movie" : `${count.toString()} movies`}
-              </p>
-              {data.overview && (
-                <p
+                <PortraitCard
+                  title={data.name}
+                  image={data.posterUrl ?? null}
+                  className="
+                    group w-48 rounded-xl shadow-2xl
+                    lg:w-64
+                  "
+                  showContent={false}
+                />
+              </div>
+              <div className="flex flex-col gap-5">
+                <h1
                   className={cn(
                     `
-                      max-w-4xl text-base/relaxed text-muted-foreground
-                      delay-300 animation-duration-400
+                      text-3xl font-black tracking-tight text-foreground
+                      drop-shadow-md delay-100 animation-duration-400
+                      sm:text-4xl
+                      lg:text-5xl
                     `,
                     fly,
                   )}
                 >
-                  {data.overview}
+                  {data.name}
+                </h1>
+                <div
+                  className={cn(
+                    `
+                      flex flex-wrap items-center gap-2 delay-150
+                      animation-duration-400
+                      empty:hidden
+                    `,
+                    fly,
+                  )}
+                >
+                  <RequestCollectionAction
+                    name={data.name}
+                    movies={data.movies}
+                  />
+                </div>
+                <p
+                  className={cn(
+                    `
+                      text-sm text-muted-foreground delay-200
+                      animation-duration-400
+                    `,
+                    fly,
+                  )}
+                >
+                  {count === 1 ? "1 movie" : `${count.toString()} movies`}
                 </p>
-              )}
+                {data.overview && (
+                  <p
+                    className={cn(
+                      `
+                        max-w-4xl text-base/relaxed text-muted-foreground
+                        delay-300 animation-duration-400
+                      `,
+                      fly,
+                    )}
+                  >
+                    {data.overview}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-          <section
-            aria-label="Movies"
-            className="
-              mt-8
-              md:mt-12
-            "
-          >
-            <SectionHeading title="Movies" />
-            <MediaItemStatesProvider items={data.movies}>
+            <section
+              aria-label="Movies"
+              className="
+                mt-8
+                md:mt-12
+              "
+            >
+              <SectionHeading title="Movies" />
               <ItemGrid>
                 {data.movies.map((movie, index) => (
                   <div
@@ -143,9 +161,9 @@ export function CollectionPage({ data }: CollectionPageProps) {
                   </div>
                 ))}
               </ItemGrid>
-            </MediaItemStatesProvider>
-          </section>
-        </div>
+            </section>
+          </div>
+        </MediaItemStatesProvider>
       </div>
     </div>
   );

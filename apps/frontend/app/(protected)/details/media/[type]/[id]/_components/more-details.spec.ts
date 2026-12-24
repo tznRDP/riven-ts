@@ -5,7 +5,6 @@ import {
   airDateRows,
   formatEpisodeCode,
   knownAmount,
-  knownScores,
   languageCode,
   shownReleaseDates,
 } from "./more-details.ts";
@@ -167,19 +166,4 @@ it.each([
   [null, null],
 ])("shows %s as the language code %s", (code, shown) => {
   expect(languageCode(code)).toBe(shown);
-});
-
-it("lists only the scores an item has, IMDb first", () => {
-  const imdb = { logo: "imdb.svg", score: "7.3", url: "https://imdb.com" };
-  const tmdb = { logo: "tmdb.svg", score: "7.1", url: "https://tmdb.org" };
-
-  expect([...(knownScores({ tmdb, imdb }) ?? [])]).toStrictEqual([
-    ["IMDb", imdb],
-    ["TMDb", tmdb],
-  ]);
-  expect([...(knownScores({ tmdb, imdb: null }) ?? [])]).toStrictEqual([
-    ["TMDb", tmdb],
-  ]);
-  expect(knownScores({ tmdb: null, imdb: null })).toBeNull();
-  expect(knownScores(null)).toBeNull();
 });

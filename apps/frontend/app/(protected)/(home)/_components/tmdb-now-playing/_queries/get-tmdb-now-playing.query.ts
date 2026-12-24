@@ -23,7 +23,6 @@ export const GET_TMDB_NOW_PLAYING: TypedDocumentNode<
       seasonLabel
       releaseDate
       language
-      voteAverage
       certification(locale: $locale)
       logo(width: 500) {
         aspectRatio
@@ -32,17 +31,12 @@ export const GET_TMDB_NOW_PLAYING: TypedDocumentNode<
         url
       }
       ratings {
-        tmdb {
-          logo
-          score
-          url
-        }
-        imdb {
-          logo
-          score
-          url
-        }
         rottenTomatoes {
+          logo
+          score
+          url
+        }
+        rottenTomatoesAudience {
           logo
           score
           url

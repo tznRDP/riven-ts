@@ -22,10 +22,13 @@ export interface MediaItemStateLookup {
 
 const keyOf = ({ id, type }: { id: string; type: string }) => `${type}:${id}`;
 
-const MediaItemStatesContext = createContext<ReadonlyMap<
-  string,
-  MediaItemState
-> | null>(null);
+interface MediaItemStates {
+  states: ReadonlyMap<string, MediaItemState>;
+  /** Until the first answer, whether an item is in the library isn't known. */
+  isLoading: boolean;
+}
+
+const MediaItemStatesContext = createContext<MediaItemStates | null>(null);
 
 interface MediaItemStatesProviderProps extends PropsWithChildren {
   items: MediaItemStateLookup[];
@@ -50,14 +53,15 @@ export function MediaItemStatesProvider({
     [items],
   );
 
-  const { data } = useQuery(GET_MEDIA_ITEM_STATES, {
+  const { data, loading } = useQuery(GET_MEDIA_ITEM_STATES, {
     variables: { items: lookups },
     skip: lookups.length === 0,
   });
 
-  const states = useMemo(
-    () =>
-      new Map(
+  const isLoading = loading && !data;
+  const value = useMemo(
+    () => ({
+      states: new Map(
         (data?.mediaItemsByExternalIds ?? [])
           .filter((item) => item.isRequested)
           .map(
@@ -68,12 +72,28 @@ export function MediaItemStatesProvider({
               ] as const,
           ),
       ),
-    [data],
+      isLoading,
+    }),
+    [data, isLoading],
   );
 
   return (
-    <MediaItemStatesContext value={states}>{children}</MediaItemStatesContext>
+    <MediaItemStatesContext value={value}>{children}</MediaItemStatesContext>
   );
+}
+
+/**
+ * Reads the states of several items at once: `getState` answers as
+ * `useMediaItemState` does. While `isLoading`, no item has one yet.
+ */
+export function useMediaItemStates() {
+  const context = use(MediaItemStatesContext);
+
+  return {
+    isLoading: context?.isLoading ?? false,
+    getState: (item: MediaItemStateLookup) =>
+      item.state ?? context?.states.get(keyOf(item)),
+  };
 }
 
 /**
@@ -82,7 +102,7 @@ export function MediaItemStatesProvider({
  * in the library.
  */
 export function useMediaItemState(item: MediaItemStateLookup) {
-  const states = use(MediaItemStatesContext);
+  const { getState } = useMediaItemStates();
 
-  return item.state ?? states?.get(keyOf(item));
+  return getState(item);
 }

@@ -48,6 +48,7 @@ export function RatingsRow({
           href={score.url}
           target="_blank"
           rel="external noopener noreferrer"
+          title={key}
           className={cn(
             `
               inline-flex items-center gap-2 text-muted-foreground
