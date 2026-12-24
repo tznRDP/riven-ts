@@ -1,6 +1,7 @@
 import { BaseDataSource } from "@repo/util-plugin-sdk";
 import { Duration } from "@repo/util-plugin-sdk/helpers/dates";
 
+import { discoverMovie200Schema } from "../__generated__/zod/discoverMovieSchema.ts";
 import { findById200Schema } from "../__generated__/zod/findByIdSchema.ts";
 import { genreMovieList200Schema } from "../__generated__/zod/genreMovieListSchema.ts";
 import { movieAlternativeTitles200Schema } from "../__generated__/zod/movieAlternativeTitlesSchema.ts";
@@ -45,6 +46,14 @@ export type TmdbMediaType = "movie" | "tv";
 type TrendingTimeWindow = NonNullable<
   TrendingMoviesPathParamsSchema["time_window"]
 >;
+
+/** Narrows down what TMDB's discover lists hold. */
+export interface TmdbDiscoverFilters {
+  /** The TMDB ID of a genre they're all in. */
+  genreId?: string | null | undefined;
+  /** The first day (`YYYY-MM-DD`) they may have come out. */
+  releasedFrom?: string | undefined;
+}
 
 /**
  * TMDB <-> TVDB ID mappings practically never change, so they are cached for much longer
@@ -265,6 +274,40 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
   public async getTrendingShows(timeWindow: TrendingTimeWindow, page: number) {
     const response = await this.get<unknown>(`trending/tv/${timeWindow}`, {
       params: {
+        page: page.toString(),
+      },
+    });
+
+    return ShowListResponse.parse(response);
+  }
+
+  /** Movies, the most popular first. */
+  public async discoverMovies(
+    { genreId, releasedFrom }: TmdbDiscoverFilters,
+    page: number,
+  ) {
+    const response = await this.get<unknown>("discover/movie", {
+      params: {
+        sort_by: "popularity.desc",
+        with_genres: genreId ?? undefined,
+        "primary_release_date.gte": releasedFrom,
+        page: page.toString(),
+      },
+    });
+
+    return discoverMovie200Schema.parse(response);
+  }
+
+  /** Shows, the most popular first. */
+  public async discoverShows(
+    { genreId, releasedFrom }: TmdbDiscoverFilters,
+    page: number,
+  ) {
+    const response = await this.get<unknown>("discover/tv", {
+      params: {
+        sort_by: "popularity.desc",
+        with_genres: genreId ?? undefined,
+        "first_air_date.gte": releasedFrom,
         page: page.toString(),
       },
     });
