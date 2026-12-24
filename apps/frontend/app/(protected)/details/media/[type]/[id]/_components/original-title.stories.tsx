@@ -1,4 +1,4 @@
-import { expect } from "storybook/test";
+import { expect, screen, waitFor } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
 
@@ -7,7 +7,17 @@ import { OriginalTitle } from "./original-title.tsx";
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / OriginalTitle",
   component: OriginalTitle,
+  render: (args) => (
+    <div className="flex justify-center p-8 text-5xl font-black">
+      <div>
+        {args.title}
+        <OriginalTitle {...args} />
+      </div>
+    </div>
+  ),
 });
+
+const asterisk = { name: "Original title" };
 
 /** Written in other letters, with TMDB's spelling of it in ours */
 export const InOtherLetters = meta.story({
@@ -20,12 +30,32 @@ export const InOtherLetters = meta.story({
 });
 
 InOtherLetters.test(
-  "Starts with the spelling in our letters, and says which language the other is in",
-  async ({ canvas }) => {
-    await expect(canvas.getByTitle("Original title")).toHaveTextContent(
-      "Original title: Rang Zong (ร่างทรง)",
-    );
-    await expect(canvas.getByText("ร่างทรง")).toHaveAttribute("lang", "th");
+  "Shows the spelling in our letters first when hovered, and says which language the other is in",
+  async ({ canvas, userEvent }) => {
+    await userEvent.hover(canvas.getByRole("button", asterisk));
+
+    const tooltip = await screen.findByRole("tooltip");
+
+    await expect(tooltip).toHaveTextContent("Rang Zong (ร่างทรง)");
+    await expect(tooltip.querySelector("[lang]")).toHaveAttribute("lang", "th");
+  },
+);
+
+InOtherLetters.test(
+  "Opens with a tap, and closes with one elsewhere",
+  async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.pointer({
+      keys: "[TouchA]",
+      target: canvas.getByRole("button", asterisk),
+    });
+
+    await expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+
+    await userEvent.pointer({ keys: "[TouchA]", target: canvasElement });
+
+    await waitFor(async () => {
+      await expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
   },
 );
 
@@ -36,9 +66,11 @@ export const OnlyInOtherLetters = InOtherLetters.extend({
 
 OnlyInOtherLetters.test(
   "Shows it as it's written there",
-  async ({ canvas }) => {
-    await expect(canvas.getByTitle("Original title")).toHaveTextContent(
-      /^Original title: ร่างทรง$/u,
+  async ({ canvas, userEvent }) => {
+    await userEvent.hover(canvas.getByRole("button", asterisk));
+
+    await expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      /^ร่างทรง$/u,
     );
   },
 );
@@ -55,9 +87,11 @@ export const NoEnglishTitle = meta.story({
 
 NoEnglishTitle.test(
   "Shows how the title is spelled in our letters",
-  async ({ canvas }) => {
-    await expect(canvas.getByTitle("Original title")).toHaveTextContent(
-      /^Original title: Kimi no Na wa\.$/u,
+  async ({ canvas, userEvent }) => {
+    await userEvent.hover(canvas.getByRole("button", asterisk));
+
+    await expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      /^Kimi no Na wa\.$/u,
     );
   },
 );
@@ -81,8 +115,8 @@ export const SameTitle = meta.story({
   },
 });
 
-SameTitle.test("Doesn't repeat the title", async ({ canvas }) => {
-  await expect(canvas.queryByTitle("Original title")).not.toBeInTheDocument();
+SameTitle.test("Has no asterisk", async ({ canvas }) => {
+  await expect(canvas.queryByRole("button", asterisk)).not.toBeInTheDocument();
 });
 
 /** Made in English, under another title than the one TMDB has for the US */
@@ -95,6 +129,6 @@ export const MadeInEnglish = meta.story({
   },
 });
 
-MadeInEnglish.test("Leaves it to foreign titles", async ({ canvas }) => {
-  await expect(canvas.queryByTitle("Original title")).not.toBeInTheDocument();
+MadeInEnglish.test("Has no asterisk", async ({ canvas }) => {
+  await expect(canvas.queryByRole("button", asterisk)).not.toBeInTheDocument();
 });

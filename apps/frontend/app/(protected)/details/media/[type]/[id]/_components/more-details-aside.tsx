@@ -1,5 +1,6 @@
 import { cn } from "cn";
 
+import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
 import {
@@ -13,8 +14,14 @@ import {
 } from "./more-details.ts";
 import { PeopleLinks } from "./people-links.tsx";
 
+import type { RatingsRowProps } from "#components/media/ratings-row/ratings-row.tsx";
 import type { MoreDetailsPanelProps } from "./more-details-panel.tsx";
 import type { ReactNode } from "react";
+
+interface MoreDetailsAsideProps extends MoreDetailsPanelProps {
+  /** What it's rated, by who rated it. */
+  scores?: RatingsRowProps["scores"];
+}
 
 const chipClassName = `
   rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
@@ -43,7 +50,8 @@ function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
 
 /**
  * The same details as MoreDetailsPanel, laid out for beside the overview:
- * rows of label and value in two columns, with the links along the bottom.
+ * rows of label and value in two columns, with the links and the ratings along
+ * the bottom.
  * It fills the height it's given, so the links line up with the bottom of
  * the poster.
  */
@@ -64,7 +72,8 @@ export function MoreDetailsAside({
   networks = noneListed,
   createdBy = noneListed,
   directors = noneListed,
-}: MoreDetailsPanelProps) {
+  scores = null,
+}: MoreDetailsAsideProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const airRows = airDates ? airDateRows(airDates) : [];
   const companies = productionCompanies ?? [];
@@ -228,10 +237,11 @@ export function MoreDetailsAside({
           {source}
         </div>
       )}
-      {hasLinks && (
+      {(hasLinks || scores) && (
         <div
           className="
-            mt-auto flex flex-wrap gap-2 border-t border-foreground/10 pt-4
+            mt-auto flex flex-wrap items-center gap-2 border-t
+            border-foreground/10 pt-4
           "
         >
           {homepage && (
@@ -265,6 +275,11 @@ export function MoreDetailsAside({
               {link.label}
             </a>
           ))}
+          {scores && (
+            <div className="ml-auto">
+              <RatingsRow scores={scores} loading={false} compact />
+            </div>
+          )}
         </div>
       )}
     </section>

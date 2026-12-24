@@ -1,7 +1,7 @@
 import { getRouter } from "@storybook/nextjs-vite/navigation.mock";
 import { HttpResponse } from "msw/http";
 import { startTransition, useEffect, useState } from "react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { GET_MEDIA_ITEM_ACTIONS } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/_queries/get-media-item-actions.query.ts";
@@ -310,20 +310,26 @@ export const ForeignMovie = UnrequestedMovie.extend({
 });
 
 ForeignMovie.test(
-  "Shows what the movie is called where it's from, under its title",
-  async ({ canvas }) => {
+  "Shows what the movie is called where it's from on the asterisk after its title",
+  async ({ canvas, userEvent }) => {
     const title = await canvas.findByRole("heading", { name: "The Medium" });
-    const originalTitle = canvas.getByTitle("Original title");
+    const asterisk = canvas.getByRole("button", { name: "Original title" });
 
-    await expect(originalTitle).toHaveTextContent("Rang Zong (ร่างทรง)");
-    await expect(
-      originalTitle.getBoundingClientRect().top,
-    ).toBeGreaterThanOrEqual(title.getBoundingClientRect().bottom);
+    await expect(asterisk.getBoundingClientRect().left).toBeCloseTo(
+      title.getBoundingClientRect().right,
+      0,
+    );
+
+    await userEvent.hover(asterisk);
+
+    await expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Rang Zong (ร่างทรง)",
+    );
   },
 );
 
 ForeignMovie.test(
-  "Shows its language in the overview while More Details is below the cast",
+  "Shows its language and ratings in the overview while More Details is below the cast",
   async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "Cast" });
 
@@ -334,13 +340,16 @@ ForeignMovie.test(
       "R",
       "Released",
     ]);
+    await expect(
+      visible(canvas.getAllByRole("link", { name: "IMDb logo 7.3" })),
+    ).toHaveLength(1);
   },
 );
 
 export const ForeignMovieOnWideScreen = ForeignMovie.extend(wideScreen);
 
 ForeignMovieOnWideScreen.test(
-  "Leaves its language to More Details when that's beside the overview",
+  "Leaves its language and ratings to More Details when that's beside the overview",
   async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "Cast" });
 
@@ -351,13 +360,16 @@ ForeignMovieOnWideScreen.test(
       "Released",
     ]);
 
-    const [language, ...others] = visible(canvas.getAllByText("Language"));
+    const heading = canvas.getByRole("heading", { name: "More Details" });
+    const moreDetails = heading.closest("section");
+    const [language, ...languages] = visible(canvas.getAllByText("Language"));
+    const [imdb, ...ratings] = visible(
+      canvas.getAllByRole("link", { name: "IMDb logo 7.3" }),
+    );
 
     await expect(language?.nextElementSibling).toHaveTextContent("TH");
-    await expect(others).toHaveLength(0);
-    await expect(
-      visible(canvas.getAllByRole("link", { name: "IMDb logo 7.3" })),
-    ).toHaveLength(1);
+    await expect(moreDetails).toContainElement(imdb ?? null);
+    await expect([...languages, ...ratings]).toHaveLength(0);
   },
 );
 //#endregion

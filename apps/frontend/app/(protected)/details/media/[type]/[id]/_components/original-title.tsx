@@ -1,3 +1,13 @@
+"use client";
+
+import { useState } from "react";
+
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "#components/_ui/tooltip.tsx";
+
 import { languageTag } from "./more-details.ts";
 
 export interface OriginalTitleProps {
@@ -16,8 +26,8 @@ const titleCollator = new Intl.Collator("en", {
 });
 
 /**
- * What a foreign movie or show is called where it's from, for under its title:
- * Gisaengchung (기생충) for Parasite.
+ * An asterisk for after a foreign title, which shows what it's called where
+ * it's from: Gisaengchung (기생충) for Parasite.
  *
  * Nothing for one made in English, or one that goes by its original title,
  * unless that title is in other letters and TMDB has it in Latin ones.
@@ -28,6 +38,8 @@ export function OriginalTitle({
   originalTitle,
   romanisedOriginalTitle,
 }: OriginalTitleProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
   if (!language || language === "en" || !originalTitle) {
     return null;
   }
@@ -41,10 +53,27 @@ export function OriginalTitle({
   }
 
   return (
-    <p className="text-base text-muted-foreground" title="Original title">
-      <span className="sr-only">Original title: </span>
-      {romanisedOriginalTitle}
-      {romanisedOriginalTitle && original ? <> ({original})</> : original}
-    </p>
+    <Tooltip open={isOpen} onOpenChange={setIsOpen}>
+      <TooltipTrigger
+        aria-label="Original title"
+        className="
+          relative cursor-help align-top text-[0.625em] font-normal text-primary
+          after:absolute after:-inset-2
+        "
+        onClick={(event) => {
+          // A click closes a tooltip by default, but a tap is the only way to open it on a touch screen
+          event.preventDefault();
+          setIsOpen(true);
+        }}
+      >
+        *
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="text-sm">
+        <span>
+          {romanisedOriginalTitle}
+          {romanisedOriginalTitle && original ? <> ({original})</> : original}
+        </span>
+      </TooltipContent>
+    </Tooltip>
   );
 }

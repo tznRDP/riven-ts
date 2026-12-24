@@ -25,7 +25,7 @@ interface ItemOverviewProps {
     };
   /**
    * Shown to the right of the overview when the page has room for it (`details-wide`), and hidden otherwise.
-   * It has the item's language, so the overview leaves that out beside it.
+   * It has the item's language and ratings, so the overview leaves those out beside it.
    */
   aside?: ReactNode;
 }
@@ -74,35 +74,34 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
       <div className="flex flex-col gap-5">
         <div
           className={cn(
-            "flex flex-col gap-2 delay-100 animation-duration-400",
+            "flex flex-wrap items-center gap-3 delay-100 animation-duration-400",
             fly,
           )}
         >
-          <div className="flex flex-wrap items-center gap-3">
-            <h1
-              className="
-                text-3xl font-black tracking-tight text-foreground
-                drop-shadow-md
-                sm:text-4xl
-                lg:text-5xl
-              "
-            >
-              {data.title}
-            </h1>
-            {data.mediaItem && (
-              <ItemStateBadge
-                className="inline-block h-8 px-3 py-1.5 text-sm font-medium"
-                id={data.mediaItem.id}
-                large
-              />
-            )}
+          <div
+            className="
+              text-3xl font-black tracking-tight text-foreground drop-shadow-md
+              sm:text-4xl
+              lg:text-5xl
+            "
+          >
+            <h1 className="inline">{data.title}</h1>
+            {/* The word joiner keeps the asterisk on the line of the title's last word */}
+            {"\u2060"}
+            <OriginalTitle
+              title={data.title}
+              language={data.language}
+              originalTitle={data.originalTitle}
+              romanisedOriginalTitle={data.romanisedOriginalTitle}
+            />
           </div>
-          <OriginalTitle
-            title={data.title}
-            language={data.language}
-            originalTitle={data.originalTitle}
-            romanisedOriginalTitle={data.romanisedOriginalTitle}
-          />
+          {data.mediaItem && (
+            <ItemStateBadge
+              className="inline-block h-8 px-3 py-1.5 text-sm font-medium"
+              id={data.mediaItem.id}
+              large
+            />
+          )}
         </div>
         <ErrorFallback message="Failed to load item action toolbar.">
           <ItemActionToolbar
@@ -156,7 +155,11 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
             ))}
           </div>
         )}
-        <RatingsRow scores={scores} loading={false} />
+        {scores && (
+          <div className={cn(hasAside && "details-wide:hidden")}>
+            <RatingsRow scores={scores} loading={false} />
+          </div>
+        )}
         <p
           className={cn(
             `
