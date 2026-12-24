@@ -8,13 +8,19 @@ import type { Rating } from "#app/_types/__generated__/graphql.ts";
 export interface RatingsRowProps {
   scores: Map<string, Rating> | null;
   loading: boolean;
+  /** Sized for beside small text, and comes in along with it. */
+  compact?: boolean;
 }
 
 /**
  * Row of external rating scores linking to each source, with a loading
  * skeleton.
  */
-export function RatingsRow({ loading, scores }: RatingsRowProps) {
+export function RatingsRow({
+  loading,
+  scores,
+  compact = false,
+}: RatingsRowProps) {
   if (loading) {
     return (
       <div className="flex gap-4">
@@ -32,8 +38,8 @@ export function RatingsRow({ loading, scores }: RatingsRowProps) {
   return (
     <div
       className={cn(
-        "flex items-center gap-5 delay-300 animation-duration-400",
-        fly,
+        "flex items-center",
+        compact ? "gap-4" : ["gap-5 delay-300 animation-duration-400", fly],
       )}
     >
       {[...scores.entries()].map(([key, score]) => (
@@ -42,11 +48,18 @@ export function RatingsRow({ loading, scores }: RatingsRowProps) {
           href={score.url}
           target="_blank"
           rel="external noopener noreferrer"
-          className="
-            inline-flex items-center gap-2 text-muted-foreground
-            transition-colors
-            hover:text-foreground
-          "
+          className={cn(
+            `
+              inline-flex items-center gap-2 text-muted-foreground
+              transition-colors
+              hover:text-foreground
+            `,
+            compact &&
+              `
+                gap-1.5 text-foreground underline-offset-4
+                hover:underline
+              `,
+          )}
         >
           {score.logo && (
             <Image
@@ -57,7 +70,14 @@ export function RatingsRow({ loading, scores }: RatingsRowProps) {
               height={24}
             />
           )}
-          <span className="text-base font-semibold">{score.score}</span>
+          <span
+            className={cn(
+              "text-base font-semibold",
+              compact && "text-sm font-medium",
+            )}
+          >
+            {score.score}
+          </span>
         </a>
       ))}
     </div>

@@ -32,6 +32,13 @@ export const Default = meta.story({
   },
 });
 
+/** Beside small text, like the links of More Details */
+export const Compact = Default.extend({
+  args: {
+    compact: true,
+  },
+});
+
 export const Loading = meta.story({
   args: {
     loading: true,
