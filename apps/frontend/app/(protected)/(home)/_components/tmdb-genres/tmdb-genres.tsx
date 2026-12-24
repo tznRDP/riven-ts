@@ -1,0 +1,75 @@
+import { cacheLife, io } from "next/cache";
+import { Suspense } from "react";
+
+import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
+import { query } from "#lib/graphql/service-client.ts";
+
+import { mediaTypeOptions } from "../media-type-options.ts";
+import { ToggledSection } from "../toggled-section.tsx";
+import { GET_TMDB_GENRES } from "./_queries/get-tmdb-genres.query.ts";
+import { GenreCarousel, GenreCarouselSkeleton } from "./genre-carousel.tsx";
+
+import type { TopLevelMediaItemType } from "#app/_types/__generated__/graphql.ts";
+
+interface TMDBGenresSlotProps {
+  type: TopLevelMediaItemType;
+}
+
+/** RSC which caches a carousel of TMDB's genres, each with a picture. */
+async function TMDBGenresContent({ type }: TMDBGenresSlotProps) {
+  "use cache";
+
+  cacheLife("days");
+
+  const { data } = await query({
+    query: GET_TMDB_GENRES,
+    variables: { type },
+  });
+
+  if (!data?.tmdbGenres) {
+    throw new Error(`Failed to load ${type} genres`);
+  }
+
+  return (
+    <GenreCarousel
+      genres={data.tmdbGenres.map(({ id, name, backdropUrl }) => ({
+        name,
+        backdropUrl,
+        href:
+          type === "movie"
+            ? `/lists/genres/movies/${id}`
+            : `/lists/genres/shows/${id}`,
+      }))}
+    />
+  );
+}
+
+async function TMDBGenresLoader(props: TMDBGenresSlotProps) {
+  await io();
+
+  return <TMDBGenresContent {...props} />;
+}
+
+function TMDBGenresSlot(props: TMDBGenresSlotProps) {
+  return (
+    <ErrorFallback message={`Unable to load ${props.type} genres.`}>
+      <Suspense fallback={<GenreCarouselSkeleton />}>
+        <TMDBGenresLoader {...props} />
+      </Suspense>
+    </ErrorFallback>
+  );
+}
+
+/** The genres of movies and shows, each linking to a list of what's in it. */
+export function TMDBGenres() {
+  return (
+    <ToggledSection
+      title="Genres"
+      options={mediaTypeOptions}
+      slots={{
+        movie: <TMDBGenresSlot type="movie" />,
+        show: <TMDBGenresSlot type="show" />,
+      }}
+    />
+  );
+}
