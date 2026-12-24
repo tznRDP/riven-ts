@@ -1,4 +1,11 @@
-import { Pause, Play, RefreshCw, Trash2, CircleSlash } from "lucide-react";
+import {
+  CircleSlash,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 
 import { blacklistActiveStream } from "./actions/blacklist-active-stream/_actions/blacklist-active-stream.action.ts";
 import { deleteItem } from "./actions/delete-item/_actions/delete-item.action.ts";
@@ -45,7 +52,7 @@ export const confirmItemActions: ConfirmItemActionConfig[] = [
     action: retryItem,
     label: "Retry",
     pendingLabel: "Retrying",
-    icon: <RefreshCw />,
+    icon: <RotateCcw />,
     successMessage: "Item retried successfully.",
     errorMessage: "Failed to retry the item.",
   },

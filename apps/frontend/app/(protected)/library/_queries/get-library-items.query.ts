@@ -15,8 +15,15 @@ export const GET_LIBRARY_ITEMS: TypedDocumentNode<
     $search: String
     $type: [MediaItemType!]
     $state: [MediaItemState!]
+    $sort: MediaItemSort
   ) {
-    mediaItems(after: $after, search: $search, type: $type, state: $state) {
+    mediaItems(
+      after: $after
+      search: $search
+      type: $type
+      state: $state
+      sort: $sort
+    ) {
       hasNextPage
       hasPrevPage
       totalCount

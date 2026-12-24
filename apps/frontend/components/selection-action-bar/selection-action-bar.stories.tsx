@@ -1,5 +1,5 @@
 import { ListChecks, LoaderCircle, Trash } from "lucide-react";
-import { fn } from "storybook/test";
+import { expect, fn } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
 import { SelectionActionBar } from "#components/selection-action-bar/selection-action-bar.tsx";
@@ -39,6 +39,29 @@ export const Default = meta.story({
     count: 5,
   },
 });
+
+export const WithSelectAll = Default.extend({
+  args: {
+    onSelectAll: fn(),
+  },
+});
+
+export const NothingSelected = WithSelectAll.extend({
+  args: {
+    count: 0,
+  },
+});
+
+NothingSelected.test(
+  "Has nothing to act on, but can select everything",
+  async ({ args, canvas, userEvent }) => {
+    await expect(canvas.getByRole("button", { name: "Retry" })).toBeDisabled();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Select All" }));
+
+    await expect(args.onSelectAll).toHaveBeenCalledOnce();
+  },
+);
 
 export const Loading = meta.story({
   args: {

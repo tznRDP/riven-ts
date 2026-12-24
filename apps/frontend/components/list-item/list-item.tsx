@@ -45,7 +45,8 @@ const notRequestableBadge = {
 
 /**
  * Poster card for a media item, linking to its details page. Can be selected
- * when inside `CardSelectionProvider`.
+ * when inside `CardSelectionProvider`, where a click anywhere on it does so
+ * while items are being selected.
  */
 export function ListItem({
   className,
@@ -120,6 +121,7 @@ export function ListItem({
         {...(isSelectable &&
           cardSelectionContext && {
             isSelectable: true,
+            isSelecting: cardSelectionContext.isSelecting,
             isSelected: cardSelectionContext.selectedItems.has(mediaItem.id),
             onSelectToggle: () => {
               cardSelectionContext.toggleItemSelection(mediaItem.id);
@@ -149,7 +151,19 @@ export function ListItem({
 
   if (href && isRequestable) {
     return (
-      <Link href={href} className={containerClasses}>
+      <Link
+        href={href}
+        className={containerClasses}
+        {...(isSelectable &&
+          cardSelectionContext?.isSelecting && {
+            onClick: (event) => {
+              event.preventDefault();
+              cardSelectionContext.toggleItemSelection(mediaItem.id);
+            },
+            // Nor does it start the page's loading bar
+            "data-prevent-progress": "true",
+          })}
+      >
         {renderCardContent()}
       </Link>
     );

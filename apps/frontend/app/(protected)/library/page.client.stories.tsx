@@ -1,13 +1,14 @@
 import { faker } from "@faker-js/faker";
 import { HttpResponse } from "msw/http";
-import { expect, waitFor } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { GET_LIBRARY_ITEMS } from "#app/(protected)/library/_queries/get-library-items.query.ts";
 import { LibraryPage } from "#app/(protected)/library/page.client.tsx";
 import { api } from "#mocks/graphql.ts";
+import { createHasPermissionHandler } from "#mocks/handlers/has-permission.handler.ts";
 import {
-  createLibraryItemsHandler,
+  createLibraryHandlers,
   libraryItems,
 } from "#mocks/handlers/library.handler.ts";
 
@@ -76,8 +77,14 @@ const selectFilterOption = async (
 const meta = preview.meta({
   title: "Pages / Library",
   component: LibraryPage,
+  args: {
+    canManageItems: true,
+  },
   beforeEach({ msw }) {
-    msw.use(createLibraryItemsHandler());
+    msw.use(
+      createHasPermissionHandler({ item: ["retry", "reset", "delete"] }),
+      ...createLibraryHandlers(),
+    );
   },
 });
 
@@ -124,6 +131,206 @@ Default.test(
     await expectVisibleItems(context, ["Arcane"]);
   },
 );
+
+Default.test("Counts what the filters match", async (context) => {
+  const { canvas } = context;
+
+  await expect(canvas.getByText("2 items")).toBeVisible();
+
+  await selectFilterOption(context, /state/iu, "completed");
+
+  await expect(await canvas.findByText("1 item")).toBeVisible();
+});
+
+Default.test("Sorts the items", async (context) => {
+  const { canvas } = context;
+  const titles = () =>
+    canvas
+      .getAllByRole("heading", { level: 3 })
+      .map(({ textContent }) => textContent);
+
+  await selectFilterOption(context, /sort by/iu, "release date");
+  await waitFor(async () =>
+    expect(titles()).toStrictEqual(["Arcane", "John Wick: Chapter 4"]),
+  );
+
+  await selectFilterOption(context, /state/iu, "completed");
+  await expectVisibleItems(context, ["John Wick: Chapter 4"]);
+  // A filter keeps the order that was picked
+  await expect(
+    canvas.getByRole("combobox", { name: /sort by/iu }),
+  ).toHaveTextContent("Release date");
+});
+
+/** What the bar at the bottom says, with its buttons */
+const selectionBar = async ({ canvas }: Pick<StoryContext, "canvas">) => {
+  const clearButton = await canvas.findByRole("button", {
+    name: "Clear selection",
+  });
+  const bar = clearButton.closest<HTMLElement>(".fixed");
+
+  expect.assert(bar);
+
+  return within(bar);
+};
+
+/** Waits until nothing is being selected, so the bar is gone. */
+const expectNoSelectionBar = async ({
+  canvas,
+}: Pick<StoryContext, "canvas">) => {
+  await waitFor(async () =>
+    expect(
+      canvas.queryByRole("button", { name: "Clear selection" }),
+    ).not.toBeInTheDocument(),
+  );
+};
+
+Default.test(
+  "Selects an item with a click anywhere on it, after Select",
+  async (context) => {
+    const { canvas, userEvent } = context;
+
+    await userEvent.click(canvas.getByRole("button", { name: "Select" }));
+
+    const bar = await selectionBar(context);
+
+    // There's nothing to act on yet
+    await expect(bar.getByText("0")).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Retry" })).toBeDisabled();
+
+    const item = canvas.getByRole("link", { name: /Arcane/u });
+
+    await userEvent.click(item);
+
+    await expect(await bar.findByText("1")).toBeVisible();
+    await expect(
+      canvas.getByRole("checkbox", { name: "Select Arcane" }),
+    ).toBeChecked();
+    await expect(bar.getByRole("button", { name: "Retry" })).toBeEnabled();
+
+    await userEvent.click(item);
+
+    await expect(await bar.findByText("0")).toBeVisible();
+
+    await userEvent.click(bar.getByRole("button", { name: "Clear selection" }));
+    await expectNoSelectionBar(context);
+  },
+);
+
+Default.test(
+  "Lets go of what's selected with Select, or a new search",
+  async (context) => {
+    const { canvas, userEvent } = context;
+    const select = canvas.getByRole("button", { name: "Select" });
+    const checkbox = () =>
+      canvas.getByRole("checkbox", { name: "Select Arcane" });
+
+    await userEvent.click(checkbox());
+    await waitFor(async () => expect(checkbox()).toBeChecked());
+    await expect(select).toHaveAttribute("aria-pressed", "true");
+
+    await userEvent.click(select);
+    await expectNoSelectionBar(context);
+    await expect(checkbox()).not.toBeChecked();
+
+    await userEvent.click(checkbox());
+    await waitFor(async () => expect(checkbox()).toBeChecked());
+    await selectFilterOption(context, /type/iu, "tv shows");
+    await expectVisibleItems(context, ["Arcane"]);
+    await expectNoSelectionBar(context);
+    await expect(checkbox()).not.toBeChecked();
+  },
+);
+
+Default.test(
+  "Retries everything a filter matches, and lists what still does",
+  async (context) => {
+    const { canvas, msw, userEvent } = context;
+
+    msw.use(
+      ...createLibraryHandlers([
+        ...libraryItems,
+        { ...libraryItems[0], id: "3", title: "Heretic", state: "failed" },
+      ]),
+    );
+
+    await selectFilterOption(context, /state/iu, "failed");
+    await expect(await canvas.findByText("Heretic")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Select" }));
+
+    const bar = await selectionBar(context);
+
+    await userEvent.click(bar.getByRole("button", { name: "Select All" }));
+    await expect(await bar.findByText("1")).toBeVisible();
+    await userEvent.click(bar.getByRole("button", { name: "Retry" }));
+
+    await expect(await screen.findByText("Retrying 1 item")).toBeVisible();
+    // It isn't failed anymore
+    await expect(await canvas.findByText("No items found")).toBeVisible();
+    await expectNoSelectionBar(context);
+  },
+);
+
+Default.test(
+  "Says which items there was nothing to retry for",
+  async (context) => {
+    const { canvas, userEvent } = context;
+
+    await userEvent.click(canvas.getByRole("button", { name: "Select" }));
+
+    const bar = await selectionBar(context);
+
+    await userEvent.click(bar.getByRole("button", { name: "Select All" }));
+    await expect(await bar.findByText("2")).toBeVisible();
+    await userEvent.click(bar.getByRole("button", { name: "Retry" }));
+
+    await expect(
+      await screen.findByText("Retrying 1 of 2 items"),
+    ).toBeVisible();
+    await expect(
+      screen.getByText("The rest: Nothing is missing"),
+    ).toBeVisible();
+  },
+);
+
+Default.test("Asks before it deletes the selected items", async (context) => {
+  const { canvas, userEvent } = context;
+
+  await userEvent.click(
+    canvas.getByRole("checkbox", { name: "Select Arcane" }),
+  );
+
+  const bar = await selectionBar(context);
+
+  await userEvent.click(bar.getByRole("button", { name: "Delete" }));
+
+  const dialog = within(await screen.findByRole("alertdialog"));
+
+  await waitFor(async () =>
+    expect(
+      dialog.getByRole("heading", { name: "Delete 1 item?" }),
+    ).toBeVisible(),
+  );
+
+  await userEvent.click(dialog.getByRole("button", { name: "Delete 1 item" }));
+
+  await expect(await screen.findByText("Deleted 1 item")).toBeVisible();
+  await expectVisibleItems(context, ["John Wick: Chapter 4"]);
+  await expect(await canvas.findByText("1 item")).toBeVisible();
+});
+
+export const WithoutPermissionToManage = Default.extend({
+  args: {
+    canManageItems: false,
+  },
+});
+
+WithoutPermissionToManage.test("Has nothing to select", async ({ canvas }) => {
+  await expect(
+    canvas.queryByRole("button", { name: "Select" }),
+  ).not.toBeInTheDocument();
+  await expect(canvas.queryAllByRole("checkbox")).toHaveLength(0);
+});
 
 Default.test(
   'Resets the form when "Clear all filters" is clicked',
@@ -230,9 +437,7 @@ MultiplePages.test(
       ).toBeInTheDocument();
     }
 
-    // The grid only learns it has reached the end from an empty page
-    await loadMore();
-
+    // The count says there's nothing more to load
     await waitFor(async () => {
       await expect(
         canvas.queryByRole("button", { name: /load more|loading/iu }),

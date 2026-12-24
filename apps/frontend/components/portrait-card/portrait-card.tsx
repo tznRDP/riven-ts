@@ -13,6 +13,8 @@ export interface PortraitCardProps extends Pick<
   image: string | null | undefined;
   isSelectable?: boolean;
   isSelected?: boolean;
+  /** Shows the checkbox without hovering the card. */
+  isSelecting?: boolean;
   onSelectToggle?: () => void;
   topRight?: React.ReactNode;
   showContent?: boolean;
@@ -27,6 +29,7 @@ export function PortraitCard({
   title,
   className,
   isSelected,
+  isSelecting = false,
   isSelectable = false,
   onSelectToggle,
   showContent = true,
@@ -98,15 +101,26 @@ export function PortraitCard({
           `,
           isSelected
             ? "scale-110 border-primary bg-primary text-primary-foreground"
-            : `
-              border-white/30 bg-black/20 opacity-0
-              group-hover:opacity-100
-              hover:border-white/50 hover:bg-black/40
-            `,
+            : [
+                `
+                  border-white/30 bg-black/20
+                  hover:border-white/50 hover:bg-black/40
+                `,
+                // Touch screens don't hover, so there it would take taps unseen
+                !isSelecting &&
+                  `
+                    opacity-0
+                    group-hover:opacity-100
+                    focus-visible:opacity-100
+                    [@media(hover:none)]:pointer-events-none
+                  `,
+              ],
         )}
         checked={isSelected ?? false}
-        aria-label="Select item"
+        aria-label={`Select ${title}`}
         aria-checked={isSelected}
+        // It sits in a link, which would start the page's loading bar
+        data-prevent-progress="true"
         type="button"
       >
         {isSelected && <Check className="size-3" strokeWidth={3} />}

@@ -1,4 +1,3 @@
-import { Trash } from "lucide-react";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
@@ -124,9 +123,7 @@ export const Selectable = meta.story({
   },
   decorators: [
     (Story) => (
-      <CardSelectionProvider
-        actions={[{ label: "Remove", icon: Trash, handleClick: fn() }]}
-      >
+      <CardSelectionProvider>
         <Story />
       </CardSelectionProvider>
     ),
@@ -136,7 +133,7 @@ export const Selectable = meta.story({
 Selectable.test("Allows items to be selected", async ({ canvas }) => {
   const link = await canvas.findByRole("link", { name: /result 1\b/iu });
   const checkbox = within(link).getByRole("checkbox", {
-    name: /select item/iu,
+    name: /select result 1\b/iu,
   });
 
   await expect(canvas.getAllByRole("checkbox")).toHaveLength(pageSize);
