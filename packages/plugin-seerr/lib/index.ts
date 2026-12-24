@@ -6,6 +6,9 @@ import { SeerrSettings } from "./seerr-settings.schema.ts";
 
 import type { RivenPlugin } from "@repo/util-plugin-sdk";
 
+// Riven reads Rotten Tomatoes' scores through it when this plugin is enabled
+export { SeerrAPI } from "./datasource/seerr.datasource.ts";
+
 export const plugin: RivenPlugin = {
   name: pluginConfig.name,
   version: packageJson.version,
