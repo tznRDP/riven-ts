@@ -1,5 +1,7 @@
-import { BaseDataSource } from "@repo/util-plugin-sdk";
+import { BaseDataSource, DataSourceHTTPError } from "@repo/util-plugin-sdk";
 import { FatalValidationError } from "@repo/util-plugin-sdk/errors/fatal-validation-error";
+import { Duration } from "@repo/util-plugin-sdk/helpers/dates";
+import { StatusCodes } from "@repo/util-plugin-sdk/utilities/status-codes";
 import { json, z } from "@repo/util-plugin-sdk/validation";
 
 import { toMerged } from "es-toolkit";
@@ -7,6 +9,7 @@ import { toMerged } from "es-toolkit";
 import { webhookSettingsSchema } from "../__generated__/zod/webhookSettingsSchema.ts";
 import { MetadataSettingsResponse } from "../schemas/metadata-settings-response.schema.ts";
 import { RequestResponse } from "../schemas/request-response.schema.ts";
+import { RottenTomatoesScores } from "../schemas/rotten-tomatoes-scores.schema.ts";
 import { UpdateWebhookSettingsResponse } from "../schemas/update-webhook-settings-response.schema.ts";
 import { WebhookJsonPayload } from "../schemas/webhook-json-payload.schema.ts";
 import { WebhookNotificationType } from "./webhook-notification-types.ts";
@@ -16,13 +19,42 @@ import type { WebhookSettings } from "../__generated__/types/WebhookSettings.ts"
 import type { WebhookSettingsSchema } from "../__generated__/zod/webhookSettingsSchema.ts";
 import type { ExtendedMediaRequest } from "../schemas/extended-media-request.schema.ts";
 import type { SeerrSettings } from "../seerr-settings.schema.ts";
-import type { AugmentedRequest } from "@apollo/datasource-rest";
+import type { AugmentedRequest, RequestOptions } from "@apollo/datasource-rest";
 import type { RateLimiterOptions } from "@repo/util-plugin-sdk";
+import type { TopLevelMediaItemType } from "@repo/util-plugin-sdk/dto/enums/top-level-media-item-type.enum";
+import type { Ratings } from "@repo/util-plugin-sdk/dto/types/ratings.type";
 import type { ContentServiceRequestedResponse } from "@repo/util-plugin-sdk/schemas/events/content-service-requested.event";
 
 class SeerrAPIError extends Error {
   public override name = "SeerrAPIError";
 }
+
+const scoresCacheOptions = {
+  ttl: Duration.fromObject({ days: 1 }).as("seconds"),
+};
+
+const criticsLogos = {
+  "Certified Fresh": "rottentomatoes_certified_fresh.svg",
+  Fresh: "rottentomatoes_fresh.svg",
+  Rotten: "rottentomatoes_rotten.svg",
+} as const satisfies Record<
+  NonNullable<RottenTomatoesScores["criticsRating"]>,
+  string
+>;
+
+const audienceLogos = {
+  Upright: "rottentomatoes_audience_fresh.svg",
+  Spilled: "rottentomatoes_audience_rotten.svg",
+} as const satisfies Record<
+  NonNullable<RottenTomatoesScores["audienceRating"]>,
+  string
+>;
+
+const notFoundStatusCode: number = StatusCodes.NOT_FOUND;
+
+const isNotFoundError = (error: unknown) =>
+  error instanceof DataSourceHTTPError &&
+  error.response.status === notFoundStatusCode;
 
 export class SeerrAPI extends BaseDataSource<SeerrSettings> {
   public override baseURL = new URL("/api/v1/", this.settings.url).toString();
@@ -39,6 +71,19 @@ export class SeerrAPI extends BaseDataSource<SeerrSettings> {
     requestOpts: AugmentedRequest,
   ) {
     requestOpts.headers["x-api-key"] = this.settings.apiKey;
+  }
+
+  protected override didEncounterError(
+    error: Error,
+    request: RequestOptions,
+    url: URL,
+  ) {
+    // Many titles aren't on Rotten Tomatoes, which Seerr answers with a 404
+    if (url.pathname.endsWith("/ratings") && isNotFoundError(error)) {
+      return;
+    }
+
+    super.didEncounterError(error, request, url);
   }
 
   public override async validate() {
@@ -127,6 +172,68 @@ export class SeerrAPI extends BaseDataSource<SeerrSettings> {
       movies: [...movieMap.values()],
       shows: [...showMap.values()],
     };
+  }
+
+  /**
+   * A movie's or show's scores on Rotten Tomatoes. Rotten Tomatoes has no IDs to
+   * look them up by, so Seerr finds the title there by its name and year. Its
+   * answer is kept for a day.
+   *
+   * @returns The critics' and the audience's scores, each left out when there is none
+   */
+  public async getRottenTomatoesRatings(
+    type: TopLevelMediaItemType,
+    tmdbId: string,
+  ): Promise<Pick<Ratings, "rottenTomatoes" | "rottenTomatoesAudience">> {
+    const scores = await this.#findRottenTomatoesScores(type, tmdbId);
+
+    if (!scores) {
+      return {};
+    }
+
+    const { url, criticsScore, criticsRating, audienceScore, audienceRating } =
+      scores;
+
+    // Only a movie's critics can really score a 0; any other one stands for no score
+    const hasCriticsScore =
+      typeof criticsScore === "number" &&
+      (criticsScore > 0 || type === "movie");
+
+    return {
+      ...(hasCriticsScore &&
+        criticsRating && {
+          rottenTomatoes: {
+            logo: criticsLogos[criticsRating],
+            score: `${criticsScore.toString()}%`,
+            url,
+          },
+        }),
+      ...(audienceScore &&
+        audienceRating && {
+          rottenTomatoesAudience: {
+            logo: audienceLogos[audienceRating],
+            score: `${audienceScore.toString()}%`,
+            url,
+          },
+        }),
+    };
+  }
+
+  async #findRottenTomatoesScores(type: TopLevelMediaItemType, tmdbId: string) {
+    try {
+      const response = await this.get<unknown>(
+        `${type === "movie" ? "movie" : "tv"}/${tmdbId}/ratings`,
+        { cacheOptions: scoresCacheOptions },
+      );
+
+      return RottenTomatoesScores.parse(response);
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        return null;
+      }
+
+      throw error;
+    }
   }
 
   async #getAllRequests(filter: string): Promise<ExtendedMediaRequest[]> {
