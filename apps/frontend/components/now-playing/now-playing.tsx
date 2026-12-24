@@ -3,7 +3,6 @@
 import { cn } from "cn";
 import Autoplay from "embla-carousel-autoplay";
 import Fade from "embla-carousel-fade";
-import { Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import React, { startTransition, useEffect, useState } from "react";
@@ -16,10 +15,11 @@ import {
   CarouselContent,
   CarouselItem,
 } from "#components/_ui/carousel.tsx";
+import { knownScores } from "#components/media/ratings-row/known-scores.ts";
 
 import { getAlignmentClasses } from "./_utilities/get-alignment-classes.ts";
 
-import type { IndexerData, Rating } from "#app/_types/__generated__/graphql.ts";
+import type { IndexerData } from "#app/_types/__generated__/graphql.ts";
 import type { CarouselApi } from "#components/_ui/carousel.tsx";
 import type { RefObject } from "react";
 
@@ -34,7 +34,6 @@ export interface NowPlayingProps {
     | "logo"
     | "certification"
     | "language"
-    | "voteAverage"
     | "overview"
     | "genres"
     | "seasonLabel"
@@ -130,10 +129,7 @@ export function NowPlaying({
 
             const animationClass = i === currentIndex ? fly : "hidden";
 
-            const { __typename: _, ...restRatings } = item.ratings ?? {};
-            const ratings = Object.entries(restRatings).filter(
-              (entry): entry is [string, Rating] => entry[1] != null,
-            );
+            const scores = knownScores(item.ratings);
 
             return (
               <CarouselItem
@@ -267,9 +263,9 @@ export function NowPlaying({
                           </span>
                         </>
                       )}
-                      {ratings.length > 0 && (
+                      {scores && (
                         <div className="ml-2 flex items-center gap-4">
-                          {ratings.map(([name, rating]) => (
+                          {[...scores].map(([name, rating]) => (
                             <a
                               key={name}
                               href={rating.url}
@@ -282,7 +278,7 @@ export function NowPlaying({
                               title={name}
                             >
                               {rating.logo && (
-                                <div className="relative size-8">
+                                <div className="relative size-6">
                                   <Image
                                     src={`/rating-logos/${rating.logo}`}
                                     alt={name}
@@ -301,25 +297,6 @@ export function NowPlaying({
                             </a>
                           ))}
                         </div>
-                      )}
-                      {ratings.length === 0 && item.voteAverage && (
-                        <>
-                          {" "}
-                          <span className="text-white/40">|</span>
-                          <span
-                            className="
-                              flex items-center font-bold text-white
-                              drop-shadow-md
-                            "
-                          >
-                            <Star
-                              className="
-                                mr-1 size-3.5 fill-current text-yellow-500
-                              "
-                            />
-                            {item.voteAverage.toFixed(1)}
-                          </span>
-                        </>
                       )}
                     </div>
                     {item.overview && (
