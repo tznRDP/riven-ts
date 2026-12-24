@@ -6,7 +6,7 @@ import {
   formatEpisodeCode,
   knownAmount,
   knownScores,
-  languageName,
+  languageCode,
   shownReleaseDates,
 } from "./more-details.ts";
 
@@ -158,15 +158,15 @@ it("shows an amount TMDB knows", () => {
 });
 
 it.each([
-  ["en", "English"],
-  ["th", "Thai"],
-  // TMDB's own code for it
-  ["cn", "Cantonese"],
+  ["en", "EN"],
+  ["th", "TH"],
+  // TMDB's own code for Cantonese
+  ["cn", "ZH"],
   // TMDB's code for a movie nothing is said in
   ["xx", null],
   [null, null],
-])("names the language %s is the code for: %s", (code, name) => {
-  expect(languageName(code)).toBe(name);
+])("shows %s as the language code %s", (code, shown) => {
+  expect(languageCode(code)).toBe(shown);
 });
 
 it("lists only the scores an item has, IMDb first", () => {

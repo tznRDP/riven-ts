@@ -25,7 +25,7 @@ export interface MoreDetailsPanelProps {
   budget?: number | null;
   revenue?: number | null;
   originCountry: string[];
-  /** The name of the language it was made in. */
+  /** The code of the language it was made in, like `EN`. */
   language?: string | null;
   productionCompanies: ProductionCompany[] | null;
   homepage?: string | null;
