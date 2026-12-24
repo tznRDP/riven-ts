@@ -143,23 +143,18 @@ export const wholeAmount = {
 } as const;
 
 /**
- * A language's standard code, from TMDB's, which has one of its own for
- * Cantonese.
+ * A language's ISO code, from TMDB's, which has its own for Cantonese: `cn`,
+ * easily taken for China. ISO's two letters for it are those of Chinese.
  */
 export const languageTag = (language: string) =>
-  language === "cn" ? "yue" : language;
-
-const languageNames = new Intl.DisplayNames("en", {
-  type: "language",
-  fallback: "none",
-});
+  language === "cn" ? "zh" : language;
 
 /**
- * The name of the language an item was made in, like Thai for `th`, or `null`
- * for none: TMDB gives `xx` when nothing is said in it.
+ * The code of the language an item was made in, like `EN`, or `null` for none:
+ * TMDB gives `xx` when nothing is said in it.
  */
-export const languageName = (language: string | null | undefined) =>
-  language ? (languageNames.of(languageTag(language)) ?? null) : null;
+export const languageCode = (language: string | null | undefined) =>
+  language && language !== "xx" ? languageTag(language).toUpperCase() : null;
 
 /**
  * The scores an item has, by where they're from, IMDb first, or `null` when

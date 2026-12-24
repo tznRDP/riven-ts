@@ -1,6 +1,5 @@
 import { cn } from "cn";
 
-import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
 import {
@@ -14,16 +13,8 @@ import {
 } from "./more-details.ts";
 import { PeopleLinks } from "./people-links.tsx";
 
-import type { RatingsRowProps } from "#components/media/ratings-row/ratings-row.tsx";
 import type { MoreDetailsPanelProps } from "./more-details-panel.tsx";
 import type { ReactNode } from "react";
-
-interface MoreDetailsAsideProps extends MoreDetailsPanelProps {
-  /** How long it is, like `131 minutes`. */
-  runtime?: string | null | undefined;
-  /** What it's rated, by who rated it. */
-  scores?: RatingsRowProps["scores"];
-}
 
 const chipClassName = `
   rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
@@ -62,8 +53,6 @@ export function MoreDetailsAside({
   revenue,
   originCountry,
   language,
-  runtime,
-  scores,
   productionCompanies,
   homepage,
   imdbId,
@@ -75,7 +64,7 @@ export function MoreDetailsAside({
   networks = noneListed,
   createdBy = noneListed,
   directors = noneListed,
-}: MoreDetailsAsideProps) {
+}: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const airRows = airDates ? airDateRows(airDates) : [];
   const companies = productionCompanies ?? [];
@@ -148,17 +137,8 @@ export function MoreDetailsAside({
     </dl>
   );
 
-  const facts = (Boolean(runtime) ||
-    Boolean(scores) ||
-    originCountry.length > 0 ||
-    Boolean(language)) && (
-    <dl key="facts" className="py-3">
-      {scores && (
-        <Row label={scores.size === 1 ? "Rating" : "Ratings"}>
-          <RatingsRow scores={scores} loading={false} compact />
-        </Row>
-      )}
-      {runtime && <Row label="Runtime">{runtime}</Row>}
+  const place = (originCountry.length > 0 || Boolean(language)) && (
+    <dl key="place" className="py-3">
       {originCountry.length > 0 && (
         <Row label="Origin">{originCountry.join(", ")}</Row>
       )}
@@ -198,10 +178,10 @@ export function MoreDetailsAside({
   );
 
   // When it came out, what it cost and who directed it, or how a show airs and who created it, on the
-  // left; what it's rated, how long it is and where it's from, who made it and where it airs on the
-  // right. With nothing for the left, the right's groups get a column each.
+  // left; where it's from, who made it and where it airs on the right. With nothing for the left, the
+  // right's groups get a column each.
   const when = [dates, money, directing, airing, creators].filter(Boolean);
-  const where = [facts, makers, airsOn].filter(Boolean);
+  const where = [place, makers, airsOn].filter(Boolean);
   const [first, second] = (
     when.length > 0 ? [when, where] : [where.slice(0, 1), where.slice(1)]
   ).filter((column) => column.length > 0);

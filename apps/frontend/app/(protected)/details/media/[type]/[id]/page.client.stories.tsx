@@ -314,7 +314,7 @@ ForeignMovie.test(
 );
 
 ForeignMovie.test(
-  "Keeps its runtime, language and ratings in the overview while More Details is below the cast",
+  "Shows its language in the overview while More Details is below the cast",
   async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "Cast" });
 
@@ -325,37 +325,30 @@ ForeignMovie.test(
       "R",
       "Released",
     ]);
-    await expect(
-      visible(canvas.getAllByRole("link", { name: "IMDb logo 7.3" })),
-    ).toHaveLength(1);
-    // More Details below the cast spells the language out
-    await expect(visible(canvas.getAllByText("Thai"))).toHaveLength(1);
   },
 );
 
 export const ForeignMovieOnWideScreen = ForeignMovie.extend(wideScreen);
 
 ForeignMovieOnWideScreen.test(
-  "Moves its runtime, language and ratings to More Details beside the overview",
+  "Leaves its language to More Details when that's beside the overview",
   async ({ canvas }) => {
-    const heading = await canvas.findByRole("heading", {
-      name: "More Details",
-    });
-    const moreDetails = heading.closest("section");
+    await canvas.findByRole("heading", { name: "Cast" });
 
-    expect.assert(moreDetails);
+    await expect(shownDetails(canvas)).toStrictEqual([
+      "2021",
+      "131 minutes",
+      "R",
+      "Released",
+    ]);
 
-    // Each shows once, in More Details
-    for (const [shown, ...others] of [
-      visible(canvas.getAllByText("131 minutes")),
-      visible(canvas.getAllByText("Thai")),
+    const [language, ...others] = visible(canvas.getAllByText("Language"));
+
+    await expect(language?.nextElementSibling).toHaveTextContent("TH");
+    await expect(others).toHaveLength(0);
+    await expect(
       visible(canvas.getAllByRole("link", { name: "IMDb logo 7.3" })),
-    ]) {
-      await expect(moreDetails).toContainElement(shown ?? null);
-      await expect(others).toHaveLength(0);
-    }
-
-    await expect(shownDetails(canvas)).toStrictEqual(["2021", "R", "Released"]);
+    ).toHaveLength(1);
   },
 );
 //#endregion
