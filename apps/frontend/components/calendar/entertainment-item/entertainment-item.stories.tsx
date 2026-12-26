@@ -60,6 +60,7 @@ const specials: EntertainmentItemData = {
   type: "season",
   releaseDate: "2010-12-05",
   number: 0,
+  totalEpisodes: 53,
   state: "indexed",
 };
 
