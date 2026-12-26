@@ -15,7 +15,7 @@ interface CalendarPageProps {
 export function CalendarPage({ calendar }: CalendarPageProps) {
   return (
     <PageShell className="mx-auto size-full max-w-450 gap-5">
-      <Calendar items={calendar.data} initialMonth={calendar.month} />
+      <Calendar items={calendar.data} month={calendar.month} />
     </PageShell>
   );
 }

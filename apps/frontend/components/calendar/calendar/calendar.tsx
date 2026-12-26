@@ -18,24 +18,24 @@ import type { CalendarMonth } from "./use-calendar.ts";
 
 export interface CalendarProps {
   items: EntertainmentItemData[];
-  /** The month to display initially. Defaults to the current month. */
-  initialMonth?: CalendarMonth;
+  /** The month in the page's address. Defaults to the current month. */
+  month?: CalendarMonth;
 }
 
 /**
  * Monthly release calendar with type filters. Shows a grid on desktop and a
  * list of day cards on mobile.
  */
-export function Calendar({ items, initialMonth }: CalendarProps) {
+export function Calendar({ items, month }: CalendarProps) {
   const {
     dayNames,
     selectedMonth,
-    setSelectedMonth,
+    goToMonth,
     currentMonthDays,
     isToday,
     isCurrentMonth,
     resetToToday,
-  } = useCalendar(initialMonth);
+  } = useCalendar(month);
 
   const shouldRenderMobileCalendar = useMedia("(max-width: 768px)", false);
 
@@ -164,7 +164,7 @@ export function Calendar({ items, initialMonth }: CalendarProps) {
             size="icon-sm"
             aria-label="Previous month"
             onClick={() => {
-              setSelectedMonth(selectedMonth.minus({ months: 1 }));
+              goToMonth(selectedMonth.minus({ months: 1 }));
             }}
             type="button"
           >
@@ -175,7 +175,7 @@ export function Calendar({ items, initialMonth }: CalendarProps) {
             size="icon-sm"
             aria-label="Next month"
             onClick={() => {
-              setSelectedMonth(selectedMonth.plus({ months: 1 }));
+              goToMonth(selectedMonth.plus({ months: 1 }));
             }}
             type="button"
           >

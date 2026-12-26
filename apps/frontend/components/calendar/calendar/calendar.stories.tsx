@@ -1,5 +1,6 @@
 import { UUID } from "@repo/util-plugin-sdk/schemas/utilities/uuid.schema";
 
+import { getRouter } from "@storybook/nextjs-vite/navigation.mock";
 import { DateTime, Settings } from "luxon";
 import { expect, within } from "storybook/test";
 
@@ -97,6 +98,28 @@ Default.test(
     });
 
     await expect(activeMonthHeading).toBeInTheDocument();
+  },
+);
+
+Default.test(
+  "Goes to another address for another month only",
+  async ({ canvas, userEvent }) => {
+    const { push } = getRouter();
+
+    await expect(push).not.toHaveBeenCalled();
+
+    await userEvent.click(canvas.getByRole("button", { name: /next month/iu }));
+
+    await expect(push).toHaveBeenCalledTimes(1);
+    await expect(push).toHaveBeenLastCalledWith("/calendar?month=10&year=2026");
+
+    const today = canvas.getByRole("button", { name: "Today" });
+
+    await userEvent.click(today);
+    await userEvent.click(today);
+
+    await expect(push).toHaveBeenCalledTimes(2);
+    await expect(push).toHaveBeenLastCalledWith("/calendar?month=9&year=2026");
   },
 );
 
