@@ -1,11 +1,20 @@
 import { MediaEntry } from "@repo/util-plugin-sdk/dto/entities";
 
-import { EnsureRequestContext } from "@mikro-orm/decorators/legacy";
+import {
+  EnsureRequestContext,
+  Transactional,
+} from "@mikro-orm/decorators/legacy";
 
 import { BaseService } from "#database/services/core/base-service.ts";
 
 import type { FindOneOrFailOptions } from "@mikro-orm/core";
+import type { MediaItemDownloadRequestedResponse } from "@repo/util-plugin-sdk/schemas/events/media-item.download-requested.event";
 import type { UUID } from "node:crypto";
+
+type DownloadedTorrent = Extract<
+  MediaItemDownloadRequestedResponse,
+  { success: true }
+>["data"];
 
 export class MediaEntryService extends BaseService {
   @EnsureRequestContext()
@@ -18,5 +27,50 @@ export class MediaEntryService extends BaseService {
     options?: FindOneOrFailOptions<MediaEntry, Hint, Fields, Excludes>,
   ) {
     return this.em.getRepository(MediaEntry).findOneOrFail(id, options);
+  }
+
+  /**
+   * Points the entries from a torrent the debrid service lost at the same torrent added again.
+   * Each entry keeps its own file: the one with the same name and size in the torrent added
+   * again. An entry whose file isn't there is left as it was.
+   *
+   * @param entry Any of the entries from the lost torrent
+   * @param torrent The torrent added again: its ID on the debrid service, and its files
+   * @returns The entries now pointing at the torrent added again
+   */
+  @EnsureRequestContext()
+  @Transactional()
+  public async refreshDownload(
+    {
+      plugin,
+      provider,
+      providerDownloadId,
+    }: Pick<MediaEntry, "plugin" | "provider" | "providerDownloadId">,
+    { torrentId, files }: DownloadedTorrent,
+  ) {
+    // Without the lost torrent's ID there's no telling which entries came from it
+    if (!providerDownloadId) {
+      return [];
+    }
+
+    const entries = await this.em
+      .getRepository(MediaEntry)
+      .find({ plugin, provider: provider ?? null, providerDownloadId });
+
+    return entries.filter((entry) => {
+      const file = files.find(
+        ({ name, size }) =>
+          name === entry.originalFilename && size === entry.fileSize,
+      );
+
+      if (!file?.link) {
+        return false;
+      }
+
+      entry.providerDownloadId = torrentId;
+      entry.downloadUrl = file.link;
+
+      return true;
+    });
   }
 }

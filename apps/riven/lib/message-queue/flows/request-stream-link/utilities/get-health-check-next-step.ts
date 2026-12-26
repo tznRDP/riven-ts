@@ -12,11 +12,11 @@ export function getHealthCheckNextStep(
     }
     case "expired": {
       return healthCheckAttempts >= MAX_HEALTH_CHECK_ATTEMPTS
-        ? "blacklist-stream"
+        ? "dead-link"
         : "request-stream-link";
     }
     case "dead": {
-      return "blacklist-stream";
+      return "dead-link";
     }
   }
 }
