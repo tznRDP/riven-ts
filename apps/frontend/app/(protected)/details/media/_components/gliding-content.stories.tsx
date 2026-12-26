@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { expect, waitFor } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { allowMotion } from "#.storybook/test-utils/allow-motion.ts";
 import { Button } from "#components/_ui/button.tsx";
 
+import { scrollToEpisode } from "../[type]/[id]/_components/item-seasons/_utilities/scroll-to-open.ts";
 import { getScroller } from "../_utilities/get-scroller.ts";
 import { GlidingContent } from "./gliding-content.tsx";
 
@@ -17,6 +18,8 @@ interface BelowSomethingThatGrowsProps extends ComponentProps<
   tall: number;
   short: number;
   startsTall?: boolean;
+  /** Called with the button at the end of what's above, once that grew or shrank. */
+  onResized?: (button: Element) => void;
 }
 
 /** Something that grows and shrinks, with the content right below it */
@@ -24,9 +27,21 @@ function BelowSomethingThatGrows({
   tall,
   short,
   startsTall = false,
+  onResized,
   ...props
 }: BelowSomethingThatGrowsProps) {
   const [isTall, setIsTall] = useState(startsTall);
+  const button = useRef<HTMLButtonElement>(null);
+
+  const reportResize = useEffectEvent(() => {
+    if (button.current && isTall !== startsTall) {
+      onResized?.(button.current);
+    }
+  });
+
+  useEffect(() => {
+    reportResize();
+  }, [isTall]);
 
   return (
     <div className="p-6">
@@ -35,6 +50,7 @@ function BelowSomethingThatGrows({
         style={{ height: isTall ? tall : short }}
       >
         <Button
+          ref={button}
           className="self-start"
           onClick={() => {
             setIsTall(!isTall);
@@ -140,5 +156,40 @@ OnAPageThatGetsTooShort.test(
 
     await expect(getEnd()).toBeLessThan(onItsWay);
     await expect(page.scrollTop).toBe(getEnd());
+  },
+);
+
+// As when a link further down the page opens a season that's shorter
+export const ScrollingToWhatOpened = OnAPageThatGetsTooShort.extend({
+  render: (args) => (
+    <BelowSomethingThatGrows
+      {...args}
+      tall={2000}
+      short={100}
+      startsTall
+      onResized={scrollToEpisode}
+    />
+  ),
+});
+
+ScrollingToWhatOpened.test(
+  "Lets the page go to what opened in the meantime",
+  async ({ canvas, userEvent }) => {
+    allowMotion();
+
+    const button = canvas.getByRole("button", { name: "Shrink" });
+    const page = getScroller(button);
+
+    await new Promise((resolve) => {
+      document.addEventListener("scroll", resolve, { once: true });
+
+      page.scrollTop = page.scrollHeight - page.clientHeight;
+    });
+
+    await userEvent.click(button);
+
+    await waitFor(async () => {
+      await expect(button.getBoundingClientRect().top).toBeCloseTo(32, 0);
+    });
   },
 );
