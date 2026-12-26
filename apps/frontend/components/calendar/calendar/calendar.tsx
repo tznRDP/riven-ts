@@ -9,6 +9,7 @@ import { Button } from "#components/_ui/button.tsx";
 import { CalendarDayCell } from "#components/calendar/calendar-day-cell/calendar-day-cell.tsx";
 import { CalendarMobileDayCard } from "#components/calendar/calendar-mobile-day-card/calendar-mobile-day-card.tsx";
 import { TypeFilterChips } from "#components/calendar/type-filter-chips/type-filter-chips.tsx";
+import { toDayEntries } from "#components/calendar/utilities/to-day-entries.ts";
 
 import { useCalendar } from "./use-calendar.ts";
 
@@ -18,32 +19,32 @@ import type { CalendarMonth } from "./use-calendar.ts";
 
 export interface CalendarProps {
   items: EntertainmentItemData[];
-  /** The month to display initially. Defaults to the current month. */
-  initialMonth?: CalendarMonth;
+  /** The month in the page's address. Defaults to the current month. */
+  month?: CalendarMonth;
 }
 
 /**
  * Monthly release calendar with type filters. Shows a grid on desktop and a
  * list of day cards on mobile.
  */
-export function Calendar({ items, initialMonth }: CalendarProps) {
+export function Calendar({ items, month }: CalendarProps) {
   const {
     dayNames,
     selectedMonth,
-    setSelectedMonth,
+    goToMonth,
     currentMonthDays,
     isToday,
     isCurrentMonth,
     resetToToday,
-  } = useCalendar(initialMonth);
+  } = useCalendar(month);
 
   const shouldRenderMobileCalendar = useMedia("(max-width: 768px)", false);
 
   const filterOptions = [
     { id: "movies", label: "Movies", type: "movie", icon: Film },
-    { id: "episodes", label: "Episodes", type: "episode", icon: Tv },
     { id: "shows", label: "Shows", type: "show", icon: Tv },
     { id: "seasons", label: "Seasons", type: "season", icon: Tv },
+    { id: "episodes", label: "Episodes", type: "episode", icon: Tv },
   ] as const;
 
   const [selectedFilters, setSelectedFilters] = useState(
@@ -53,11 +54,11 @@ export function Calendar({ items, initialMonth }: CalendarProps) {
     >,
   );
 
-  const filteredItems = useMemo(() => {
+  const itemsByDay = useMemo(() => {
     const result: Record<string, EntertainmentItemData[]> = {};
 
     for (const item of items) {
-      if (!item.releaseDate || !selectedFilters[item.type]) {
+      if (!item.releaseDate) {
         continue;
       }
 
@@ -68,7 +69,7 @@ export function Calendar({ items, initialMonth }: CalendarProps) {
     }
 
     return result;
-  }, [items, selectedFilters]);
+  }, [items]);
 
   const calendarDays = currentMonthDays.map((interval) => {
     const dateKey = interval.start.toISO();
@@ -76,7 +77,7 @@ export function Calendar({ items, initialMonth }: CalendarProps) {
     return {
       date: interval.start,
       isCurrentMonth: isCurrentMonth(interval.start),
-      items: filteredItems[dateKey] ?? [],
+      items: toDayEntries(itemsByDay[dateKey] ?? [], selectedFilters),
       dateKey,
     };
   });
@@ -164,7 +165,7 @@ export function Calendar({ items, initialMonth }: CalendarProps) {
             size="icon-sm"
             aria-label="Previous month"
             onClick={() => {
-              setSelectedMonth(selectedMonth.minus({ months: 1 }));
+              goToMonth(selectedMonth.minus({ months: 1 }));
             }}
             type="button"
           >
@@ -175,7 +176,7 @@ export function Calendar({ items, initialMonth }: CalendarProps) {
             size="icon-sm"
             aria-label="Next month"
             onClick={() => {
-              setSelectedMonth(selectedMonth.plus({ months: 1 }));
+              goToMonth(selectedMonth.plus({ months: 1 }));
             }}
             type="button"
           >

@@ -13,7 +13,10 @@ export interface TypeFilterChipsProps {
   onChange: (filters: Record<MediaItemType, boolean>) => void;
 }
 
-/** Checkbox chips for showing or hiding calendar items by media type. */
+/**
+ * Checkbox chips for showing or hiding calendar items by media type, with some
+ * room between movies and what's part of shows.
+ */
 export function TypeFilterChips({
   options,
   filters,
@@ -38,6 +41,7 @@ export function TypeFilterChips({
               `,
               isSelected && "border-primary/40 bg-primary/10 text-foreground",
               !isSelected && "text-muted-foreground",
+              type === "movie" && "mr-3",
             )}
           >
             <Checkbox
