@@ -318,21 +318,20 @@ export const ReleaseIn = meta.story({
     await showReleases(context);
     await selectRelease(context);
 
-    await within(canvasElement.ownerDocument.body).findByText(
-      'Got the release for "Batman Begins"',
-    );
+    await within(canvasElement.ownerDocument.body).findByText("Finished");
   },
 });
 
 ReleaseIn.test(
   "Turns the one message into how it went",
-  async ({ canvasElement }) => {
-    const body = within(canvasElement.ownerDocument.body);
+  async ({ args, canvasElement }) => {
+    const message = within(await findMessage(canvasElement));
 
+    await expect(message.getByText("Finished")).toBeVisible();
+    await expect(message.getByText(args.title)).toBeVisible();
     await expect(
-      body.getByText('Got the release for "Batman Begins"'),
-    ).toBeVisible();
-    await expect(body.queryByText("Getting release…")).not.toBeInTheDocument();
+      message.queryByText("Getting release…"),
+    ).not.toBeInTheDocument();
     await expect(messagesIn(canvasElement)).toHaveLength(1);
   },
 );
@@ -353,12 +352,11 @@ export const ReleaseFailed = meta.story({
   },
 });
 
-ReleaseFailed.test("Says why", async ({ canvasElement }) => {
+ReleaseFailed.test("Says why", async ({ args, canvasElement }) => {
   const message = within(await findMessage(canvasElement));
 
-  await expect(
-    message.getByText('Couldn\'t get the release for "Batman Begins"'),
-  ).toBeVisible();
+  await expect(message.getByText("Failed")).toBeVisible();
+  await expect(message.getByText(args.title)).toBeVisible();
   await expect(message.getByText(failureReason)).toBeVisible();
   await expect(messagesIn(canvasElement)).toHaveLength(1);
 });
@@ -373,9 +371,7 @@ ReleaseFailed.test(
     await showReleases({ canvas, canvasElement, userEvent });
     await selectRelease({ canvasElement, userEvent });
 
-    await expect(
-      await body.findByText('Got the release for "Batman Begins"'),
-    ).toBeVisible();
+    await expect(await body.findByText("Finished")).toBeVisible();
     await expect(body.queryByText(failureReason)).not.toBeInTheDocument();
     await expect(messagesIn(canvasElement)).toHaveLength(1);
   },
@@ -393,9 +389,7 @@ export const ReleaseStopped = meta.story({
     await showReleases(context);
     await selectRelease(context);
 
-    await within(canvasElement.ownerDocument.body).findByText(
-      'Stopped getting the release for "Batman Begins"',
-    );
+    await within(canvasElement.ownerDocument.body).findByText("Stopped");
   },
 });
 
@@ -416,7 +410,7 @@ export const ReleaseNotFollowed = meta.story({
     await selectRelease(context);
 
     await within(canvasElement.ownerDocument.body).findByText(
-      'Riven is getting the release for "Batman Begins"',
+      "Still getting release…",
     );
   },
 });

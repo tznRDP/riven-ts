@@ -25,6 +25,14 @@ interface FollowManualScrapeOptions {
   title: string;
 }
 
+/** The item a message is about, with why it went as it did under it */
+const withReason = (title: string, reason: string | null | undefined) => (
+  <>
+    {title}
+    {reason && <span className="mt-1 block">{reason}</span>}
+  </>
+);
+
 /** Turns the message about getting a release into one about how that went */
 function showOutcome(
   progress:
@@ -37,13 +45,13 @@ function showOutcome(
   const options = {
     id: toastId,
     icon: undefined,
-    description: undefined,
+    description: title,
     duration: LONG_DURATION,
   };
 
   switch (progress?.status) {
     case "SUCCEEDED": {
-      toast.success(`Got the release for "${title}"`, {
+      toast.success("Finished", {
         ...options,
         duration: SHORT_DURATION,
       });
@@ -51,28 +59,32 @@ function showOutcome(
       break;
     }
     case "FAILED": {
-      toast.error(`Couldn't get the release for "${title}"`, {
+      toast.error("Failed", {
         ...options,
-        description: progress.failureReason,
+        description: withReason(title, progress.failureReason),
       });
 
       break;
     }
     case "STOPPED": {
-      toast.info(`Stopped getting the release for "${title}"`, {
+      toast.info("Stopped", {
         ...options,
-        description:
+        description: withReason(
+          title,
           "Another release was selected for it, or it was reset or removed.",
+        ),
       });
 
       break;
     }
     case "IN_PROGRESS":
     case undefined: {
-      toast.info(`Riven is getting the release for "${title}"`, {
+      toast.info("Still getting release…", {
         ...options,
-        description:
+        description: withReason(
+          title,
           "The live connection to Riven is down, so how it goes can't be shown here. Look at the page again in a minute.",
+        ),
       });
 
       break;
