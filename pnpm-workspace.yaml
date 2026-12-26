@@ -230,7 +230,7 @@ catalog:
   playwright: ^1.61.1
   postcss: ^8.5.26
   postcss-easings: ^4.0.0
-  radix-ui: ^1.6.0
+  radix-ui: ^1.8.1
   react: ^19.3.0
   react-day-picker: ^10.0.1
   react-devtools-core: ^7.0.1
