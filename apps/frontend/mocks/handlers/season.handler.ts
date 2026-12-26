@@ -29,6 +29,9 @@ interface MockSeasonOptions {
   asAdmin?: boolean;
 }
 
+export const countCompletedEpisodes = ({ episodes }: SeasonInLibraryFragment) =>
+  episodes.filter(({ state }) => state === "completed").length;
+
 const withoutReleases = (
   season: SeasonInLibraryFragment,
 ): SeasonInLibraryFragment => ({
@@ -163,10 +166,16 @@ export function mockSeason(
         },
       ),
       api.subscription(ON_SEASON_UPDATED, ({ subscription, finalize }) => {
-        const notify = ({ id, state }: SeasonInLibraryFragment) => {
-          if (subscription.variables.id === id) {
+        const notify = (updated: SeasonInLibraryFragment) => {
+          if (subscription.variables.id === updated.id) {
             subscription.publish({
-              data: { seasonUpdated: { __typename: "Season", state } },
+              data: {
+                seasonUpdated: {
+                  __typename: "Season",
+                  state: updated.state,
+                  completedEpisodeCount: countCompletedEpisodes(updated),
+                },
+              },
             });
           }
         };

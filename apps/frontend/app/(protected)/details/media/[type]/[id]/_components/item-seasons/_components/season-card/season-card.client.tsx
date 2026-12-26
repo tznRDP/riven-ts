@@ -19,7 +19,7 @@ interface LiveSeasonCardProps extends Omit<SeasonCardProps, "season"> {
 
 /**
  * Season card that starts from the server-rendered season, then follows the
- * season's state over a GraphQL subscription.
+ * season's state and completed episode count over a GraphQL subscription.
  */
 export function LiveSeasonCard({
   mediaItemId,
@@ -37,6 +37,9 @@ export function LiveSeasonCard({
         season={{
           isRequested: initialSeason.isRequested,
           state: data?.seasonUpdated.state ?? initialSeason.state,
+          completedEpisodeCount:
+            data?.seasonUpdated.completedEpisodeCount ??
+            initialSeason.completedEpisodeCount,
         }}
       />
     </LiveContentProvider>
