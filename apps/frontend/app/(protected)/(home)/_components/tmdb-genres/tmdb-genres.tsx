@@ -1,6 +1,7 @@
 import { cacheLife, io } from "next/cache";
 import { Suspense } from "react";
 
+import { toGenreAddress } from "#app/(protected)/lists/_utilities/list-media-types.ts";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { query } from "#lib/graphql/service-client.ts";
 
@@ -35,10 +36,7 @@ async function TMDBGenresContent({ type }: TMDBGenresSlotProps) {
       genres={data.tmdbGenres.map(({ id, name, backdropUrl }) => ({
         name,
         backdropUrl,
-        href:
-          type === "movie"
-            ? `/lists/genres/movies/${id}`
-            : `/lists/genres/shows/${id}`,
+        href: toGenreAddress(type, id),
       }))}
     />
   );

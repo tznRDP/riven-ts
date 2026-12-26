@@ -9,3 +9,9 @@ const listMediaTypes: Partial<
 };
 
 export const findListMediaType = (segment: string) => listMediaTypes[segment];
+
+/** The address of the list of a genre's movies or shows. */
+export const toGenreAddress = (type: TopLevelMediaItemType, genreId: string) =>
+  type === "movie"
+    ? (`/lists/genres/movies/${genreId}` as const)
+    : (`/lists/genres/shows/${genreId}` as const);

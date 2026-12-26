@@ -76,6 +76,18 @@ test.describe("an unrequested movie", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Request" })).toBeVisible();
   });
+
+  test("leads from one of its genres to the movies in it", async ({ page }) => {
+    await page.goto(
+      `/details/media/movie/${unrequestedMovie.tmdbId.toString()}`,
+    );
+    await page.getByRole("link", { name: "Thriller" }).click();
+
+    await expect(page).toHaveURL("/lists/genres/movies/53");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Thriller Movies" }),
+    ).toBeVisible();
+  });
 });
 
 test.describe("an unrequested show", () => {

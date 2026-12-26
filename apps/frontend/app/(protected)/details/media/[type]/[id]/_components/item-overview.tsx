@@ -1,6 +1,8 @@
 import { cn } from "cn";
 import { startCase } from "es-toolkit";
+import Link from "next/link";
 
+import { toGenreAddress } from "#app/(protected)/lists/_utilities/list-media-types.ts";
 import { fly } from "#components/_animations/fly.ts";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { ItemStateBadge } from "#components/item-state-badge/item-state-badge.tsx";
@@ -148,15 +150,18 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
             )}
           >
             {data.genres.map((genre) => (
-              <span
+              <Link
                 key={genre.id}
+                href={toGenreAddress(data.type, genre.id)}
                 className="
                   rounded-xl border border-border bg-muted/50 px-3 py-1 text-sm
-                  text-muted-foreground
+                  text-muted-foreground transition-colors
+                  hover:border-foreground/25 hover:bg-muted
+                  hover:text-foreground
                 "
               >
                 {genre.name}
-              </span>
+              </Link>
             ))}
           </div>
         )}

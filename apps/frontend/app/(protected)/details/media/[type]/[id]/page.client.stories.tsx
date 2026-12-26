@@ -292,6 +292,15 @@ UnrequestedMovie.test(
 );
 
 UnrequestedMovie.test(
+  "Links a movie's genres to the movies in them",
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("link", { name: "Horror" }),
+    ).toHaveAttribute("href", "/lists/genres/movies/27");
+  },
+);
+
+UnrequestedMovie.test(
   "Links to the collection the movie is part of",
   async ({ canvas }) => {
     await expect(
@@ -826,6 +835,15 @@ export const UnrequestedShow = meta.story({
     );
   },
 });
+
+UnrequestedShow.test(
+  "Links a show's genres to the shows in them",
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("link", { name: "Action" }),
+    ).toHaveAttribute("href", "/lists/genres/shows/10759");
+  },
+);
 
 UnrequestedShow.test(
   'Requests the show when the "Request" button is clicked',
