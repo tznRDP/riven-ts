@@ -202,6 +202,8 @@ export const mockItemSeasons = (showId: string) => [
               episodes: Array.from({ length: 9 }).map((_, episodeIndex) => ({
                 __typename: "IndexerEpisode",
                 id: `${showId}:season-${String(number)}:episode-${String(episodeIndex + 1)}`,
+                number: episodeIndex + 1,
+                airDate: null,
               })),
             };
           }),

@@ -1,13 +1,16 @@
-import { expect } from "storybook/test";
+import { HttpResponse } from "msw/http";
+import { expect, spyOn } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
 import { knownScores } from "#components/media/ratings-row/known-scores.ts";
+import { api } from "#mocks/graphql.ts";
 
 import {
   unrequestedMovie,
   unrequestedShow,
 } from "../media-details.fixtures.ts";
 import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
+import { GET_ITEM_SEASONS } from "./item-seasons/_queries/get-item-seasons.query.ts";
 import { MoreDetailsAside } from "./more-details-aside.tsx";
 import {
   isShownRelease,
@@ -270,6 +273,62 @@ ShowStillAiring.test(
     await expect(canvas.getByText("Next episode")).toBeVisible();
     await expect(canvas.getByText(/^S03E04 ·/u)).toBeVisible();
     await expect(canvas.queryByText("Last aired")).not.toBeInTheDocument();
+  },
+);
+
+// As on the show's page, which has its seasons: TVDB's, with this one in two parts
+export const ShowWithItsSeasons = ShowStillAiring.extend({
+  args: { showId: "371028" },
+  beforeEach({ msw }) {
+    msw.use(
+      api.query(GET_ITEM_SEASONS, ({ variables: { id } }) =>
+        HttpResponse.json({
+          data: {
+            tmdbItem: {
+              __typename: "TmdbIndexerData",
+              id,
+              type: "show",
+              seasons: [
+                {
+                  __typename: "IndexerSeason",
+                  id: "season-4",
+                  number: 4,
+                  posterUrl: null,
+                  episodes: [
+                    {
+                      __typename: "IndexerEpisode",
+                      id: "season-4-episode-1",
+                      number: 1,
+                      airDate: "2026-12-21T00:00:00.000Z",
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        }),
+      ),
+    );
+  },
+});
+
+ShowWithItsSeasons.test(
+  "Opens the next episode on the page, by its number there",
+  async ({ canvas, userEvent }) => {
+    const address = "/details/media/show/371028/seasons/4/episodes/1";
+    const replaceState = spyOn(
+      globalThis.history,
+      "replaceState",
+    ).mockReturnValue();
+    const link = await canvas.findByRole("link", {
+      name: "S04E01 · 21 Dec 2026",
+    });
+
+    await expect(link).toHaveAttribute("href", address);
+
+    await userEvent.click(link);
+
+    await expect(replaceState).toHaveBeenCalledWith(null, "", address);
   },
 );
 

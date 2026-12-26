@@ -87,7 +87,7 @@ it("gives a show's first air date and its next episode while it's airing", () =>
     { label: "First aired", date: firstAired },
     {
       label: "Next episode",
-      episode: "S02E04",
+      episode: { seasonNumber: 2, episodeNumber: 4 },
       date: "2026-12-21T00:00:00.000Z",
     },
   ]);
@@ -133,7 +133,7 @@ it("says when a show premieres before it has aired", () => {
     { label: "Premieres", date: "2027-03-01T00:00:00.000Z" },
     {
       label: "Next episode",
-      episode: "S01E01",
+      episode: { seasonNumber: 1, episodeNumber: 1 },
       date: "2027-03-01T00:00:00.000Z",
     },
   ]);
