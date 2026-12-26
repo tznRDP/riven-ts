@@ -4,10 +4,7 @@ import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { Checkbox } from "#components/_ui/checkbox.tsx";
 import { Field, FieldGroup, FieldLabel } from "#components/_ui/field.tsx";
 
-import type {
-  IndexerEpisode,
-  IndexerSeason,
-} from "#app/_types/__generated__/graphql.ts";
+import type { IndexerSeason } from "#app/_types/__generated__/graphql.ts";
 import type { RequestShowFormValues } from "../_schemas/request-show.form-schema";
 import type { HTMLAttributes } from "react";
 
@@ -16,7 +13,7 @@ interface SeasonSelectorProps extends Pick<
   "className"
 > {
   seasons: (Pick<IndexerSeason, "id" | "number"> & {
-    episodes: Pick<IndexerEpisode, "id" | "number">[];
+    episodeCount: number;
   })[];
   requestedSeasons: Set<number>;
 }
@@ -70,7 +67,7 @@ export function SeasonSelector({
           {totalSelected > 0 ? "Deselect all" : "Select all"}
         </button>
       </div>
-      {seasons.map(({ id, number, episodes }) => {
+      {seasons.map(({ id, number, episodeCount }) => {
         const isPreviouslyRequested = requestedSeasons.has(number);
 
         function renderContent() {
@@ -90,7 +87,7 @@ export function SeasonSelector({
 
           return (
             <span className="text-xs font-normal text-muted-foreground opacity-70">
-              {episodes.length} eps
+              {episodeCount} eps
             </span>
           );
         }

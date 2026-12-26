@@ -1,49 +1,22 @@
-import { fetchPackSource } from "./pack-source.ts";
-import { SourceFile } from "./source-file.tsx";
+import { fetchPackSource } from "./fetch-pack-source.ts";
+import { PackSource } from "./pack-source.tsx";
 
-import type { SourceFileProps } from "./source-file.tsx";
-import type { Pack } from "./summarise-pack.ts";
+import type { ComponentProps } from "react";
 
-interface PackSourceProps {
-  pack: Pack;
-  variant: NonNullable<SourceFileProps["variant"]>;
+interface PackSourceFileProps extends Pick<
+  ComponentProps<typeof PackSource>,
+  "variant"
+> {
+  /** The Riven ID of the show */
+  showId: string;
 }
 
 /**
- * A pack riven grabbed for a whole show or season: the release's name, its
- * files' total size and how many there are, its tags, and where it came from.
+ * Looks up the pack riven grabbed for a whole show, and shows it. Shows
+ * nothing if riven didn't grab the show as one.
  */
-export function PackSource({ pack, variant }: PackSourceProps) {
-  return (
-    <SourceFile
-      label="Source"
-      filename={pack.name}
-      fileCount={pack.fileCount}
-      size={pack.size}
-      units="GiB"
-      provider={pack.provider}
-      tags={pack.tags}
-      group={pack.group}
-      variant={variant}
-    />
-  );
-}
-
-interface PackSourceFileProps {
-  /** The Riven ID of the show or season */
-  mediaItemId: string;
-  variant: PackSourceProps["variant"];
-}
-
-/**
- * Looks up the pack riven grabbed for a show or season, and shows it. Shows
- * nothing if riven didn't grab it as one.
- */
-export async function PackSourceFile({
-  mediaItemId,
-  variant,
-}: PackSourceFileProps) {
-  const pack = await fetchPackSource(mediaItemId);
+export async function PackSourceFile({ showId, variant }: PackSourceFileProps) {
+  const pack = await fetchPackSource(showId);
 
   return pack && <PackSource pack={pack} variant={variant} />;
 }

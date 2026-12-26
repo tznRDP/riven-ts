@@ -128,7 +128,7 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     showPackId && (
       <ErrorFallback message="Failed to load the show's source.">
         <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-          <PackSourceFile mediaItemId={showPackId} variant={variant} />
+          <PackSourceFile showId={showPackId} variant={variant} />
         </Suspense>
       </ErrorFallback>
     )

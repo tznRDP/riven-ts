@@ -21,7 +21,6 @@ export const GET_ITEM_SEASON_STATES: TypedDocumentNode<
             number
             isRequested
             state
-            completedEpisodeCount
           }
         }
       }

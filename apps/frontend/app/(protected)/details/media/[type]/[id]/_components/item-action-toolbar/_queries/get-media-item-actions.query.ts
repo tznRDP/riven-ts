@@ -14,17 +14,11 @@ export const GET_MEDIA_ITEM_ACTIONS: TypedDocumentNode<
     $tmdbId: String
     $tvdbId: String
     $type: MediaItemType!
-    $episodeNumber: Int
-    $seasonNumber: Int
   ) {
     itemRequestByExternalIds(tmdbId: $tmdbId, tvdbId: $tvdbId) {
       id
       seasons
-      mediaItem(
-        type: $type
-        episodeNumber: $episodeNumber
-        seasonNumber: $seasonNumber
-      ) {
+      mediaItem(type: $type) {
         ... on MediaItem {
           id
           availableActions
