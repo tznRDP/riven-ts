@@ -38,6 +38,8 @@ interface OpenSeasonProps extends Pick<ItemActionsProps, "seasons"> {
   onOpenEpisodeChange: (episode: number | null) => void;
   /** Whether a link opened it, rather than a click on the page. */
   isLinked: boolean;
+  /** The locale to write the episodes' dates in. */
+  locale: string;
 }
 
 /** How many episodes a season has, and the year it started, like `9 episodes • 2021`. */
@@ -70,6 +72,7 @@ export function OpenSeason({
   openEpisode,
   onOpenEpisodeChange,
   isLinked,
+  locale,
 }: OpenSeasonProps) {
   const section = useRef<HTMLElement>(null);
   const { query, ...options } = createSeasonQuery(showId, seasonNumber);
@@ -193,6 +196,7 @@ export function OpenSeason({
               seasons={seasons}
               openEpisode={openEpisode}
               onOpenChange={onOpenEpisodeChange}
+              locale={locale}
             />
           </>
         )}
