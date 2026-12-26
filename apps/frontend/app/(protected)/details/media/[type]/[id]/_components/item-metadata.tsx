@@ -4,21 +4,20 @@ import { Suspense } from "react";
 import { fly } from "#components/_animations/fly.ts";
 import { Skeleton } from "#components/_ui/skeleton.tsx";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
+import { knownScores } from "#components/media/ratings-row/known-scores.ts";
 // import { FileInformationPanel } from "#components/media/file-information-panel/file-information-panel.tsx";
 
 import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
-import { shownReleaseDates } from "./more-details.ts";
+import { languageCode, shownReleaseDates } from "./more-details.ts";
 import { PackSourceFile } from "./source-file/pack-source-file.tsx";
-import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
 import { SourceFile } from "./source-file/source-file.tsx";
 
 import type {
   FileSize,
   IndexerData,
   MediaEntry,
-  Stream,
   TmdbCollection,
   TmdbIndexerData,
   TmdbNetwork,
@@ -33,10 +32,14 @@ type PersonRefs = Pick<TmdbPersonRef, "__typename" | "id" | "name">[] | null;
 interface ItemMetadataProps {
   data: Pick<
     IndexerData,
+    | "id"
     | "budget"
     | "revenue"
     | "originCountry"
-    | "spokenLanguages"
+    | "language"
+    | "runtime"
+    | "certification"
+    | "ratings"
     | "productionCompanies"
     | "homepage"
     | "imdbId"
@@ -69,7 +72,7 @@ interface ItemMetadataProps {
     mediaItem?: {
       __typename?: string;
       id?: string;
-      activeStream?: Pick<Stream, "parsedData"> | null;
+      activeStream?: object | null;
       mediaEntries?: (Pick<MediaEntry, "originalFilename" | "provider"> & {
         fileSize: Pick<FileSize, "size" | "units">;
       })[];
@@ -88,11 +91,12 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     budget: data.budget ?? null,
     revenue: data.revenue ?? null,
     originCountry: data.originCountry ?? [],
-    spokenLanguages: data.spokenLanguages ?? [],
+    language: languageCode(data.language),
     productionCompanies: data.productionCompanies ?? [],
     homepage: data.homepage ?? null,
     imdbId: data.imdbId ?? null,
     externalLinks: [],
+    showId: data.type === "show" ? data.id : undefined,
     showStatus: data.showStatus ?? null,
     airDates: {
       firstAired: data.firstAirDate ?? null,
@@ -106,7 +110,6 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
 
   const { mediaItem } = data;
   const [entry] = mediaItem?.mediaEntries ?? [];
-  const parsedData = mediaItem?.activeStream?.parsedData;
   // A show's files are on its episodes, so its pack is looked up from them
   const showPackId =
     mediaItem?.__typename === "Show" && mediaItem.activeStream
@@ -118,15 +121,13 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
       size={entry.fileSize.size}
       units={entry.fileSize.units}
       provider={entry.provider}
-      tags={releaseTags(parsedData)}
-      group={releaseGroup(parsedData)}
       variant={variant}
     />
   ) : (
     showPackId && (
       <ErrorFallback message="Failed to load the show's source.">
         <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-          <PackSourceFile mediaItemId={showPackId} variant={variant} />
+          <PackSourceFile showId={showPackId} variant={variant} />
         </Suspense>
       </ErrorFallback>
     )
@@ -145,6 +146,9 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
       <div className={cn("h-full delay-400 animation-duration-400", fly)}>
         <MoreDetailsAside
           {...details}
+          runtime={data.runtime ?? null}
+          certification={data.certification ?? null}
+          scores={knownScores(data.ratings)}
           source={source}
           collection={collection}
         />

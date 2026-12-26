@@ -9,28 +9,37 @@ export interface CalendarMonth {
   year: number;
 }
 
-export function useCalendar(initialMonth?: CalendarMonth) {
+const toFirstDay = (month: CalendarMonth) =>
+  DateTime.fromObject(month).startOf("month", { useLocaleWeeks: true });
+
+/**
+ * The month a calendar shows, and everything about its days.
+ *
+ * @param month The month in the page's address. Defaults to the current month
+ */
+export function useCalendar(month?: CalendarMonth) {
   const router = useRouter();
   const today = DateTime.local();
   const currentMonth = today.startOf("month", { useLocaleWeeks: true });
 
   const [selectedMonth, setSelectedMonth] = useState(() =>
-    initialMonth
-      ? DateTime.fromObject(initialMonth).startOf("month", {
-          useLocaleWeeks: true,
-        })
-      : currentMonth,
+    month ? toFirstDay(month) : currentMonth,
   );
+  const [monthInAddress, setMonthInAddress] = useState(month);
+
+  // Going back or forward in the browser goes to another month as well
+  if (
+    month &&
+    (month.month !== monthInAddress?.month ||
+      month.year !== monthInAddress.year)
+  ) {
+    setMonthInAddress(month);
+    setSelectedMonth(toFirstDay(month));
+  }
 
   useEffect(() => {
     setSelectedMonth(selectedMonth.setLocale(Settings.defaultLocale));
   }, [Settings.defaultLocale]);
-
-  useEffect(() => {
-    router.push(
-      `/calendar?month=${selectedMonth.month.toString()}&year=${selectedMonth.year.toString()}`,
-    );
-  }, [selectedMonth]);
 
   const currentMonthDays = getCurrentMonthInterval(selectedMonth).splitBy({
     days: 1,
@@ -54,13 +63,25 @@ export function useCalendar(initialMonth?: CalendarMonth) {
     ];
   }, [Settings.defaultLocale]);
 
+  function goToMonth(newMonth: DateTime) {
+    if (newMonth.hasSame(selectedMonth, "month")) {
+      return;
+    }
+
+    setSelectedMonth(newMonth);
+
+    router.push(
+      `/calendar?month=${newMonth.month.toString()}&year=${newMonth.year.toString()}`,
+    );
+  }
+
   function resetToToday() {
-    setSelectedMonth(currentMonth);
+    goToMonth(currentMonth);
   }
 
   return {
     selectedMonth,
-    setSelectedMonth,
+    goToMonth,
     dayNames,
     currentMonthDays,
     isToday,

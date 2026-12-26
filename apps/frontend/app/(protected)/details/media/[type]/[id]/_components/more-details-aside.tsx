@@ -1,28 +1,32 @@
 import { cn } from "cn";
 
+import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
+import { AirDate } from "./air-date/air-date.tsx";
 import {
   airDateRows,
-  findDuplicateCompanyNames,
   formatCalendarDate,
+  formatCompanies,
+  knownAmount,
   noneListed,
   releaseTypes,
+  wholeAmount,
 } from "./more-details.ts";
 import { PeopleLinks } from "./people-links.tsx";
 
+import type { RatingsRowProps } from "#components/media/ratings-row/ratings-row.tsx";
 import type { MoreDetailsPanelProps } from "./more-details-panel.tsx";
 import type { ReactNode } from "react";
 
-const wholeAmount = {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-} as const;
-
-const chipClassName = `
-  rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
-  text-muted-foreground
-`;
+interface MoreDetailsAsideProps extends MoreDetailsPanelProps {
+  /** How long it is, or an episode of it, like `91 minutes`. */
+  runtime?: string | null;
+  /** Who it's for, like `R` or `TV-MA`. */
+  certification?: string | null;
+  /** What it's rated, by who rated it. */
+  scores?: RatingsRowProps["scores"];
+}
 
 const linkClassName = `
   rounded-md border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium
@@ -44,9 +48,20 @@ function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
   );
 }
 
+/** A label over names that can take up more than one line. */
+function Names({ label, children }: { label: string; children: string }) {
+  return (
+    <dl className="flex flex-col gap-1 py-2">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="leading-relaxed text-foreground">{children}</dd>
+    </dl>
+  );
+}
+
 /**
- * The same details as MoreDetailsPanel, laid out for beside the overview:
- * rows of label and value in two columns, with the links along the bottom.
+ * The details of MoreDetailsPanel and those of the overview, laid out for
+ * beside it: rows of label and value in two columns, with the links and the
+ * ratings along the bottom.
  * It fills the height it's given, so the links line up with the bottom of
  * the poster.
  */
@@ -55,28 +70,29 @@ export function MoreDetailsAside({
   budget,
   revenue,
   originCountry,
-  spokenLanguages,
+  language,
   productionCompanies,
   homepage,
   imdbId,
   externalLinks,
   source,
   collection,
+  showId,
   showStatus,
   airDates,
   networks = noneListed,
   createdBy = noneListed,
   directors = noneListed,
-}: MoreDetailsPanelProps) {
-  const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
+  runtime = null,
+  certification = null,
+  scores = null,
+}: MoreDetailsAsideProps) {
   const airRows = airDates ? airDateRows(airDates) : [];
-  const languages =
-    spokenLanguages?.map(({ englishName }) => englishName) ?? [];
-  const companies = productionCompanies ?? [];
+  const companies = formatCompanies(productionCompanies ?? []);
   const hasLinks = Boolean(homepage ?? imdbId) || externalLinks.length > 0;
 
   const dates = releaseDates.length > 0 && (
-    <dl key="dates" className="py-3">
+    <dl key="dates" className="py-2">
       {releaseDates.map(({ type, date }) => {
         const { icon: Icon, label, short } = releaseTypes[type];
 
@@ -98,72 +114,60 @@ export function MoreDetailsAside({
   );
 
   const airing = (Boolean(showStatus) || airRows.length > 0) && (
-    <dl key="airing" className="py-3">
+    <dl key="airing" className="py-2">
       {showStatus && <Row label="Status">{showStatus}</Row>}
       {airRows.map(({ label, episode, date }) => (
         <Row key={label} label={label}>
-          {episode}
-          {episode && date && " · "}
-          {date && <time dateTime={date}>{formatCalendarDate(date)}</time>}
+          <AirDate showId={showId} episode={episode} date={date} />
         </Row>
       ))}
     </dl>
   );
 
   const airsOn = networks.length > 0 && (
-    <dl key="networks" className="flex flex-col gap-2 py-3">
-      <dt className="text-muted-foreground">
-        {networks.length === 1 ? "Network" : "Networks"}
-      </dt>
-      <dd className="flex flex-wrap gap-1.5">
-        {networks.map((network) => (
-          <span key={network.id} className={chipClassName}>
-            {network.name}
-          </span>
-        ))}
-      </dd>
+    <Names
+      key="networks"
+      label={networks.length === 1 ? "Network" : "Networks"}
+    >
+      {networks.map(({ name }) => name).join(", ")}
+    </Names>
+  );
+
+  const shownBudget = knownAmount(budget);
+  const shownRevenue = knownAmount(revenue);
+  const money = (shownBudget !== null || shownRevenue !== null) && (
+    <dl key="money" className="py-2">
+      {shownBudget !== null && (
+        <Row label="Budget">
+          {formatCurrency(shownBudget, "USD", wholeAmount)}
+        </Row>
+      )}
+      {shownRevenue !== null && (
+        <Row label="Revenue">
+          {formatCurrency(shownRevenue, "USD", wholeAmount)}
+        </Row>
+      )}
     </dl>
   );
 
-  const money = Boolean(budget ?? revenue) && (
-    <dl key="money" className="py-3">
-      {budget && (
-        <Row label="Budget">{formatCurrency(budget, "USD", wholeAmount)}</Row>
-      )}
-      {revenue && (
-        <Row label="Revenue">{formatCurrency(revenue, "USD", wholeAmount)}</Row>
-      )}
-    </dl>
-  );
-
-  const place = (originCountry.length > 0 || languages.length > 0) && (
-    <dl key="place" className="py-3">
+  const basics = (Boolean(runtime ?? language) || originCountry.length > 0) && (
+    <dl key="basics" className="py-2">
+      {runtime && <Row label="Runtime">{runtime}</Row>}
       {originCountry.length > 0 && (
         <Row label="Origin">{originCountry.join(", ")}</Row>
       )}
-      {languages.length > 0 && (
-        <Row label="Languages">{languages.join(", ")}</Row>
-      )}
+      {language && <Row label="Language">{language}</Row>}
     </dl>
   );
 
-  const makers = companies.length > 0 && (
-    <dl key="makers" className="flex flex-col gap-2 py-3">
-      <dt className="text-muted-foreground">Production</dt>
-      <dd className="flex flex-wrap gap-1.5">
-        {companies.map((company) => (
-          <span key={company.id} className={chipClassName}>
-            {company.name}{" "}
-            {duplicateCompanyNames.has(company.name.toLowerCase()) &&
-              `[${company.originCountry}]`}
-          </span>
-        ))}
-      </dd>
-    </dl>
+  const makers = companies && (
+    <Names key="makers" label="Production">
+      {companies}
+    </Names>
   );
 
   const creators = createdBy.length > 0 && (
-    <dl key="creators" className="py-3">
+    <dl key="creators" className="py-2">
       <Row label="Created by">
         <PeopleLinks people={createdBy} />
       </Row>
@@ -171,7 +175,7 @@ export function MoreDetailsAside({
   );
 
   const directing = directors.length > 0 && (
-    <dl key="directing" className="py-3">
+    <dl key="directing" className="py-2">
       <Row label="Directed by">
         <PeopleLinks people={directors} />
       </Row>
@@ -179,10 +183,10 @@ export function MoreDetailsAside({
   );
 
   // When it came out, what it cost and who directed it, or how a show airs and who created it, on the
-  // left; where it's from, who made it and where it airs on the right. With nothing for the left, the
-  // right's groups get a column each.
+  // left; how long it is, where it's from, who made it and where it airs on the right. With nothing
+  // for the left, the right's groups get a column each.
   const when = [dates, money, directing, airing, creators].filter(Boolean);
-  const where = [place, makers, airsOn].filter(Boolean);
+  const where = [basics, makers, airsOn].filter(Boolean);
   const [first, second] = (
     when.length > 0 ? [when, where] : [where.slice(0, 1), where.slice(1)]
   ).filter((column) => column.length > 0);
@@ -198,22 +202,10 @@ export function MoreDetailsAside({
       {collection}
       <div className={cn("grid", second && "grid-cols-2")}>
         {first && (
-          <div
-            className={cn(
-              "min-w-0 divide-y divide-foreground/10",
-              second && "pr-6",
-            )}
-          >
-            {first}
-          </div>
+          <div className={cn("min-w-0", second && "pr-6")}>{first}</div>
         )}
         {second && (
-          <div
-            className="
-              min-w-0 divide-y divide-foreground/10 border-l
-              border-foreground/10 pl-6
-            "
-          >
+          <div className="min-w-0 border-l border-foreground/10 pl-6">
             {second}
           </div>
         )}
@@ -229,10 +221,11 @@ export function MoreDetailsAside({
           {source}
         </div>
       )}
-      {hasLinks && (
+      {(hasLinks || Boolean(scores ?? certification)) && (
         <div
           className="
-            mt-auto flex flex-wrap gap-2 border-t border-foreground/10 pt-4
+            mt-auto flex flex-wrap items-center gap-2 border-t
+            border-foreground/10 pt-4
           "
         >
           {homepage && (
@@ -255,6 +248,17 @@ export function MoreDetailsAside({
               Parental Guide
             </a>
           )}
+          {certification && (
+            <span
+              className="
+                rounded-xs border border-foreground/40 px-1.5 py-0.5 text-xs
+                font-semibold text-foreground
+              "
+            >
+              <span className="sr-only">Rated </span>
+              {certification}
+            </span>
+          )}
           {externalLinks.map((link) => (
             <a
               key={link.key}
@@ -266,6 +270,11 @@ export function MoreDetailsAside({
               {link.label}
             </a>
           ))}
+          {scores && (
+            <div className="ml-auto">
+              <RatingsRow scores={scores} loading={false} compact />
+            </div>
+          )}
         </div>
       )}
     </section>

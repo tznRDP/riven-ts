@@ -1,5 +1,6 @@
 import { UUID } from "@repo/util-plugin-sdk/schemas/utilities/uuid.schema";
 
+import { getRouter } from "@storybook/nextjs-vite/navigation.mock";
 import { DateTime, Settings } from "luxon";
 import { expect, within } from "storybook/test";
 
@@ -97,6 +98,28 @@ Default.test(
     });
 
     await expect(activeMonthHeading).toBeInTheDocument();
+  },
+);
+
+Default.test(
+  "Goes to another address for another month only",
+  async ({ canvas, userEvent }) => {
+    const { push } = getRouter();
+
+    await expect(push).not.toHaveBeenCalled();
+
+    await userEvent.click(canvas.getByRole("button", { name: /next month/iu }));
+
+    await expect(push).toHaveBeenCalledTimes(1);
+    await expect(push).toHaveBeenLastCalledWith("/calendar?month=10&year=2026");
+
+    const today = canvas.getByRole("button", { name: "Today" });
+
+    await userEvent.click(today);
+    await userEvent.click(today);
+
+    await expect(push).toHaveBeenCalledTimes(2);
+    await expect(push).toHaveBeenLastCalledWith("/calendar?month=9&year=2026");
   },
 );
 
@@ -415,6 +438,73 @@ Desktop.test(
         }
       });
     }
+  },
+);
+
+const premiere = {
+  primaryExternalId: "456245",
+  releaseDate: DateTime.fromObject({ year: 2026, month: 9, day: 4 }).toISO(),
+  state: "indexed",
+} as const;
+
+// A show, its first season and its first episodes all come out that day
+export const NewShow = Desktop.extend({
+  args: {
+    items: [
+      {
+        ...premiere,
+        id: UUID.parse(crypto.randomUUID()),
+        type: "show",
+        fullTitle: "Vinterhamn",
+      },
+      {
+        ...premiere,
+        id: UUID.parse(crypto.randomUUID()),
+        type: "season",
+        fullTitle: "Vinterhamn - S01",
+        number: 1,
+        totalEpisodes: 8,
+      },
+      {
+        ...premiere,
+        id: UUID.parse(crypto.randomUUID()),
+        type: "episode",
+        fullTitle: "Vinterhamn - S01E01 - The Light Is Out",
+        seasonNumber: 1,
+        number: 1,
+      },
+    ],
+  },
+});
+
+NewShow.test(
+  "Has one entry for it, about the largest part that's shown",
+  async ({ canvas, userEvent }) => {
+    const day = within(
+      await canvas.findByRole("gridcell", { current: "date" }),
+    );
+    // Whichever it's about, only the first episode comes out that day
+    const name = "Vinterhamn - S01E01 - The Light Is Out";
+    const show = "/details/media/show/456245";
+
+    await expect(day.getAllByRole("link")).toHaveLength(1);
+    await expect(day.getByRole("link", { name })).toHaveAttribute("href", show);
+
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Shows" }));
+
+    await expect(day.getAllByRole("link")).toHaveLength(1);
+    await expect(day.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      `${show}/seasons/1`,
+    );
+
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Seasons" }));
+
+    await expect(day.getAllByRole("link")).toHaveLength(1);
+    await expect(day.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      `${show}/seasons/1/episodes/1`,
+    );
   },
 );
 

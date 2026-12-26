@@ -12,6 +12,7 @@ import { expect, vi } from "vitest";
 import { it as baseIt } from "#__tests__/test-context.ts";
 import { MapItemsToFilesSandboxedJob } from "#message-queue/sandboxed-jobs/jobs/map-items-to-files/map-items-to-files.schema.ts";
 import { ValidateTorrentFilesSandboxedJob } from "#message-queue/sandboxed-jobs/jobs/validate-torrent-files/validate-torrent-files.schema.ts";
+import { logger } from "#utilities/logger/logger.ts";
 
 import { findValidTorrentProcessor } from "./find-valid-torrent.processor.ts";
 import { FindValidTorrentFlow } from "./find-valid-torrent.schema.ts";
@@ -307,7 +308,7 @@ it("retries the info hash after the rate limit lifts when the remaining provider
   expect(job.data.failedInfoHashes).toStrictEqual([]);
 });
 
-it("blacklists the stream when the provider reports the torrent as dead", async ({
+it("blacklists the stream when the provider reports it taken down for legal reasons", async ({
   torrentFile,
   mockFlowProcessorContext,
   mockSentryScope,
@@ -316,7 +317,7 @@ it("blacklists the stream when the provider reports the torrent as dead", async 
   setup: { cacheCheck, download, infoHash, job, mockProviderList },
 }) => {
   cacheCheck.mockResolvedValue({ [infoHash]: [torrentFile] });
-  download.mockResolvedValue({ success: false, statusCode: 404 });
+  download.mockResolvedValue({ success: false, statusCode: 451 });
 
   mockProviderList({ providers: ["alpha"], rateLimitedProviders: {} });
 
@@ -339,37 +340,54 @@ it("blacklists the stream when the provider reports the torrent as dead", async 
   ).resolves.toBe(true);
 });
 
-it("does not blacklist the stream when the download fails temporarily", async ({
-  torrentFile,
-  mockFlowProcessorContext,
-  mockSentryScope,
-  scrapedMovieContext: { scrapedMovie },
-  services: { streamService },
-  setup: { cacheCheck, download, infoHash, job, mockProviderList },
-}) => {
-  cacheCheck.mockResolvedValue({ [infoHash]: [torrentFile] });
-  download.mockResolvedValue({ success: false, statusCode: 503 });
-
-  mockProviderList({ providers: ["alpha"], rateLimitedProviders: {} });
-
-  await expect(
-    findValidTorrentProcessor(
-      { job, scope: mockSentryScope, token: "test-token" },
+it.for([503, 404, 410])(
+  "says why, and does not blacklist the stream, when the download fails with status code %s",
+  async (
+    statusCode,
+    {
+      torrentFile,
       mockFlowProcessorContext,
-    ),
-  ).resolves.toBeNull();
+      mockSentryScope,
+      scrapedMovieContext: { scrapedMovie },
+      services: { streamService },
+      setup: { cacheCheck, download, infoHash, job, mockProviderList },
+    },
+  ) => {
+    const verbose = vi.spyOn(logger, "verbose");
 
-  expect(download).toHaveBeenCalledOnce();
+    cacheCheck.mockResolvedValue({ [infoHash]: [torrentFile] });
+    download.mockResolvedValue({
+      success: false,
+      statusCode,
+      reason: "Torrent not found.",
+    });
 
-  await expect(
-    streamService.isStreamBlacklisted({
-      mediaItem: scrapedMovie.id,
-      stream: infoHash,
-      plugin: "@repo/plugin-test",
-      provider: "alpha",
-    }),
-  ).resolves.toBe(false);
-});
+    mockProviderList({ providers: ["alpha"], rateLimitedProviders: {} });
+
+    await expect(
+      findValidTorrentProcessor(
+        { job, scope: mockSentryScope, token: "test-token" },
+        mockFlowProcessorContext,
+      ),
+    ).resolves.toBeNull();
+
+    expect(download).toHaveBeenCalledOnce();
+    expect(verbose).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `(status ${statusCode.toString()}: Torrent not found.)`,
+      ),
+    );
+
+    await expect(
+      streamService.isStreamBlacklisted({
+        mediaItem: scrapedMovie.id,
+        stream: infoHash,
+        plugin: "@repo/plugin-test",
+        provider: "alpha",
+      }),
+    ).resolves.toBe(false);
+  },
+);
 
 it("stops trying other providers once the torrent's files fail validation", async ({
   torrentFile,

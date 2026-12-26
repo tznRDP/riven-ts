@@ -16,15 +16,13 @@ export const GET_ITEM_SEASONS: TypedDocumentNode<
       type
       seasons {
         id
-        title
+        number
+        posterUrl
         episodes {
           id
           number
-          posterUrl
-          title
+          airDate
         }
-        posterUrl
-        number
       }
     }
   }

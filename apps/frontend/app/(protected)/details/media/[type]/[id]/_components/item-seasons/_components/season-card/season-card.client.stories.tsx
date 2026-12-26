@@ -1,4 +1,4 @@
-import { expect } from "storybook/test";
+import { expect, fn } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { api } from "#mocks/graphql.ts";
@@ -10,17 +10,29 @@ const meta = preview.meta({
   title: "Components / LiveSeasonCard",
   component: LiveSeasonCard,
   args: {
-    id: crypto.randomUUID(),
+    mediaItemId: crypto.randomUUID(),
     title: "Season 1",
+    href: "/details/media/show/371028/seasons/1",
     posterUrl:
       "https://artworks.thetvdb.com/banners/v4/season/830385/posters/6187fabf54442.jpg",
     episodeCount: 9,
+    isAside: false,
+    isOpen: false,
+    onClick: fn(),
     initialSeason: {
       isRequested: true,
       state: "partially_completed" as const,
       completedEpisodeCount: 3,
     },
   },
+  decorators: [
+    // For the ring of the open one
+    (Story) => (
+      <div className="w-fit p-1">
+        <Story />
+      </div>
+    ),
+  ],
   beforeEach({ msw }) {
     msw.use(
       api.subscription(ON_SEASON_UPDATED, () => {
@@ -48,6 +60,25 @@ Default.test(
   },
 );
 
+export const Open = meta.story({
+  args: {
+    href: "/details/media/show/371028",
+    isOpen: true,
+  },
+});
+
+Open.test("Says that the season is open", async ({ canvas }) => {
+  await expect(
+    await canvas.findByRole("link", { name: /season 1/iu, expanded: true }),
+  ).toBeVisible();
+});
+
+export const Aside = meta.story({
+  args: {
+    isAside: true,
+  },
+});
+
 export const Unrequested = meta.story({
   args: {
     initialSeason: {
@@ -68,7 +99,7 @@ export const StateChanged = meta.story({
   beforeEach({ args, msw }) {
     msw.use(
       api.subscription(ON_SEASON_UPDATED, ({ subscription }) => {
-        if (subscription.variables.id !== args.id) {
+        if (subscription.variables.id !== args.mediaItemId) {
           subscription.error([
             { message: `Invalid id parameter: ${subscription.variables.id}` },
           ]);
@@ -94,7 +125,7 @@ StateChanged.test(
   "Shows the latest state and completed episodes from the subscription",
   async ({ canvas }) => {
     await expect(
-      await canvas.findByRole("status", { name: /completed/iu }),
+      await canvas.findByRole("status", { name: /^completed$/iu }),
     ).toBeInTheDocument();
 
     await expect(

@@ -9,10 +9,11 @@ import z from "zod";
 import { sceneHandlers } from "../parser/handlers/scene.handlers.ts";
 import { trashHandlers } from "../parser/handlers/trash.handlers.ts";
 import { ParsedDataSchema } from "../schemas.ts";
+import { normaliseTitle } from "../shared/normalise.ts";
 import { adultHandlers } from "./handlers/adult.handlers.ts";
 
 import type { ParsedData } from "../schemas.ts";
-import type { Handler } from "@viren070/parse-torrent-title";
+import type { Handler, ParsedResult } from "@viren070/parse-torrent-title";
 
 const yearPattern = String.raw`\b(?:19|20)\d{2}\b`;
 
@@ -51,9 +52,32 @@ const channelsHandlers = [
   ...defaultHandlers.filter(({ field }) => field === "channels"),
 ].map(matchChannelsAfterYear);
 
-const nonChannelsDefaultHandlers = defaultHandlers.filter(
-  ({ field }) => field !== "channels",
-);
+/**
+ * HDR10+ as some groups write it, which the default handlers miss: "HDR10P",
+ * or "HDR10 Plus" with a separator ("HDR10.Plus").
+ */
+const hdr10PlusHandler: Handler = {
+  field: "hdr",
+  pattern: /\bHDR10(?:P|[ ._-]?Plus)\b/iu,
+  transform: transforms.toValueSet("HDR10+"),
+  remove: true,
+  keepMatching: true,
+};
+
+/**
+ * The default handlers, with HDR10+'s other spellings checked just before the
+ * default HDR10+ handler, so the HDR values keep their usual order ("DV" first).
+ */
+const nonChannelsDefaultHandlers = defaultHandlers
+  .filter(({ field }) => field !== "channels")
+  .flatMap((handler) =>
+    handler.field === "hdr" && handler.pattern?.test("HDR10Plus")
+      ? [hdr10PlusHandler, handler]
+      : [handler],
+  );
+
+/** Anime whose releases have the episode's number on its own, like "Naruto 85" */
+const bareEpisodeAnimePattern = /One.*?Piece|Bleach|Naruto/u;
 
 const parser = new Parser()
   .addHandlers(adultHandlers)
@@ -74,9 +98,7 @@ const parser = new Parser()
     {
       field: "episodes",
       process: (title, meta, result) => {
-        const animePattern = /One.*?Piece|Bleach|Naruto/u;
-
-        if (animePattern.test(title)) {
+        if (bareEpisodeAnimePattern.test(title)) {
           if (result.has("episodes")) {
             return meta;
           }
@@ -127,12 +149,54 @@ function restoreDecimalNumbers(title: string, rawTitle: string) {
   );
 }
 
+/**
+ * The default handlers can take the number a movie's title ends in for an episode ("Apollo.13.1995" becomes episode 13
+ * of "Apollo"). When only a dot or a space separates it from the title in front and from the year behind, it's part of
+ * the title. An episode has more than that, like "Show - 13 (1995)" or "Show E13".
+ *
+ * This restores the title, and leaves out the episode.
+ */
+function restoreTitleNumber(
+  result: ParsedResult,
+  rawTitle: string,
+): ParsedResult {
+  const { title, year, seasons = [], episodes = [] } = result;
+  const [number] = episodes;
+
+  if (
+    !title ||
+    !year ||
+    number === undefined ||
+    episodes.length > 1 ||
+    seasons.length > 0 ||
+    bareEpisodeAnimePattern.test(rawTitle)
+  ) {
+    return result;
+  }
+
+  const match = new RegExp(
+    String.raw`(?<=[\p{L}\p{N}][ ._])0*${number.toString()}(?=[ ._][(\[]?${year}\b)`,
+    "u",
+  ).exec(rawTitle);
+
+  if (
+    !match ||
+    !normaliseTitle(rawTitle.slice(0, match.index)).endsWith(
+      normaliseTitle(title),
+    )
+  ) {
+    return result;
+  }
+
+  return { ...result, title: `${title} ${match[0]}`, episodes: [] };
+}
+
 export function parse(rawTitle: string) {
   if (!rawTitle || typeof rawTitle !== "string") {
     throw new TypeError("The input title must be a non-empty string.");
   }
 
-  const result = parser.parse(rawTitle);
+  const result = restoreTitleNumber(parser.parse(rawTitle), rawTitle);
 
   const parsedData = ParsedDataSchema.safeParse({
     ...result,

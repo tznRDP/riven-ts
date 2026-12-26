@@ -71,9 +71,16 @@ export async function attemptProviderDownload(
     );
 
     if (!pluginDownloadResult.success) {
-      const isDeadTorrent = streamService.isFatalStatusCode(
-        pluginDownloadResult.statusCode,
+      const { statusCode, reason } = pluginDownloadResult;
+      const why = [`status ${statusCode.toString()}`, reason]
+        .filter(Boolean)
+        .join(": ");
+
+      logger.verbose(
+        `${pluginName}${describeProvider("via", provider)} couldn't get ${infoHash} for ${chalk.bold(mediaItem.fullTitle)} (${why})`,
       );
+
+      const isDeadTorrent = streamService.isFatalStatusCode(statusCode);
 
       if (isDeadTorrent) {
         await streamService.blacklistStreamByInfoHash(

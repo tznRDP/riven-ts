@@ -106,20 +106,22 @@ export const formatEpisodeCode = (
   `S${seasonNumber.toString().padStart(2, "0")}E${episodeNumber.toString().padStart(2, "0")}`;
 
 /**
- * The names (lowercased) that more than one production company has, so
- * those companies can show their country too.
+ * The names of an item's production companies on one line. Those that share a
+ * name have their country after it, as they'd look the same without.
  */
-export function findDuplicateCompanyNames(
-  productionCompanies: ProductionCompany[] | null,
+export function formatCompanies(
+  companies: Pick<ProductionCompany, "name" | "originCountry">[],
 ) {
-  return new Set(
-    productionCompanies
-      ?.filter(
-        (company, index, self) =>
-          index !== self.findIndex(({ name }) => name === company.name),
-      )
-      .map(({ name }) => name.toLowerCase()),
-  );
+  const names = companies.map(({ name }) => name.toLowerCase());
+
+  return companies
+    .map(({ name, originCountry }) =>
+      names.indexOf(name.toLowerCase()) ===
+      names.lastIndexOf(name.toLowerCase())
+        ? name
+        : `${name} [${originCountry}]`,
+    )
+    .join(", ");
 }
 
 /**
@@ -127,6 +129,33 @@ export function findDuplicateCompanyNames(
  * new one each render.
  */
 export const noneListed: never[] = [];
+
+/**
+ * A budget or revenue to show, or `null` for none: TMDB gives 0 for an amount
+ * it doesn't know.
+ */
+export const knownAmount = (amount: number | null | undefined) =>
+  amount !== null && amount !== undefined && amount > 0 ? amount : null;
+
+/** Budgets and revenues are shown in whole dollars */
+export const wholeAmount = {
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+} as const;
+
+/**
+ * A language's ISO code, from TMDB's, which has its own for Cantonese: `cn`,
+ * easily taken for China. ISO's two letters for it are those of Chinese.
+ */
+export const languageTag = (language: string) =>
+  language === "cn" ? "zh" : language;
+
+/**
+ * The code of the language an item was made in, like `EN`, or `null` for none:
+ * TMDB gives `xx` when nothing is said in it.
+ */
+export const languageCode = (language: string | null | undefined) =>
+  language && language !== "xx" ? languageTag(language).toUpperCase() : null;
 
 /** When a show aired: its first episode, its latest one, and the next. */
 export interface ShowAirDates {
@@ -142,8 +171,8 @@ export interface ShowAirDates {
 /** One of a show's air dates, as More Details lists it. */
 export interface AirDateRow {
   label: "Premieres" | "First aired" | "Next episode" | "Last aired";
-  /** The episode it's for, like `S02E04` */
-  episode?: string;
+  /** The episode it's for, by its numbers on TMDB */
+  episode?: { seasonNumber: number; episodeNumber: number } | undefined;
   date: string | null;
 }
 
@@ -170,10 +199,10 @@ export function airDateRows(
   if (nextEpisode) {
     rows.push({
       label: "Next episode",
-      episode: formatEpisodeCode(
-        nextEpisode.seasonNumber,
-        nextEpisode.episodeNumber,
-      ),
+      episode: {
+        seasonNumber: nextEpisode.seasonNumber,
+        episodeNumber: nextEpisode.episodeNumber,
+      },
       date: nextEpisode.airDate ?? null,
     });
   } else if (lastAired && lastAired !== firstAired) {

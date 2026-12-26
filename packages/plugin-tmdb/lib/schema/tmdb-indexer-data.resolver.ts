@@ -21,6 +21,10 @@ import { pluginConfig } from "../tmdb-plugin.config.ts";
 import { resolveGenres } from "../utilities/resolve-genres.ts";
 import { selectLogo } from "../utilities/select-logo.ts";
 import { selectReleaseDates } from "../utilities/select-release-dates.ts";
+import {
+  isInLatinLetters,
+  selectRomanisedTitle,
+} from "../utilities/select-romanised-title.ts";
 import { selectTrailer } from "../utilities/select-trailer.ts";
 import { TmdbIndexerData } from "./types/tmdb-indexer-data.type.ts";
 import { TmdbPersonRef } from "./types/tmdb-person-ref.type.ts";
@@ -92,6 +96,30 @@ export class TmdbIndexerDataResolver implements ResolverInterface<TmdbIndexerDat
     @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
   ): Promise<string | null> {
     return this.#getAdapter(tmdbIndexerData).getImdbId(api, tmdbIndexerData);
+  }
+
+  @FieldResolver(() => String, {
+    nullable: true,
+    description:
+      "The original title in Latin letters, like Gisaengchung for 기생충, when TMDB has one. Null when the original title is in Latin letters itself.",
+  })
+  public async romanisedOriginalTitle(
+    @Root() tmdbIndexerData: TmdbIndexerData,
+    @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
+  ): Promise<string | null> {
+    const { originalTitle } = tmdbIndexerData;
+
+    if (!originalTitle || isInLatinLetters(originalTitle)) {
+      return null;
+    }
+
+    return selectRomanisedTitle(
+      await this.#getAdapter(tmdbIndexerData).getAlternativeTitles(
+        api,
+        tmdbIndexerData,
+      ),
+      tmdbIndexerData,
+    );
   }
 
   @FieldResolver(() => Trailer, { nullable: true })

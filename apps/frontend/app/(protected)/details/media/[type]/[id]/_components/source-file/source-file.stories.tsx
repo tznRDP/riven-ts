@@ -23,15 +23,6 @@ export const Movie = meta.story({
     size: 58.3,
     units: "GiB",
     provider: "torbox",
-    tags: [
-      "2160p",
-      "BluRay REMUX",
-      "HEVC",
-      "10-bit",
-      "HDR",
-      "TrueHD Atmos 7.1",
-    ],
-    group: "EPSiLON",
   },
 });
 
@@ -40,7 +31,7 @@ Movie.test(
   async ({ args, canvas }) => {
     await expect(canvas.getByText(args.filename)).toBeVisible();
     await expect(canvas.getByText("58.3 GiB")).toBeVisible();
-    await expect(canvas.getByText("EPSiLON · via TorBox")).toBeVisible();
+    await expect(canvas.getByText("via TorBox ·")).toBeVisible();
   },
 );
 
@@ -51,23 +42,27 @@ export const InTheSection = Movie.extend({
   },
 });
 
-// A release riven couldn't tell much about, from a service it doesn't name
-export const FewDetails = meta.story({
+// A file from a service riven doesn't name
+export const UnknownOrigin = meta.story({
   args: {
     filename: "some.release.mkv",
     size: 1.4,
     units: "GiB",
     provider: null,
-    tags: [],
   },
+});
+
+UnknownOrigin.test("Shows just the size", async ({ canvas }) => {
+  await expect(canvas.getByText("1.4 GiB")).toBeVisible();
+  await expect(
+    canvas.queryByText("·", { exact: false }),
+  ).not.toBeInTheDocument();
 });
 
 InTheSection.test(
   "Puts the size beside where the file came from",
   async ({ canvas }) => {
-    await expect(
-      canvas.getByText("58.3 GiB · EPSiLON · via TorBox"),
-    ).toBeVisible();
+    await expect(canvas.getByText("58.3 GiB · via TorBox")).toBeVisible();
   },
 );
 
@@ -80,8 +75,6 @@ export const Pack = meta.story({
     size: 18.9,
     units: "GiB",
     provider: "torbox",
-    tags: ["1080p", "WEB-DL", "AVC", "DDP Atmos 5.1"],
-    group: "FLUX",
   },
 });
 
@@ -91,7 +84,7 @@ Pack.test(
     await expect(canvas.getByText("Source")).toBeVisible();
     await expect(canvas.getByText(args.filename)).toBeVisible();
     await expect(canvas.getByText("18.9 GiB")).toBeVisible();
-    await expect(canvas.getByText("9 files · FLUX · via TorBox")).toBeVisible();
+    await expect(canvas.getByText("9 files · via TorBox ·")).toBeVisible();
   },
 );
 
@@ -104,5 +97,5 @@ export const PackWithOneFile = Pack.extend({
 });
 
 PackWithOneFile.test("Counts a single file as one", async ({ canvas }) => {
-  await expect(canvas.getByText("1 file · FLUX · via TorBox")).toBeVisible();
+  await expect(canvas.getByText("1 file · via TorBox ·")).toBeVisible();
 });

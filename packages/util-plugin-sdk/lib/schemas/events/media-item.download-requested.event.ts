@@ -31,7 +31,13 @@ export const MediaItemDownloadRequestedResponse = z.discriminatedUnion(
     }),
     z.object({
       success: z.literal(false),
+      /**
+       * The status code the provider answered with. `202 Accepted` means it took the
+       * torrent, but doesn't have its files yet.
+       */
       statusCode: z.int().positive(),
+      /** What the provider said about it, when it said more than the status code */
+      reason: z.string().optional(),
     }),
   ],
 );

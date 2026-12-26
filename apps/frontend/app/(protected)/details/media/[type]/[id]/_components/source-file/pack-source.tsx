@@ -1,0 +1,27 @@
+import { SourceFile } from "./source-file.tsx";
+
+import type { SourceFileProps } from "./source-file.tsx";
+import type { Pack } from "./summarise-pack.ts";
+
+interface PackSourceProps {
+  pack: Pack;
+  variant: NonNullable<SourceFileProps["variant"]>;
+}
+
+/**
+ * A pack riven grabbed for a whole show or season: the release's name, its
+ * files' total size and how many there are, and where it came from.
+ */
+export function PackSource({ pack, variant }: PackSourceProps) {
+  return (
+    <SourceFile
+      label="Source"
+      filename={pack.name}
+      fileCount={pack.fileCount}
+      size={pack.size}
+      units="GiB"
+      provider={pack.provider}
+      variant={variant}
+    />
+  );
+}

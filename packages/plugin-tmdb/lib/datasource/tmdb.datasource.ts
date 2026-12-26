@@ -8,6 +8,7 @@ import { movieExternalIds200Schema } from "../__generated__/zod/movieExternalIds
 import { movieNowPlayingList200Schema } from "../__generated__/zod/movieNowPlayingListSchema.ts";
 import { movieReleaseDates200Schema } from "../__generated__/zod/movieReleaseDatesSchema.ts";
 import { trendingMovies200Schema } from "../__generated__/zod/trendingMoviesSchema.ts";
+import { tvSeriesAlternativeTitles200Schema } from "../__generated__/zod/tvSeriesAlternativeTitlesSchema.ts";
 import { CollectionDetails } from "../schemas/collection-details.schema.ts";
 import { EpisodeCredits } from "../schemas/episode-credits.schema.ts";
 import { FindEpisodesByExternalId } from "../schemas/find-episodes-by-external-id.schema.ts";
@@ -161,6 +162,12 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
     );
 
     return movieAlternativeTitles200Schema.parse(response);
+  }
+
+  public async getShowAlternativeTitles(showId: string) {
+    const response = await this.get<unknown>(`tv/${showId}/alternative_titles`);
+
+    return tvSeriesAlternativeTitles200Schema.parse(response);
   }
 
   public async getShowDetails(showId: string) {

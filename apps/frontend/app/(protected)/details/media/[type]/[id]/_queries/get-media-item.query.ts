@@ -29,6 +29,8 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
         url
       }
       title
+      originalTitle
+      romanisedOriginalTitle
       posterUrl
       overview
       genres {
@@ -52,12 +54,12 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
       imdbId
       isRequestable
       ratings {
-        imdb {
+        rottenTomatoes {
           logo
           score
           url
         }
-        tmdb {
+        rottenTomatoesAudience {
           logo
           score
           url
@@ -98,11 +100,10 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
           id
           isRequested
           state
-          # The file riven pulled, and the release it came from. Riven only
-          # shows the release to admins; the page still loads without it
+          # The release and the file riven pulled. Riven only shows the
+          # release to admins; the page still loads without it
           activeStream {
             infoHash
-            parsedData
           }
           mediaEntries {
             id

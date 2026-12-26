@@ -63,9 +63,24 @@ const movieCastMember = (
   order,
 });
 
+const episodeCastMember = (
+  {
+    tmdbId,
+    name,
+    character,
+  }: (typeof episode.cast)[number] | (typeof episode.guestStars)[number],
+  order: number,
+) => ({
+  id: tmdbId,
+  name,
+  profile_path: profilePath,
+  character,
+  order,
+});
+
 /**
  * TMDB's answers to the details pages of `journeyFixtures.mediaDetails`' movie and show,
- * and to the season and episode pages of the show.
+ * and to the episode of the show that opens on its page.
  *
  * Requests for any other item aren't answered.
  */
@@ -175,6 +190,11 @@ export const tmdbDetailsHandlers = [
           backdrop_path: backdropPath,
           episode_run_time: [40],
           last_episode_to_air: null,
+          next_episode_to_air: {
+            season_number: season.number,
+            episode_number: episode.number,
+            air_date: episode.airDate,
+          },
           genres: [{ id: 10_759, name: "Action & Adventure" }],
           homepage: "",
           status: "Ended",
@@ -241,14 +261,8 @@ export const tmdbDetailsHandlers = [
       episodeNumber === episode.number.toString()
         ? HttpResponse.json({
             id: episode.tvdbId,
-            cast: episode.cast.map(({ tmdbId, name, character }, order) => ({
-              id: tmdbId,
-              name,
-              profile_path: profilePath,
-              character,
-              order,
-            })),
-            guest_stars: [],
+            cast: episode.cast.map(episodeCastMember),
+            guest_stars: episode.guestStars.map(episodeCastMember),
           })
         : undefined,
   ),

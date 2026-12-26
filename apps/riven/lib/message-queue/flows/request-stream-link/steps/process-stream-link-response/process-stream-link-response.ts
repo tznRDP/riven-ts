@@ -55,15 +55,15 @@ export async function processStreamLinkResponse({
     }
 
     // The debrid service most likely lost the torrent riven saved, rather than the release
-    // being gone, so add the same release again and retry. Only once: if the link still
-    // fails after that, it fails as it always has.
+    // being gone: add the same release again if it's still cached, or pick another. Only
+    // once: if the link still fails after that, it fails as it always has.
     if (
       streamService.isRefreshableStatusCode(data.statusCode) &&
       job.data.refreshStatusCode === undefined
     ) {
       await job.updateData({
         ...job.data,
-        step: "refresh-download",
+        step: "check-release-cache",
         refreshStatusCode: data.statusCode,
       });
 

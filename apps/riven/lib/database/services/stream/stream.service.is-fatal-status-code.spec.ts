@@ -10,8 +10,8 @@ it.for([
   [StatusCodes.SERVICE_UNAVAILABLE, false],
   [StatusCodes.GATEWAY_TIMEOUT, false],
   [StatusCodes.UNAVAILABLE_FOR_LEGAL_REASONS, true],
-  [StatusCodes.GONE, true],
-  [StatusCodes.NOT_FOUND, true],
+  [StatusCodes.GONE, false],
+  [StatusCodes.NOT_FOUND, false],
   [StatusCodes.BAD_REQUEST, false],
 ] as const)(
   "returns %s for %s status code",

@@ -1,5 +1,6 @@
 import { preview } from "#.storybook/preview.tsx";
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
+import { StatusBadge } from "#components/media/status-badge/status-badge.tsx";
 
 const meta = preview.meta({
   title: "Media / SectionHeading",
@@ -17,4 +18,11 @@ export const Default = meta.story({
 
 export const LongTitle = meta.story({
   args: { title: "A Much Longer Section Heading For Testing Wrap Behavior" },
+});
+
+export const WithBadge = meta.story({
+  args: {
+    title: "Season 1",
+    children: <StatusBadge isRequested state="completed" />,
+  },
 });

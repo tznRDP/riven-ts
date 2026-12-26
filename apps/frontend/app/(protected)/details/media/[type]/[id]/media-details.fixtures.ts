@@ -67,17 +67,17 @@ export const unrequestedMovie: MediaDetailsData = {
   ],
   ratings: {
     __typename: "Ratings",
-    imdb: {
+    rottenTomatoes: {
       __typename: "Rating",
-      logo: "imdb.svg",
-      score: "7.3",
-      url: "https://www.imdb.com/title/tt0000001/",
+      logo: "rottentomatoes_certified_fresh.svg",
+      score: "85%",
+      url: "https://www.rottentomatoes.com/m/it_2017",
     },
-    tmdb: {
+    rottenTomatoesAudience: {
       __typename: "Rating",
-      logo: "tmdb.svg",
-      score: "7.1",
-      url: "https://www.themoviedb.org/movie/1",
+      logo: "rottentomatoes_audience_fresh.svg",
+      score: "84%",
+      url: "https://www.rottentomatoes.com/m/it_2017",
     },
   },
   // The API also sends limited and TV releases, which More Details leaves out
@@ -154,15 +154,71 @@ export const unrequestedMovie: MediaDetailsData = {
   homepage: "https://example.com",
   imdbId: "tt1234567",
   originCountry: ["US"],
-  spokenLanguages: [
+  mediaItem: null,
+};
+
+/** A movie that goes by another title where it's from, written in other letters */
+export const foreignMovie: MediaDetailsData = {
+  ...unrequestedMovie,
+  id: "foreign-movie",
+  title: "The Medium",
+  originalTitle: "ร่างทรง",
+  romanisedOriginalTitle: "Rang Zong",
+  overview:
+    "A film crew follows a shaman in the north of Thailand, whose niece starts to act as if something has taken hold of her.",
+  backdropUrl: null,
+  posterUrl: null,
+  logo: null,
+  trailer: null,
+  year: 2021,
+  runtime: "131 minutes",
+  language: "th",
+  originCountry: ["TH"],
+  genres: [
     {
-      __typename: "SpokenLanguage",
-      englishName: "English",
-      iso6391Code: "en",
-      name: "English",
+      __typename: "Genre",
+      id: "27",
+      name: "Horror",
+    },
+    {
+      __typename: "Genre",
+      id: "9648",
+      name: "Mystery",
     },
   ],
-  mediaItem: null,
+  releaseDates: [
+    {
+      __typename: "TmdbReleaseDate",
+      type: "theatrical",
+      date: "2021-10-06T00:00:00.000Z",
+    },
+  ],
+  collection: null,
+  directors: [
+    {
+      __typename: "TmdbPersonRef",
+      id: "1500005",
+      name: "Banjong Pisanthanakun",
+    },
+  ],
+  budget: 0,
+  revenue: 0,
+  productionCompanies: [
+    {
+      __typename: "ProductionCompany",
+      id: "8450",
+      logoPath: null,
+      name: "Jor Kwang Films",
+      originCountry: "TH",
+    },
+    {
+      __typename: "ProductionCompany",
+      id: "3491",
+      logoPath: null,
+      name: "Showbox",
+      originCountry: "KR",
+    },
+  ],
 };
 
 /** A show that hasn't been requested */
@@ -197,12 +253,13 @@ export const unrequestedShow: MediaDetailsData = {
   ],
   ratings: {
     __typename: "Ratings",
-    imdb: null,
-    tmdb: {
+    // Too few critics have reviewed some shows for a score
+    rottenTomatoes: null,
+    rottenTomatoesAudience: {
       __typename: "Rating",
-      logo: "tmdb.svg",
-      score: "8.4",
-      url: "https://www.themoviedb.org/tv/1",
+      logo: "rottentomatoes_audience_fresh.svg",
+      score: "96%",
+      url: "https://www.rottentomatoes.com/tv/arcane_league_of_legends",
     },
   },
   releaseDates: [],
@@ -242,14 +299,6 @@ export const unrequestedShow: MediaDetailsData = {
   homepage: "https://example.com",
   imdbId: "tt1234567",
   originCountry: ["US"],
-  spokenLanguages: [
-    {
-      __typename: "SpokenLanguage",
-      englishName: "English",
-      iso6391Code: "en",
-      name: "English",
-    },
-  ],
   showStatus: "Ended",
   firstAirDate: "2021-11-06T00:00:00.000Z",
   lastAirDate: "2024-11-23T00:00:00.000Z",
@@ -272,17 +321,6 @@ export const movieSource: MediaItemSource = {
   activeStream: {
     __typename: "Stream",
     infoHash: "5c3f0e1b9e0b2e1d4c7a9f8e6d5c4b3a2f1e0d9c",
-    parsedData: {
-      rawTitle: "It.2017.2160p.UHD.BluRay.REMUX.HDR.HEVC.Atmos-EPSiLON",
-      resolution: "2160p",
-      quality: "BluRay REMUX",
-      codec: "hevc",
-      bitDepth: "10bit",
-      hdr: ["HDR"],
-      audio: ["TrueHD", "Atmos"],
-      channels: ["7.1"],
-      group: "EPSiLON",
-    },
   },
   mediaEntries: [
     {
@@ -297,20 +335,13 @@ export const movieSource: MediaItemSource = {
 };
 
 /** The release riven grabbed the whole show in: both seasons, in one pack */
-export const showPack: NonNullable<MediaItemSource["activeStream"]> = {
+export const showPack = {
   __typename: "Stream",
   infoHash: "2b7e151628aed2a6abf7158809cf4f3c762e7160",
   parsedData: {
     rawTitle: "Arcane.S01-S02.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
-    resolution: "1080p",
-    quality: "WEB-DL",
-    codec: "avc",
-    audio: ["DDP", "Atmos"],
-    channels: ["5.1"],
-    group: "FLUX",
-    seasons: [1, 2],
   },
-};
+} as const;
 
 export const movieCast: Cast = [
   {

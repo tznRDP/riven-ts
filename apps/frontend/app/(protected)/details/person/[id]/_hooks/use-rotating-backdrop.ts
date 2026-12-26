@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { prefersReducedMotion } from "#lib/utils/prefers-reduced-motion.ts";
+
 /** How long each backdrop shows before the next one fades in */
 export const backdropDurationMs = 8000;
 
@@ -14,9 +16,6 @@ const preload = (url: string) => {
 
   return image.decode().catch(() => undefined);
 };
-
-const prefersReducedMotion = () =>
-  globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * The backdrop to show, moving on to the next one every few seconds once it
