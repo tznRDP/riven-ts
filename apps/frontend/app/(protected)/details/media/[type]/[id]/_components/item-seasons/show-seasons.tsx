@@ -9,6 +9,7 @@ import {
   CarouselItem,
 } from "#components/_ui/carousel.tsx";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
+import { formatSeasonTitle } from "#lib/utils/format-season-title.ts";
 
 import { OpenSeason } from "./_components/open-season/open-season.tsx";
 import { LiveSeasonCard } from "./_components/season-card/season-card.client.tsx";
@@ -17,7 +18,6 @@ import { useFadeOut } from "./_hooks/use-fade-out.ts";
 import { useOpenPart } from "./_hooks/use-open-part.ts";
 import { useRestingPointer } from "./_hooks/use-resting-pointer.ts";
 import { createSeasonQuery } from "./_utilities/create-season-query.ts";
-import { formatSeasonTitle } from "./_utilities/format-season-title.ts";
 import { isPlainClick } from "./_utilities/is-plain-click.ts";
 import { toShowAddress } from "./_utilities/show-address.ts";
 
