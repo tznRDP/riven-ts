@@ -463,6 +463,7 @@ export const NewShow = Desktop.extend({
         type: "season",
         fullTitle: "Vinterhamn - S01",
         number: 1,
+        totalEpisodes: 8,
       },
       {
         ...premiere,
@@ -482,21 +483,28 @@ NewShow.test(
     const day = within(
       await canvas.findByRole("gridcell", { current: "date" }),
     );
+    // Whichever it's about, only the first episode comes out that day
+    const name = "Vinterhamn - S01E01 - The Light Is Out";
+    const show = "/details/media/show/456245";
 
     await expect(day.getAllByRole("link")).toHaveLength(1);
-    await expect(day.getByRole("link", { name: "Vinterhamn" })).toBeVisible();
+    await expect(day.getByRole("link", { name })).toHaveAttribute("href", show);
 
     await userEvent.click(canvas.getByRole("checkbox", { name: "Shows" }));
 
     await expect(day.getAllByRole("link")).toHaveLength(1);
-    await expect(
-      day.getByRole("link", { name: "Vinterhamn - S01" }),
-    ).toBeVisible();
+    await expect(day.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      `${show}/seasons/1`,
+    );
 
     await userEvent.click(canvas.getByRole("checkbox", { name: "Seasons" }));
 
     await expect(day.getAllByRole("link")).toHaveLength(1);
-    await expect(day.getByRole("link", { name: /S01E01/u })).toBeVisible();
+    await expect(day.getByRole("link", { name })).toHaveAttribute(
+      "href",
+      `${show}/seasons/1/episodes/1`,
+    );
   },
 );
 

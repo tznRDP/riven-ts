@@ -31,13 +31,14 @@ const season = {
   type: "season",
   fullTitle: "Vinterhamn - S01",
   number: 1,
+  totalEpisodes: 8,
 } as const satisfies EntertainmentItemData;
 
 const toEpisode = (number: number, options?: Partial<EntertainmentItemData>) =>
   ({
     ...common,
     id: `episode-${number.toString()}`,
-    fullTitle: `Vinterhamn - S01E0${number.toString()}`,
+    fullTitle: `Vinterhamn - S01E0${number.toString()} - Title`,
     ...options,
     type: "episode",
     seasonNumber: 1,
@@ -49,13 +50,48 @@ const premiere = [show, season, toEpisode(1), toEpisode(2)];
 const idsOf = (items: EntertainmentItemData[]) => items.map(({ id }) => id);
 
 it("has one entry for a new show, its first season and its first episodes", () => {
-  expect(toDayEntries(premiere, everything)).toStrictEqual([show]);
+  expect(idsOf(toDayEntries(premiere, everything))).toStrictEqual(["show"]);
 });
 
 it("has one entry for a new season and its episodes", () => {
   expect(
-    toDayEntries([season, toEpisode(1), toEpisode(2)], everything),
-  ).toStrictEqual([season]);
+    idsOf(toDayEntries([season, toEpisode(1), toEpisode(2)], everything)),
+  ).toStrictEqual(["season"]);
+});
+
+it.for([
+  { type: "show", items: [show, season] },
+  { type: "season", items: [season] },
+])("calls a new $type after what comes out of it that day", ({ items }) => {
+  const titleWith = (...episodes: EntertainmentItemData[]) =>
+    toDayEntries([...items, ...episodes], everything)[0]?.fullTitle;
+
+  // The first episode
+  expect(titleWith(toEpisode(1))).toBe("Vinterhamn - S01E01 - Title");
+  // A few of them, in any order
+  expect(titleWith(toEpisode(2), toEpisode(1), toEpisode(3))).toBe(
+    "Vinterhamn - S01E01-E03",
+  );
+  expect(titleWith(toEpisode(1), toEpisode(3))).toBe(
+    "Vinterhamn - S01E01, E03",
+  );
+  // The whole season
+  expect(
+    titleWith(...[1, 2, 3, 4, 5, 6, 7, 8].map((number) => toEpisode(number))),
+  ).toBe("Vinterhamn - S01");
+});
+
+it("calls an entry after its first episode while that's the only one known", () => {
+  expect(
+    toDayEntries([{ ...season, totalEpisodes: 1 }, toEpisode(1)], everything),
+  ).toStrictEqual([
+    { ...season, totalEpisodes: 1, fullTitle: "Vinterhamn - S01E01 - Title" },
+  ]);
+});
+
+it("calls a show or season by its own name without its episodes", () => {
+  expect(toDayEntries([show], everything)).toStrictEqual([show]);
+  expect(toDayEntries([season], everything)).toStrictEqual([season]);
 });
 
 it("has an entry for each special, rather than for the season they're in", () => {
@@ -66,8 +102,8 @@ it("has an entry for each special, rather than for the season they're in", () =>
     special,
   ]);
   expect(
-    toDayEntries([specials, special], { ...everything, episode: false }),
-  ).toStrictEqual([specials]);
+    idsOf(toDayEntries([specials, special], { ...everything, episode: false })),
+  ).toStrictEqual(["specials"]);
   expect(toDayEntries([show, specials, special], everything)).toStrictEqual([
     show,
   ]);
@@ -113,8 +149,8 @@ it("keeps everything that isn't part of something else that day", () => {
 it("is completed once that day's episodes are, even if there's more to come", () => {
   const first = toEpisode(1, { state: "completed" });
 
-  expect(toDayEntries([show, season, first], everything)).toStrictEqual([
-    { ...show, state: "completed" },
+  expect(toDayEntries([show, season, first], everything)).toMatchObject([
+    { id: "show", state: "completed" },
   ]);
   // Whichever types are shown
   expect(
@@ -123,8 +159,8 @@ it("is completed once that day's episodes are, even if there's more to come", ()
       show: false,
       episode: false,
     }),
-  ).toStrictEqual([{ ...season, state: "completed" }]);
+  ).toMatchObject([{ id: "season", state: "completed" }]);
   expect(
     toDayEntries([show, season, first, toEpisode(2)], everything),
-  ).toStrictEqual([show]);
+  ).toMatchObject([{ id: "show", state: "unreleased" }]);
 });

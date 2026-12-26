@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { Fragment } from "react";
 
 import { Checkbox } from "#components/_ui/checkbox.tsx";
 import { Label } from "#components/_ui/label.tsx";
@@ -14,8 +15,8 @@ export interface TypeFilterChipsProps {
 }
 
 /**
- * Checkbox chips for showing or hiding calendar items by media type, with some
- * room between movies and what's part of shows.
+ * Checkbox chips for showing or hiding calendar items by media type, with a
+ * line between movies and what's part of shows.
  */
 export function TypeFilterChips({
   options,
@@ -29,35 +30,38 @@ export function TypeFilterChips({
         const style = getTypeStyle(type);
 
         return (
-          <Label
-            key={id}
-            htmlFor={id}
-            className={cn(
-              `
-                flex cursor-pointer items-center gap-2 rounded-md border
-                border-border bg-card/50 px-3 py-2 text-sm font-medium
-                transition-colors
-                hover:bg-accent/50
-              `,
-              isSelected && "border-primary/40 bg-primary/10 text-foreground",
-              !isSelected && "text-muted-foreground",
-              type === "movie" && "mr-3",
+          <Fragment key={id}>
+            <Label
+              htmlFor={id}
+              className={cn(
+                `
+                  flex cursor-pointer items-center gap-2 rounded-md border
+                  border-border bg-card/50 px-3 py-2 text-sm font-medium
+                  transition-colors
+                  hover:bg-accent/50
+                `,
+                isSelected && "border-primary/40 bg-primary/10 text-foreground",
+                !isSelected && "text-muted-foreground",
+              )}
+            >
+              <Checkbox
+                id={id}
+                checked={isSelected}
+                className="size-4"
+                onCheckedChange={(checked) => {
+                  onChange({
+                    ...filters,
+                    [type]: Boolean(checked),
+                  });
+                }}
+              />
+              <Icon className={cn("size-4", style.icon)} />
+              {label}
+            </Label>
+            {type === "movie" && (
+              <div className="mx-1.5 h-6 w-px bg-foreground/25" />
             )}
-          >
-            <Checkbox
-              id={id}
-              checked={isSelected}
-              className="size-4"
-              onCheckedChange={(checked) => {
-                onChange({
-                  ...filters,
-                  [type]: Boolean(checked),
-                });
-              }}
-            />
-            <Icon className={cn("size-4", style.icon)} />
-            {label}
-          </Label>
+          </Fragment>
         );
       })}
     </section>

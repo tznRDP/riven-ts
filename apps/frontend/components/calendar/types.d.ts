@@ -13,6 +13,7 @@ export type EntertainmentItemData = Pick<
     | {
         type: "season";
         number: number;
+        totalEpisodes: number;
       }
     | {
         type: "episode";

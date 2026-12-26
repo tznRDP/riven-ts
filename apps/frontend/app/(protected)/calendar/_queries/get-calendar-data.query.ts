@@ -24,6 +24,7 @@ export const GET_CALENDAR_DATA: TypedDocumentNode<
 
       ... on Season {
         number
+        totalEpisodes
       }
 
       ... on Episode {
