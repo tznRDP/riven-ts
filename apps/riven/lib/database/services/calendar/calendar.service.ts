@@ -18,6 +18,7 @@ export class CalendarService extends BaseService {
       {
         orderBy: {
           type: "desc", // Place items closer to the root of the hierarchy first (e.g. show before episodes)
+          fullTitle: "asc", // Place a show's episodes in order
         },
       },
     );
