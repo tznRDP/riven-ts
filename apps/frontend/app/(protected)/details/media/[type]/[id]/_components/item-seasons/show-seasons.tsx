@@ -37,6 +37,8 @@ interface ShowSeasonsProps {
   seasons: Season[];
   /** The seasons that have been indexed. */
   indexedSeasons: IndexedSeason[];
+  /** The locale of the page's other dates, as the browser may have one of its own. */
+  locale: string;
 }
 
 interface SeasonPosterProps extends Pick<
@@ -103,6 +105,7 @@ export function ShowSeasons({
   showTitle,
   seasons,
   indexedSeasons,
+  locale,
 }: ShowSeasonsProps) {
   const { open, openPart } = useOpenPart(showId);
   const openSeason = useRef<HTMLDivElement>(null);
@@ -183,6 +186,7 @@ export function ShowSeasons({
                 openPart({ season: shownSeason.number, episode });
               }}
               isLinked={shown.isLinked}
+              locale={locale}
             />
           </ErrorFallback>
         </div>

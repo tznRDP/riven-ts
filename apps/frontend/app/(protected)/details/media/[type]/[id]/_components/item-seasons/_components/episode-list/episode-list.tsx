@@ -15,6 +15,7 @@ interface EpisodeListProps extends Pick<
   EpisodeRowProps,
   | "className"
   | "itemRequest"
+  | "locale"
   | "seasonNumber"
   | "seasons"
   | "showId"

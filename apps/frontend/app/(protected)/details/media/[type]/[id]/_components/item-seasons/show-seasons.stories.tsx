@@ -103,6 +103,7 @@ const meta = preview.meta({
     showTitle: "Arcane",
     seasons,
     indexedSeasons: [],
+    locale: "en-GB",
   },
   parameters: at(""),
   decorators: [
