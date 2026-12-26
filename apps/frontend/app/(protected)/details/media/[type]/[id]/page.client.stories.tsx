@@ -349,16 +349,11 @@ ForeignMovie.test(
 export const ForeignMovieOnWideScreen = ForeignMovie.extend(wideScreen);
 
 ForeignMovieOnWideScreen.test(
-  "Leaves its language and ratings to More Details when that's beside the overview",
+  "Leaves its details and ratings to More Details when that's beside the overview",
   async ({ canvas }) => {
     await canvas.findByRole("heading", { name: "Cast" });
 
-    await expect(shownDetails(canvas)).toStrictEqual([
-      "2021",
-      "131 minutes",
-      "R",
-      "Released",
-    ]);
+    await expect(shownDetails(canvas)).toStrictEqual([]);
 
     const heading = canvas.getByRole("heading", { name: "More Details" });
     const moreDetails = heading.closest("section");
@@ -367,6 +362,10 @@ ForeignMovieOnWideScreen.test(
       canvas.getAllByRole("link", { name: "Rotten Tomatoes critics logo 85%" }),
     );
 
+    await expect(
+      canvas.getByText("Runtime").nextElementSibling,
+    ).toHaveTextContent("131 minutes");
+    await expect(moreDetails).toHaveTextContent("Rated R");
     await expect(language?.nextElementSibling).toHaveTextContent("TH");
     await expect(moreDetails).toContainElement(critics ?? null);
     await expect([...languages, ...ratings]).toHaveLength(0);
@@ -630,7 +629,7 @@ CompletedMovie.test(
         visible(canvas.getAllByText(file.originalFilename)),
       ).toHaveLength(1);
       await expect(
-        visible(canvas.getAllByText(/EPSiLON · via TorBox/u)),
+        visible(canvas.getAllByText("58.3 GiB · via TorBox")),
       ).toHaveLength(1);
     });
   },
@@ -1184,9 +1183,7 @@ CompletedShowFromAPack.test(
         ),
       ).toHaveLength(1);
       await expect(
-        visible(
-          canvas.getAllByText(/37\.8 GiB · 18 files · FLUX · via TorBox/u),
-        ),
+        visible(canvas.getAllByText("37.8 GiB · 18 files · via TorBox")),
       ).toHaveLength(1);
     });
   },

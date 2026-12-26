@@ -9,12 +9,6 @@ const pack = {
   infoHash: "pack-hash",
   parsedData: {
     rawTitle: "Arcane.S01.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
-    resolution: "1080p",
-    quality: "WEB-DL",
-    codec: "avc",
-    audio: ["Dolby Digital Plus", "Atmos"],
-    channels: ["5.1"],
-    group: "FLUX",
   },
 } as const;
 
@@ -49,8 +43,6 @@ it("adds up the files the episodes got from the pack", () => {
     size: 4.1,
     fileCount: 2,
     provider: "torbox",
-    tags: ["1080p", "WEB-DL", "AVC", "Dolby Digital Plus Atmos 5.1"],
-    group: "FLUX",
   });
 });
 
@@ -78,5 +70,5 @@ it("goes by the info hash when the release has no name", () => {
       activeStream: { ...pack, parsedData: {} },
       episodes: [episode(1, "pack-hash", 2)],
     }),
-  ).toMatchObject({ name: "pack-hash", tags: [], group: undefined });
+  ).toMatchObject({ name: "pack-hash" });
 });

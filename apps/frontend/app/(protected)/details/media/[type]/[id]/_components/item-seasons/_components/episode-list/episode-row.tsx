@@ -126,11 +126,6 @@ export function EpisodeRow({
   const details = formatEpisodeDetails({ ...episode, locale }).join(" • ");
   const lastText = getLastText(episode, details);
   const [file] = mediaItem?.mediaEntries ?? [];
-  const source = file && {
-    file,
-    release: mediaItem?.activeStream ?? null,
-    isOpen,
-  };
 
   return (
     <li
@@ -250,9 +245,15 @@ export function EpisodeRow({
           <GuestStars episode={lookup} isOpen={isOpen} after={lastText} />
         )}
       </div>
-      {source && <EpisodeFileLine {...source} />}
-      {source && hasOpened && (
-        <EpisodeSourceFile {...source} after={lastText} />
+      {file && (
+        <EpisodeFileLine
+          file={file}
+          release={mediaItem?.activeStream ?? null}
+          isOpen={isOpen}
+        />
+      )}
+      {file && hasOpened && (
+        <EpisodeSourceFile file={file} isOpen={isOpen} after={lastText} />
       )}
       <button
         aria-hidden

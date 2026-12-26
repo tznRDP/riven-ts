@@ -1,10 +1,6 @@
 import { cn } from "cn";
-import { Fragment } from "react";
 
-import {
-  releaseGroup,
-  releaseTags,
-} from "../../../source-file/release-tags.ts";
+import { releaseTags } from "../../../source-file/release-tags.ts";
 import { SourceFile } from "../../../source-file/source-file.tsx";
 import { toGibibytes } from "../../../source-file/to-gibibytes.ts";
 import { folded } from "./folded.ts";
@@ -15,13 +11,20 @@ export type EpisodeInLibrary = SeasonInLibraryFragment["episodes"][number];
 
 interface EpisodeSourceProps {
   file: EpisodeInLibrary["mediaEntries"][number];
-  /** The release the file came from, for those riven shows it to. */
-  release: EpisodeInLibrary["activeStream"];
   isOpen: boolean;
 }
 
-/** What file an episode has in a few words, for while it's closed. The open one's source file starts from them. */
-export function EpisodeFileLine({ file, release, isOpen }: EpisodeSourceProps) {
+/** What file an episode has in a few words, for while it's closed. The open one's source file starts from there. */
+export function EpisodeFileLine({
+  file,
+  release,
+  isOpen,
+}: EpisodeSourceProps & {
+  /** The release the file came from, for those riven shows it to. */
+  release: EpisodeInLibrary["activeStream"];
+}) {
+  const tags = releaseTags(release?.parsedData).slice(0, 2);
+
   return (
     <div
       data-part="line"
@@ -34,27 +37,11 @@ export function EpisodeFileLine({ file, release, isOpen }: EpisodeSourceProps) {
         isOpen ? [folded, "*:opacity-0"] : "[grid-area:file]",
       )}
     >
-      {releaseTags(release?.parsedData)
-        .slice(0, 2)
-        .map((tag, index) => (
-          <Fragment key={tag}>
-            {/* In the same box as the tag it turns into, which doesn't show here */}
-            <span
-              data-part={`tag-${index.toString()}`}
-              className="
-                -mx-2.25 inline-block border border-transparent px-2 py-1
-              "
-            >
-              {tag}
-            </span>
-            <span
-              data-part={`dot-${index.toString()}`}
-              className="mx-1 inline-block"
-            >
-              ·
-            </span>
-          </Fragment>
-        ))}
+      {tags.length > 0 && (
+        <span data-part="tags" className="inline-block">
+          {tags.join(" · ")} ·
+        </span>
+      )}{" "}
       <span data-part="size" className="inline-block">
         {toGibibytes(file.fileSize.size)} GiB
       </span>
@@ -65,7 +52,6 @@ export function EpisodeFileLine({ file, release, isOpen }: EpisodeSourceProps) {
 /** The file riven pulled for an open episode: under its text, or beside it on a wide page. */
 export function EpisodeSourceFile({
   file,
-  release,
   isOpen,
   after,
 }: EpisodeSourceProps & {
@@ -110,8 +96,6 @@ export function EpisodeSourceFile({
         size={toGibibytes(file.fileSize.size)}
         units="GiB"
         provider={file.provider}
-        tags={releaseTags(release?.parsedData)}
-        group={releaseGroup(release?.parsedData)}
       />
     </div>
   );

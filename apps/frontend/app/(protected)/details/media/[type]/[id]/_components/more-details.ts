@@ -106,20 +106,22 @@ export const formatEpisodeCode = (
   `S${seasonNumber.toString().padStart(2, "0")}E${episodeNumber.toString().padStart(2, "0")}`;
 
 /**
- * The names (lowercased) that more than one production company has, so
- * those companies can show their country too.
+ * The names of an item's production companies on one line. Those that share a
+ * name have their country after it, as they'd look the same without.
  */
-export function findDuplicateCompanyNames(
-  productionCompanies: ProductionCompany[] | null,
+export function formatCompanies(
+  companies: Pick<ProductionCompany, "name" | "originCountry">[],
 ) {
-  return new Set(
-    productionCompanies
-      ?.filter(
-        (company, index, self) =>
-          index !== self.findIndex(({ name }) => name === company.name),
-      )
-      .map(({ name }) => name.toLowerCase()),
-  );
+  const names = companies.map(({ name }) => name.toLowerCase());
+
+  return companies
+    .map(({ name, originCountry }) =>
+      names.indexOf(name.toLowerCase()) ===
+      names.lastIndexOf(name.toLowerCase())
+        ? name
+        : `${name} [${originCountry}]`,
+    )
+    .join(", ");
 }
 
 /**

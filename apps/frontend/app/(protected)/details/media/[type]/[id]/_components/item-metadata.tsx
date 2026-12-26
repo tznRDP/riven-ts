@@ -12,14 +12,12 @@ import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
 import { languageCode, shownReleaseDates } from "./more-details.ts";
 import { PackSourceFile } from "./source-file/pack-source-file.tsx";
-import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
 import { SourceFile } from "./source-file/source-file.tsx";
 
 import type {
   FileSize,
   IndexerData,
   MediaEntry,
-  Stream,
   TmdbCollection,
   TmdbIndexerData,
   TmdbNetwork,
@@ -39,6 +37,8 @@ interface ItemMetadataProps {
     | "revenue"
     | "originCountry"
     | "language"
+    | "runtime"
+    | "certification"
     | "ratings"
     | "productionCompanies"
     | "homepage"
@@ -72,7 +72,7 @@ interface ItemMetadataProps {
     mediaItem?: {
       __typename?: string;
       id?: string;
-      activeStream?: Pick<Stream, "parsedData"> | null;
+      activeStream?: object | null;
       mediaEntries?: (Pick<MediaEntry, "originalFilename" | "provider"> & {
         fileSize: Pick<FileSize, "size" | "units">;
       })[];
@@ -110,7 +110,6 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
 
   const { mediaItem } = data;
   const [entry] = mediaItem?.mediaEntries ?? [];
-  const parsedData = mediaItem?.activeStream?.parsedData;
   // A show's files are on its episodes, so its pack is looked up from them
   const showPackId =
     mediaItem?.__typename === "Show" && mediaItem.activeStream
@@ -122,8 +121,6 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
       size={entry.fileSize.size}
       units={entry.fileSize.units}
       provider={entry.provider}
-      tags={releaseTags(parsedData)}
-      group={releaseGroup(parsedData)}
       variant={variant}
     />
   ) : (
@@ -149,6 +146,8 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
       <div className={cn("h-full delay-400 animation-duration-400", fly)}>
         <MoreDetailsAside
           {...details}
+          runtime={data.runtime ?? null}
+          certification={data.certification ?? null}
           scores={knownScores(data.ratings)}
           source={source}
           collection={collection}

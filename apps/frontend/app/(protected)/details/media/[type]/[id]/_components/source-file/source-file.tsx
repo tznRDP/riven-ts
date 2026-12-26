@@ -15,10 +15,6 @@ export interface SourceFileProps {
   units: string;
   /** The debrid service it came through, like `torbox`. */
   provider?: string | null | undefined;
-  /** Short tags for the release, like its resolution and codec. */
-  tags: string[];
-  /** The group that put out the release. */
-  group?: string | undefined;
   /**
    * `aside` labels it like the rows beside the overview, `section` like the
    * More Details section below the cast.
@@ -27,8 +23,8 @@ export interface SourceFileProps {
 }
 
 /**
- * The file riven pulled for an item: its name and size, tags for the release
- * it came from, and the debrid service it came through. For a show or season
+ * The file riven pulled for an item: its name, its size and the debrid service
+ * it came through. What release it's from is in its name. For a show or season
  * riven grabbed in one release (a pack), the release and its files instead.
  *
  * Its parts are named with `data-part`, for an episode's to travel to their
@@ -41,18 +37,13 @@ export function SourceFile({
   size,
   units,
   provider,
-  tags,
-  group,
   variant = "aside",
 }: SourceFileProps) {
   const inSection = variant === "section";
   const fileSize = `${size.toString()} ${units}`;
-  // Below the cast everything lines up on the left, so the size joins the rest
-  const meta = [
-    inSection && fileSize,
+  const origin = [
     fileCount !== undefined &&
       `${fileCount.toString()} ${fileCount === 1 ? "file" : "files"}`,
-    group,
     provider && `via ${providerName(provider)}`,
   ].filter(Boolean);
 
@@ -69,8 +60,15 @@ export function SourceFile({
           {label}
         </span>
         {!inSection && (
-          <span data-part="size" className="text-foreground tabular-nums">
-            {fileSize}
+          <span className="flex gap-1 tabular-nums">
+            {origin.length > 0 && (
+              <span data-part="origin" className="text-muted-foreground">
+                {origin.join(" · ")} ·
+              </span>
+            )}
+            <span data-part="size" className="text-foreground">
+              {fileSize}
+            </span>
           </span>
         )}
       </div>
@@ -80,31 +78,12 @@ export function SourceFile({
       >
         {filename}
       </p>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {tags.map((tag, index) => (
-          <span
-            key={tag}
-            data-part={`tag-${index.toString()}`}
-            className="
-              rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
-              text-muted-foreground
-            "
-          >
-            {tag}
-          </span>
-        ))}
-        {meta.length > 0 && (
-          <span
-            data-part="meta"
-            className={cn(
-              "text-xs text-muted-foreground",
-              inSection ? "ml-1.5" : "ml-auto",
-            )}
-          >
-            {meta.join(" · ")}
-          </span>
-        )}
-      </div>
+      {/* Below the cast everything lines up on the left, so the size and where it's from do as well */}
+      {inSection && (
+        <span className="text-xs text-muted-foreground">
+          {[fileSize, ...origin].join(" · ")}
+        </span>
+      )}
     </div>
   );
 }

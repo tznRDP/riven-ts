@@ -330,9 +330,7 @@ CompletedSeason.test(
       ),
     ).toBeVisible();
     await expect(openSeason.getByText("18.9 GiB")).toBeVisible();
-    await expect(
-      openSeason.getByText("9 files · FLUX · via TorBox"),
-    ).toBeVisible();
+    await expect(openSeason.getByText("9 files · via TorBox ·")).toBeVisible();
   },
 );
 
@@ -407,7 +405,7 @@ CompletedSeason.test(
   async ({ canvas }) => {
     const { row } = await findEpisode(canvas, /oil and water/iu);
 
-    await expect(row).toHaveTextContent("1080p·WEB-DL·2.1 GiB");
+    await expect(row).toHaveTextContent("1080p · WEB-DL · 2.1 GiB");
   },
 );
 
@@ -499,7 +497,7 @@ OpenEpisode.test(
       await episode.findByRole("link", { name: "Josh Keaton" }),
     ).toHaveAttribute("href", "/details/person/1236190");
     await expect(episode.getByText(toEpisodeFileName(2))).toBeVisible();
-    await expect(episode.getByText("FLUX · via TorBox")).toBeVisible();
+    await expect(episode.getByText("via TorBox ·")).toBeVisible();
   },
 );
 
@@ -568,15 +566,10 @@ OpenEpisodeOnWideScreen.test(
         "rule",
         "label",
         "path",
-        "tag-0",
-        "tag-1",
-        "tag-2",
-        "tag-3",
+        "origin",
         "size",
-        "meta",
         // Making way for it
-        "dot-0",
-        "dot-1",
+        "tags",
       ]),
     );
 
@@ -617,7 +610,7 @@ OpenEpisodeForNonAdmin.test(
     const { episode } = await findEpisode(canvas, /some mysteries/iu);
 
     await expect(episode.getByText(toEpisodeFileName(2))).toBeVisible();
-    await expect(episode.getByText("via TorBox")).toBeVisible();
+    await expect(episode.getByText("via TorBox ·")).toBeVisible();
     await expect(episode.queryByText("1080p")).not.toBeInTheDocument();
   },
 );

@@ -4,8 +4,8 @@ import { formatCurrency } from "#lib/utils/format-currency.ts";
 import { AirDate } from "./air-date/air-date.tsx";
 import {
   airDateRows,
-  findDuplicateCompanyNames,
   formatCalendarDate,
+  formatCompanies,
   knownAmount,
   noneListed,
   releaseTypes,
@@ -54,11 +54,6 @@ const factLabelClassName = `
   text-xs font-semibold tracking-wider text-muted-foreground uppercase
 `;
 
-const chipClassName = `
-  rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
-  text-muted-foreground
-`;
-
 /** A label in small capitals over its value. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -88,7 +83,7 @@ export function MoreDetailsPanel({
   createdBy = noneListed,
   directors = noneListed,
 }: MoreDetailsPanelProps) {
-  const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
+  const companies = formatCompanies(productionCompanies ?? []);
   const airRows = airDates ? airDateRows(airDates) : [];
   const shownBudget = knownAmount(budget);
   const shownRevenue = knownAmount(revenue);
@@ -216,51 +211,11 @@ export function MoreDetailsPanel({
             {language && <Fact label="Language">{language}</Fact>}
           </div>
         )}
-        {productionCompanies && productionCompanies.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span
-              className="
-                text-xs font-semibold tracking-wider text-muted-foreground
-                uppercase
-              "
-            >
-              Production
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {productionCompanies.map((company) => {
-                const isDuplicated = duplicateCompanyNames.has(
-                  company.name.toLowerCase(),
-                );
-
-                return (
-                  <span
-                    key={company.id}
-                    className="
-                      rounded-xs border border-white/10 bg-white/5 px-2 py-1
-                      text-xs text-muted-foreground
-                    "
-                  >
-                    {company.name}{" "}
-                    {isDuplicated && `[${company.originCountry}]`}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {companies && <Fact label="Production">{companies}</Fact>}
         {networks.length > 0 && (
-          <div className="flex flex-col gap-2">
-            <span className={factLabelClassName}>
-              {networks.length === 1 ? "Network" : "Networks"}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {networks.map((network) => (
-                <span key={network.id} className={chipClassName}>
-                  {network.name}
-                </span>
-              ))}
-            </div>
-          </div>
+          <Fact label={networks.length === 1 ? "Network" : "Networks"}>
+            {networks.map(({ name }) => name).join(", ")}
+          </Fact>
         )}
         {source}
         {(homepage ?? imdbId ?? externalLinks.length > 0) && (

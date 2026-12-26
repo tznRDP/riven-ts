@@ -10,7 +10,7 @@ interface PackSourceProps {
 
 /**
  * A pack riven grabbed for a whole show or season: the release's name, its
- * files' total size and how many there are, its tags, and where it came from.
+ * files' total size and how many there are, and where it came from.
  */
 export function PackSource({ pack, variant }: PackSourceProps) {
   return (
@@ -21,8 +21,6 @@ export function PackSource({ pack, variant }: PackSourceProps) {
       size={pack.size}
       units="GiB"
       provider={pack.provider}
-      tags={pack.tags}
-      group={pack.group}
       variant={variant}
     />
   );

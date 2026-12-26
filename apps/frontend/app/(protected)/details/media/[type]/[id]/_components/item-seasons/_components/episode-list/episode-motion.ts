@@ -1,7 +1,7 @@
 import { travel } from "#app/(protected)/details/media/_utilities/travel.ts";
 
 /** The parts of a source file on its right side */
-const rightParts = new Set(["size", "meta"]);
+const rightParts = new Set(["origin", "size"]);
 
 /** The parts that only say where the others go */
 const boxes = new Set(["line", "source"]);
@@ -13,8 +13,8 @@ const boxes = new Set(["line", "source"]);
 interface Part {
   element: HTMLElement;
   /**
-   * What it is. The words on a closed episode's line are named like those of
-   * the open one's source file, as they become them.
+   * What it is. The size on a closed episode's line has the same name as the
+   * one in the open episode's source file, as it becomes that.
    */
   name: string;
   /** Whether it belongs to the open episode's source file. */
@@ -27,7 +27,7 @@ interface Part {
   /** How large its letters show, which is what makes it grow or shrink. */
   letters: number;
   opacity: number;
-  colours: { color: string; backgroundColor: string; borderColor: string };
+  colour: string;
 }
 
 type Parts = ReadonlyMap<string, Part>;
@@ -56,11 +56,7 @@ function toPart(element: HTMLElement, isWide: boolean): Part {
       Number(style.fontSize.replace("px", "")) *
       new DOMMatrixReadOnly(style.transform).a,
     opacity: Number(style.opacity),
-    colours: {
-      color: style.color,
-      backgroundColor: style.backgroundColor,
-      borderColor: style.borderTopColor,
-    },
+    colour: style.color,
   };
 }
 
@@ -181,13 +177,11 @@ function movePart(from: Part, to: Part) {
     );
   }
 
-  // A word on the line turns into a tag of the source file, and back
-  if (
-    from.element !== element &&
-    (from.colours.color !== to.colours.color ||
-      from.colours.borderColor !== to.colours.borderColor)
-  ) {
-    animations.push(element.animate([from.colours, to.colours], travel));
+  // The size on the line is fainter than the one in the source file
+  if (from.element !== element && from.colour !== to.colour) {
+    animations.push(
+      element.animate([{ color: from.colour }, { color: to.colour }], travel),
+    );
   }
 
   if (from.opacity < 1) {
