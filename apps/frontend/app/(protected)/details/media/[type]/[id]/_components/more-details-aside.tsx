@@ -3,6 +3,7 @@ import { cn } from "cn";
 import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
+import { AirDate } from "./air-date/air-date.tsx";
 import {
   airDateRows,
   findDuplicateCompanyNames,
@@ -67,6 +68,7 @@ export function MoreDetailsAside({
   externalLinks,
   source,
   collection,
+  showId,
   showStatus,
   airDates,
   networks = noneListed,
@@ -106,9 +108,7 @@ export function MoreDetailsAside({
       {showStatus && <Row label="Status">{showStatus}</Row>}
       {airRows.map(({ label, episode, date }) => (
         <Row key={label} label={label}>
-          {episode}
-          {episode && date && " · "}
-          {date && <time dateTime={date}>{formatCalendarDate(date)}</time>}
+          <AirDate showId={showId} episode={episode} date={date} />
         </Row>
       ))}
     </dl>

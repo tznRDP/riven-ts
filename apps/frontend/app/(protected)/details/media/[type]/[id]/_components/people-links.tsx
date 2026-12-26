@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Fragment } from "react";
 
+import { textLinkClassName } from "./text-link.ts";
+
 interface PeopleLinksProps {
   people: { id: string; name: string }[];
 }
@@ -10,14 +12,7 @@ export function PeopleLinks({ people }: PeopleLinksProps) {
   return people.map(({ id, name }, index) => (
     <Fragment key={id}>
       {index > 0 && ", "}
-      <Link
-        href={`/details/person/${id}`}
-        className="
-          underline decoration-foreground/30 underline-offset-4
-          transition-colors
-          hover:decoration-foreground
-        "
-      >
+      <Link href={`/details/person/${id}`} className={textLinkClassName}>
         {name}
       </Link>
     </Fragment>

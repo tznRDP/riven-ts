@@ -9,6 +9,7 @@ import { fade } from "#components/_animations/fade.ts";
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 import { StatusBadge } from "#components/media/status-badge/status-badge.tsx";
 import { LiveContentProvider } from "#components/providers/live-content-provider.tsx";
+import { formatSeasonTitle } from "#lib/utils/format-season-title.ts";
 
 import { ON_ITEM_REQUEST_CHANGED } from "../../../item-action-toolbar/_subscriptions/on-item-request-changed.subscription.ts";
 import { ItemActions } from "../../../item-action-toolbar/item-actions.tsx";
@@ -17,7 +18,6 @@ import { summarisePack } from "../../../source-file/summarise-pack.ts";
 import { useScrollToSeason } from "../../_hooks/use-scroll-to-season.ts";
 import { ON_SEASON_IN_LIBRARY_UPDATED } from "../../_subscriptions/on-season-in-library-updated.subscription.ts";
 import { createSeasonQuery } from "../../_utilities/create-season-query.ts";
-import { formatSeasonTitle } from "../../_utilities/format-season-title.ts";
 import { EpisodeList } from "../episode-list/episode-list.tsx";
 import { SeasonSkeleton } from "./season-skeleton.tsx";
 
