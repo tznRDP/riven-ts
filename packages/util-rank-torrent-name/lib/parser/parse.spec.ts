@@ -39,6 +39,59 @@ describe(parse, () => {
     expect(data.hdr?.length).toBeGreaterThan(0);
   });
 
+  it.each([
+    [
+      "Spider-Man.Brand.New.Day.2026.UHD.BluRay.2160p.TrueHD.Atmos.7.1.DV.HDR10P.HEVC.HYBRID.REMUX-FraMeSToR.mkv",
+      ["DV", "HDR10+"],
+    ],
+    ["Movie.2026.2160p.BluRay.REMUX.HDR10P.HEVC-GROUP", ["HDR10+"]],
+    ["Movie.2026.2160p.WEB-DL.DV.HDR10.Plus.HEVC-GROUP", ["DV", "HDR10+"]],
+    ["Movie 2026 2160p WEB-DL HDR10 Plus HEVC-GROUP", ["HDR10+"]],
+    ["Movie.2026.2160p.WEB-DL.DV.HDR10+.HEVC-GROUP", ["DV", "HDR10+"]],
+    ["Movie.2026.2160p.WEB-DL.HDR10.HEVC-GROUP", ["HDR"]],
+  ])("should read HDR10+ in %s", (title, hdr) => {
+    expect(parse(title).hdr).toStrictEqual(hdr);
+  });
+
+  it.each([
+    ["VHS.85.2023.1080p.WEB.H264-GROUP", "VHS 85"],
+    ["V.H.S.94.2021.1080p.WEB.H264-GROUP", "V H S 94"],
+    ["Apollo 13 1995 1080p BluRay x264-GROUP", "Apollo 13"],
+    ["Summer.of.84.(2018).1080p.BluRay.x264-GROUP", "Summer of 84"],
+    ["Paradise.013.2021.1080p.WEB.H264-GROUP", "Paradise 013"],
+    ["[ www.site.com ] Level.16.2018.1080p.WEB.H264-GROUP", "Level 16"],
+  ])(
+    "should keep the number a movie's title ends in: %s",
+    (rawTitle, title) => {
+      expect(parse(rawTitle)).toMatchObject({
+        title,
+        seasons: [],
+        episodes: [],
+        type: "movie",
+      });
+    },
+  );
+
+  it.each([
+    "Show.E85.2023.1080p.WEB.H264-GROUP",
+    "[Group] Show - 85 (2023) [1080p]",
+    "Show.2023.85.1080p.WEB.H264-GROUP",
+    "Show.85.1080p.WEB.H264-GROUP",
+  ])("should still read an episode's number: %s", (rawTitle) => {
+    expect(parse(rawTitle)).toMatchObject({
+      title: "Show",
+      episodes: [85],
+      type: "show",
+    });
+  });
+
+  it("should still read an episode that's only a number for anime known for it", () => {
+    expect(parse("One.Piece.85.2023.1080p.WEB.H264-GROUP")).toMatchObject({
+      title: "One Piece",
+      episodes: [85],
+    });
+  });
+
   it("should detect WEB-DL quality", () => {
     const data = parse("Movie.2024.1080p.WEB-DL.DD5.1.H264-GROUP");
 

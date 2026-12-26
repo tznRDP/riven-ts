@@ -142,6 +142,7 @@ export class TmdbResolver {
       })),
       overview: item.overview ?? "",
       title: item.title ?? "",
+      originalTitle: item.original_title ?? null,
       language: item.original_language ?? null,
       posterUrl: formatImageUrl(item.poster_path, "poster"),
       releaseDate: parseTmdbDate(item.release_date),

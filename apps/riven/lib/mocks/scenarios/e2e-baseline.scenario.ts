@@ -94,9 +94,12 @@ class E2eBaselineScenario extends MockScenario {
       HttpResponse.json(emptyPage),
     ),
 
-    // IMDb ratings, which no title has
-    http.get("https://api.mdblist.com/:provider/:mediaType/:id", () =>
-      HttpResponse.json({ ratings: [] }),
+    // Rotten Tomatoes' scores, which no title has
+    http.get("http://seerr.e2e.invalid/api/v1/:mediaType/:id/ratings", () =>
+      HttpResponse.json(
+        { message: "Rotten Tomatoes ratings not found." },
+        { status: 404 },
+      ),
     ),
 
     // The home page renders these lists through `"use cache"`, which the one Next.js server shares between tests.

@@ -15,6 +15,7 @@ import { QueueLiveResolver } from "./queue/queue-live.resolver.ts";
 import { QueuePluginResolver } from "./queue/queue-plugin.resolver.ts";
 import { QueueResolver } from "./queue/queue.resolver.ts";
 import { RankingProfileResolver } from "./ranking-profile/ranking-profile.resolver.ts";
+import { RatingsResolver } from "./ratings.resolver.ts";
 import { SeasonResolver } from "./season.resolver.ts";
 import { SettingsResolver } from "./settings/settings.resolver.ts";
 import { ShareLogsResolver } from "./share-logs.resolver.ts";
@@ -35,6 +36,7 @@ export const resolvers = [
   ShowResolver,
   VfsResolver,
   IndexerDataResolver,
+  RatingsResolver,
   IndexerQueryResolver,
   IndexerSeasonResolver,
   IndexerEpisodeResolver,

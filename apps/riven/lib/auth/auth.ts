@@ -50,6 +50,18 @@ const transformLogLevel = (): Exclude<LogLevel, "success"> => {
   }
 };
 
+/**
+ * How often the frontend may check who's logged in, and what they may do.
+ *
+ * It checks for every page, action and link it loads ahead, so one refresh of
+ * a page full of posters takes dozens. Better Auth's default allows 100 checks,
+ * and starts over after 10 seconds without one, so a few refreshes in a row
+ * used them up, and the page crashed or sent the reader to the login page.
+ *
+ * Logging in, which is what the limits are there to protect, keeps its own.
+ */
+const sessionCheckRateLimit = { window: 1, max: 10_000 };
+
 export const authConfig = {
   secret: frontendSettings.authSecret ?? generateSecret(),
   baseURL: `http://${settings.host}:${settings.port.toString()}`,
@@ -135,6 +147,12 @@ export const authConfig = {
   },
   telemetry: {
     enabled: false,
+  },
+  rateLimit: {
+    customRules: {
+      "/get-session": sessionCheckRateLimit,
+      "/admin/has-permission": sessionCheckRateLimit,
+    },
   },
   session: {
     cookieCache: {

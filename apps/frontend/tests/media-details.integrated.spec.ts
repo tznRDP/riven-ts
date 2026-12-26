@@ -79,7 +79,7 @@ test.describe("an unrequested movie", () => {
 });
 
 test.describe("an unrequested show", () => {
-  test("navigates from the show to a season, then an episode", async ({
+  test("opens a season on the show's page, then an episode", async ({
     page,
   }) => {
     const showPath = `/details/media/show/${unrequestedShow.tvdbId.toString()}`;
@@ -98,7 +98,7 @@ test.describe("an unrequested show", () => {
       `${showPath}/seasons/${season.number.toString()}`,
     );
     await expect(
-      page.getByRole("heading", { level: 1, name: season.title }),
+      page.getByRole("heading", { level: 2, name: season.title }),
     ).toBeVisible();
 
     await page.getByRole("link", { name: episode.title }).click();
@@ -106,13 +106,33 @@ test.describe("an unrequested show", () => {
     await expect(page).toHaveURL(
       `${showPath}/seasons/${season.number.toString()}/episodes/${episode.number.toString()}`,
     );
+
+    const guestStar = page.getByRole("link", {
+      name: episode.guestStars[0].name,
+    });
+
+    await expect(guestStar).toBeVisible();
+
+    // The address has the same open for anyone it's shared with
+    await page.reload();
+
+    await expect(guestStar).toBeVisible();
     await expect(
-      page.getByRole("heading", { level: 1, name: episode.title }),
+      page.getByRole("heading", { level: 1, name: unrequestedShow.title }),
     ).toBeVisible();
+  });
+
+  test("opens the show's next episode from its details", async ({ page }) => {
+    const showPath = `/details/media/show/${unrequestedShow.tvdbId.toString()}`;
+
+    await page.goto(showPath);
+    await page.getByRole("link", { name: /^S01E07/u }).click();
+
+    await expect(page).toHaveURL(
+      `${showPath}/seasons/${season.number.toString()}/episodes/${episode.number.toString()}`,
+    );
     await expect(
-      page
-        .getByRole("main")
-        .getByRole("heading", { name: episode.cast[0].name }),
+      page.getByRole("link", { name: episode.guestStars[0].name }),
     ).toBeVisible();
   });
 });

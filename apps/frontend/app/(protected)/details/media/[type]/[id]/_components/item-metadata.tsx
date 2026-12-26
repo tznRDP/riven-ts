@@ -4,12 +4,13 @@ import { Suspense } from "react";
 import { fly } from "#components/_animations/fly.ts";
 import { Skeleton } from "#components/_ui/skeleton.tsx";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
+import { knownScores } from "#components/media/ratings-row/known-scores.ts";
 // import { FileInformationPanel } from "#components/media/file-information-panel/file-information-panel.tsx";
 
 import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
 import { MoreDetailsAside } from "./more-details-aside";
 import { MoreDetailsPanel } from "./more-details-panel";
-import { shownReleaseDates } from "./more-details.ts";
+import { languageCode, shownReleaseDates } from "./more-details.ts";
 import { PackSourceFile } from "./source-file/pack-source-file.tsx";
 import { releaseGroup, releaseTags } from "./source-file/release-tags.ts";
 import { SourceFile } from "./source-file/source-file.tsx";
@@ -33,10 +34,12 @@ type PersonRefs = Pick<TmdbPersonRef, "__typename" | "id" | "name">[] | null;
 interface ItemMetadataProps {
   data: Pick<
     IndexerData,
+    | "id"
     | "budget"
     | "revenue"
     | "originCountry"
-    | "spokenLanguages"
+    | "language"
+    | "ratings"
     | "productionCompanies"
     | "homepage"
     | "imdbId"
@@ -88,11 +91,12 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     budget: data.budget ?? null,
     revenue: data.revenue ?? null,
     originCountry: data.originCountry ?? [],
-    spokenLanguages: data.spokenLanguages ?? [],
+    language: languageCode(data.language),
     productionCompanies: data.productionCompanies ?? [],
     homepage: data.homepage ?? null,
     imdbId: data.imdbId ?? null,
     externalLinks: [],
+    showId: data.type === "show" ? data.id : undefined,
     showStatus: data.showStatus ?? null,
     airDates: {
       firstAired: data.firstAirDate ?? null,
@@ -126,7 +130,7 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     showPackId && (
       <ErrorFallback message="Failed to load the show's source.">
         <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-          <PackSourceFile mediaItemId={showPackId} variant={variant} />
+          <PackSourceFile showId={showPackId} variant={variant} />
         </Suspense>
       </ErrorFallback>
     )
@@ -145,6 +149,7 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
       <div className={cn("h-full delay-400 animation-duration-400", fly)}>
         <MoreDetailsAside
           {...details}
+          scores={knownScores(data.ratings)}
           source={source}
           collection={collection}
         />

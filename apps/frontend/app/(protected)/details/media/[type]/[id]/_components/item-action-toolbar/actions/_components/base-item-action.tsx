@@ -25,6 +25,8 @@ export interface BaseItemActionProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   isExecuting: boolean;
+  /** Whether what's in the dialog can be submitted as it is. */
+  canSubmit?: boolean;
   /** Called when the dialog's form is submitted. */
   onSubmit: SubmitEventHandler<HTMLFormElement>;
   title: string;
@@ -40,6 +42,7 @@ export function BaseItemAction({
   open,
   onOpenChange,
   isExecuting,
+  canSubmit = true,
   onSubmit,
   title,
   description,
@@ -59,7 +62,7 @@ export function BaseItemAction({
           {content}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <Button disabled={isExecuting} type="submit">
+            <Button disabled={isExecuting || !canSubmit} type="submit">
               {isExecuting && (
                 <Loader2 className="mr-1 inline-block animate-spin" />
               )}

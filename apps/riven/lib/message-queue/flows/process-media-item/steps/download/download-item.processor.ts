@@ -12,7 +12,10 @@ import { downloadItemProcessorSchema } from "./download-item.schema.ts";
 export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
   async (
     { job },
-    { sendEvent, services: { mediaItemService, downloaderService } },
+    {
+      sendEvent,
+      services: { mediaItemService, downloaderService, streamService },
+    },
   ) => {
     const childrenValues = filterChildrenValues(
       await job.getChildrenValues(),
@@ -27,6 +30,8 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
       const error = new Error(
         "No valid torrent found after trying all downloaders",
       );
+
+      await streamService.settleReleaseReplacements(job.data.id, null);
 
       sendEvent({
         type: "riven.media-item.download.error",
@@ -44,6 +49,11 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
         job.data.id,
         finalResult.result,
         finalResult.plugin,
+      );
+
+      await streamService.settleReleaseReplacements(
+        job.data.id,
+        finalResult.result.infoHash,
       );
 
       const incompleteItems = await updatedItem.getIncompleteItems();

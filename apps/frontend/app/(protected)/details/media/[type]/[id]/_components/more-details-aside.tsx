@@ -1,23 +1,28 @@
 import { cn } from "cn";
 
+import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
+import { AirDate } from "./air-date/air-date.tsx";
 import {
   airDateRows,
   findDuplicateCompanyNames,
   formatCalendarDate,
+  knownAmount,
   noneListed,
   releaseTypes,
+  wholeAmount,
 } from "./more-details.ts";
 import { PeopleLinks } from "./people-links.tsx";
 
+import type { RatingsRowProps } from "#components/media/ratings-row/ratings-row.tsx";
 import type { MoreDetailsPanelProps } from "./more-details-panel.tsx";
 import type { ReactNode } from "react";
 
-const wholeAmount = {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-} as const;
+interface MoreDetailsAsideProps extends MoreDetailsPanelProps {
+  /** What it's rated, by who rated it. */
+  scores?: RatingsRowProps["scores"];
+}
 
 const chipClassName = `
   rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
@@ -46,7 +51,8 @@ function Row({ label, children }: { label: ReactNode; children: ReactNode }) {
 
 /**
  * The same details as MoreDetailsPanel, laid out for beside the overview:
- * rows of label and value in two columns, with the links along the bottom.
+ * rows of label and value in two columns, with the links and the ratings along
+ * the bottom.
  * It fills the height it's given, so the links line up with the bottom of
  * the poster.
  */
@@ -55,23 +61,23 @@ export function MoreDetailsAside({
   budget,
   revenue,
   originCountry,
-  spokenLanguages,
+  language,
   productionCompanies,
   homepage,
   imdbId,
   externalLinks,
   source,
   collection,
+  showId,
   showStatus,
   airDates,
   networks = noneListed,
   createdBy = noneListed,
   directors = noneListed,
-}: MoreDetailsPanelProps) {
+  scores = null,
+}: MoreDetailsAsideProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const airRows = airDates ? airDateRows(airDates) : [];
-  const languages =
-    spokenLanguages?.map(({ englishName }) => englishName) ?? [];
   const companies = productionCompanies ?? [];
   const hasLinks = Boolean(homepage ?? imdbId) || externalLinks.length > 0;
 
@@ -102,9 +108,7 @@ export function MoreDetailsAside({
       {showStatus && <Row label="Status">{showStatus}</Row>}
       {airRows.map(({ label, episode, date }) => (
         <Row key={label} label={label}>
-          {episode}
-          {episode && date && " · "}
-          {date && <time dateTime={date}>{formatCalendarDate(date)}</time>}
+          <AirDate showId={showId} episode={episode} date={date} />
         </Row>
       ))}
     </dl>
@@ -125,25 +129,29 @@ export function MoreDetailsAside({
     </dl>
   );
 
-  const money = Boolean(budget ?? revenue) && (
+  const shownBudget = knownAmount(budget);
+  const shownRevenue = knownAmount(revenue);
+  const money = (shownBudget !== null || shownRevenue !== null) && (
     <dl key="money" className="py-3">
-      {budget && (
-        <Row label="Budget">{formatCurrency(budget, "USD", wholeAmount)}</Row>
+      {shownBudget !== null && (
+        <Row label="Budget">
+          {formatCurrency(shownBudget, "USD", wholeAmount)}
+        </Row>
       )}
-      {revenue && (
-        <Row label="Revenue">{formatCurrency(revenue, "USD", wholeAmount)}</Row>
+      {shownRevenue !== null && (
+        <Row label="Revenue">
+          {formatCurrency(shownRevenue, "USD", wholeAmount)}
+        </Row>
       )}
     </dl>
   );
 
-  const place = (originCountry.length > 0 || languages.length > 0) && (
+  const place = (originCountry.length > 0 || Boolean(language)) && (
     <dl key="place" className="py-3">
       {originCountry.length > 0 && (
         <Row label="Origin">{originCountry.join(", ")}</Row>
       )}
-      {languages.length > 0 && (
-        <Row label="Languages">{languages.join(", ")}</Row>
-      )}
+      {language && <Row label="Language">{language}</Row>}
     </dl>
   );
 
@@ -229,10 +237,11 @@ export function MoreDetailsAside({
           {source}
         </div>
       )}
-      {hasLinks && (
+      {(hasLinks || scores) && (
         <div
           className="
-            mt-auto flex flex-wrap gap-2 border-t border-foreground/10 pt-4
+            mt-auto flex flex-wrap items-center gap-2 border-t
+            border-foreground/10 pt-4
           "
         >
           {homepage && (
@@ -266,6 +275,11 @@ export function MoreDetailsAside({
               {link.label}
             </a>
           ))}
+          {scores && (
+            <div className="ml-auto">
+              <RatingsRow scores={scores} loading={false} compact />
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -1,7 +1,7 @@
 import { getRouter } from "@storybook/nextjs-vite/navigation.mock";
 import { HttpResponse } from "msw/http";
 import { startTransition, useEffect, useState } from "react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, screen, spyOn, waitFor, within } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { GET_MEDIA_ITEM_ACTIONS } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/_queries/get-media-item-actions.query.ts";
@@ -13,6 +13,7 @@ import { RESUME_ITEM } from "#app/(protected)/details/media/[type]/[id]/_compone
 import { RETRY_ITEM } from "#app/(protected)/details/media/[type]/[id]/_components/item-action-toolbar/actions/retry-item/_mutations/retry-item.mutation.ts";
 import { GET_MEDIA_ITEM } from "#app/(protected)/details/media/[type]/[id]/_queries/get-media-item.query.ts";
 import {
+  foreignMovie,
   movieCast,
   movieRecommendations,
   movieSource,
@@ -39,8 +40,13 @@ import {
 } from "#mocks/handlers/media-details.handler.ts";
 import { createMediaItemStatesHandler } from "#mocks/handlers/media-item-states.handler.ts";
 import { createPackSourceHandler } from "#mocks/handlers/pack-source.handler.ts";
+import { mockSeason } from "#mocks/handlers/season.handler.ts";
 
 import { BLACKLIST_ACTIVE_STREAM } from "./_components/item-action-toolbar/actions/blacklist-active-stream/_mutations/blacklist-active-stream.mutation";
+import {
+  createSeasonInLibrary,
+  season as firstSeason,
+} from "./_components/item-seasons/season.fixtures.ts";
 
 import type { query, resetClient } from "#lib/graphql/__mocks__/client.ts";
 import type { MediaDetailsData } from "#mocks/handlers/media-details.handler.ts";
@@ -162,8 +168,28 @@ const meta = preview.meta({
 });
 
 // More Details is on the page twice, beside the overview and below the cast, and one is always hidden
-const visible = (elements: HTMLElement[]) =>
+const visible = <T extends Element>(elements: T[]) =>
   elements.filter((element) => element.checkVisibility());
+
+/** Shows a story on a screen wide enough for More Details to sit beside the overview */
+const wideScreen = {
+  globals: {
+    viewport: {
+      value: "wide",
+    },
+  },
+  parameters: {
+    viewport: {
+      options: {
+        wide: {
+          name: "Wide screen",
+          styles: { width: "2560px", height: "1440px" },
+          type: "desktop",
+        },
+      },
+    },
+  },
+} as const;
 
 //#region Movie stories
 //#region Unrequested movie
@@ -262,6 +288,88 @@ UnrequestedMovie.test(
     await expect(
       await canvas.findByRole("link", { name: /it collection/iu }),
     ).toHaveAttribute("href", "/details/collection/477208");
+  },
+);
+//#endregion
+
+//#region Foreign movie
+/** What shows of the overview's line of details, like its year and runtime */
+const shownDetails = (canvas: StoryContext["canvas"]) =>
+  visible([...(canvas.getByText("2021").parentElement?.children ?? [])]).map(
+    ({ textContent }) => textContent.replace("•", ""),
+  );
+
+export const ForeignMovie = UnrequestedMovie.extend({
+  args: {
+    data: foreignMovie,
+  },
+});
+
+ForeignMovie.test(
+  "Shows what the movie is called where it's from on the asterisk after its title",
+  async ({ canvas, userEvent }) => {
+    const title = await canvas.findByRole("heading", { name: "The Medium" });
+    const asterisk = canvas.getByRole("button", { name: "Original title" });
+
+    await expect(asterisk.getBoundingClientRect().left).toBeCloseTo(
+      title.getBoundingClientRect().right,
+      0,
+    );
+
+    await userEvent.hover(asterisk);
+
+    await expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Rang Zong (ร่างทรง)",
+    );
+  },
+);
+
+ForeignMovie.test(
+  "Shows its language and ratings in the overview while More Details is below the cast",
+  async ({ canvas }) => {
+    await canvas.findByRole("heading", { name: "Cast" });
+
+    await expect(shownDetails(canvas)).toStrictEqual([
+      "2021",
+      "131 minutes",
+      "TH",
+      "R",
+      "Released",
+    ]);
+    await expect(
+      visible(
+        canvas.getAllByRole("link", {
+          name: "Rotten Tomatoes critics logo 85%",
+        }),
+      ),
+    ).toHaveLength(1);
+  },
+);
+
+export const ForeignMovieOnWideScreen = ForeignMovie.extend(wideScreen);
+
+ForeignMovieOnWideScreen.test(
+  "Leaves its language and ratings to More Details when that's beside the overview",
+  async ({ canvas }) => {
+    await canvas.findByRole("heading", { name: "Cast" });
+
+    await expect(shownDetails(canvas)).toStrictEqual([
+      "2021",
+      "131 minutes",
+      "R",
+      "Released",
+    ]);
+
+    const heading = canvas.getByRole("heading", { name: "More Details" });
+    const moreDetails = heading.closest("section");
+    const [language, ...languages] = visible(canvas.getAllByText("Language"));
+    const [critics, ...ratings] = visible(
+      canvas.getAllByRole("link", { name: "Rotten Tomatoes critics logo 85%" }),
+    );
+
+    await expect(language?.nextElementSibling).toHaveTextContent("TH");
+    await expect(moreDetails).toContainElement(critics ?? null);
+    await expect([...languages, ...ratings]).toHaveLength(0);
   },
 );
 //#endregion
@@ -530,24 +638,7 @@ CompletedMovie.test(
 //#endregion
 
 //#region Completed movie on a wide screen
-export const CompletedMovieOnWideScreen = CompletedMovie.extend({
-  globals: {
-    viewport: {
-      value: "wide",
-    },
-  },
-  parameters: {
-    viewport: {
-      options: {
-        wide: {
-          name: "Wide screen",
-          styles: { width: "2560px", height: "1440px" },
-          type: "desktop",
-        },
-      },
-    },
-  },
-});
+export const CompletedMovieOnWideScreen = CompletedMovie.extend(wideScreen);
 
 CompletedMovieOnWideScreen.test(
   "Shows More Details beside the overview, above the cast",
@@ -750,7 +841,7 @@ UnrequestedShow.test(
 );
 
 UnrequestedShow.test(
-  "Links each season to its season page",
+  "Links each season to the address with it open",
   async ({ canvas }) => {
     await expect(
       await canvas.findByRole("link", { name: /season 2/iu }),
@@ -917,6 +1008,112 @@ CompletedShow.test(
         canvas.queryByRole("status", { name: /completed/iu }),
       ).not.toBeInTheDocument();
     });
+  },
+);
+//#endregion
+
+//#region Completed show with a season open
+/** What the page asks for when either of the show's seasons opens */
+function mockCompletedSeasons() {
+  const mediaItem = createSeasonInLibrary(
+    "completed",
+    Array.from({ length: 9 }, () => "completed"),
+  );
+
+  return [
+    ...mockSeason(firstSeason, { mediaItem }).handlers,
+    ...mockSeason(
+      { ...firstSeason, id: "2033977", number: 2, title: "Season 2" },
+      { mediaItem: { ...mediaItem, id: crypto.randomUUID(), number: 2 } },
+    ).handlers,
+  ];
+}
+
+export const ShowWithOpenSeason = CompletedShow.extend({
+  parameters: {
+    nextjs: {
+      navigation: {
+        pathname: "/details/media/show/completed-show/seasons/1/episodes/2",
+      },
+    },
+  },
+  beforeEach({ msw }) {
+    // The address belongs to the page the tests run in
+    spyOn(globalThis.history, "replaceState").mockReturnValue(undefined);
+
+    msw.use(...mockCompletedSeasons());
+  },
+});
+
+/** Where on the screen the heading of one of the page's sections is */
+const topOf = (canvas: StoryContext["canvas"], heading: string) =>
+  canvas
+    .getByRole("heading", { level: 2, name: heading })
+    .getBoundingClientRect().top;
+
+ShowWithOpenSeason.test(
+  "Shows the season between the show's posters and its cast",
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("link", {
+        name: /some mysteries/iu,
+        expanded: true,
+      }),
+    ).toBeVisible();
+    await expect(topOf(canvas, "Season 1")).toBeGreaterThan(
+      topOf(canvas, "Seasons"),
+    );
+    await expect(topOf(canvas, "Cast")).toBeGreaterThan(
+      topOf(canvas, "Season 1"),
+    );
+  },
+);
+
+ShowWithOpenSeason.test(
+  "Scrolls to the episode that a link opened",
+  async ({ canvas }) => {
+    const episode = await canvas.findByRole("link", {
+      name: /some mysteries/iu,
+      expanded: true,
+    });
+
+    await waitFor(async () => {
+      const row = episode.closest("li")?.getBoundingClientRect();
+
+      expect.assert(row);
+
+      await expect(row.top).toBeGreaterThanOrEqual(0);
+      await expect(row.bottom).toBeLessThanOrEqual(globalThis.innerHeight);
+    });
+  },
+);
+
+export const CompletedShowOnWideScreen = CompletedShow.extend({
+  ...wideScreen,
+  beforeEach({ msw }) {
+    spyOn(globalThis.history, "replaceState").mockReturnValue(undefined);
+
+    msw.use(...mockCompletedSeasons());
+  },
+});
+
+CompletedShowOnWideScreen.test(
+  "Scrolls the show's seasons to the top of the screen as one opens, and stays there for the next",
+  async ({ canvas, userEvent }) => {
+    const poster = await canvas.findByRole("link", { name: /season 1/iu });
+
+    await userEvent.click(poster);
+    await canvas.findByRole("link", { name: /some mysteries/iu });
+
+    // With as much room above it as the page has around it
+    await waitFor(async () => {
+      await expect(topOf(canvas, "Seasons")).toBeCloseTo(32, 0);
+    });
+
+    await userEvent.click(canvas.getByRole("link", { name: /season 2/iu }));
+    await canvas.findByRole("heading", { level: 2, name: "Season 2" });
+
+    await expect(topOf(canvas, "Seasons")).toBeCloseTo(32, 0);
   },
 );
 //#endregion

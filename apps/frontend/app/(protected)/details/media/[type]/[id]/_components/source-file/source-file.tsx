@@ -30,6 +30,9 @@ export interface SourceFileProps {
  * The file riven pulled for an item: its name and size, tags for the release
  * it came from, and the debrid service it came through. For a show or season
  * riven grabbed in one release (a pack), the release and its files instead.
+ *
+ * Its parts are named with `data-part`, for an episode's to travel to their
+ * places as it opens.
  */
 export function SourceFile({
   label = "Source file",
@@ -57,6 +60,7 @@ export function SourceFile({
     <div className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-4">
         <span
+          data-part="label"
           className={cn(
             "text-muted-foreground",
             inSection && "text-xs font-semibold tracking-wider uppercase",
@@ -65,16 +69,22 @@ export function SourceFile({
           {label}
         </span>
         {!inSection && (
-          <span className="text-foreground tabular-nums">{fileSize}</span>
+          <span data-part="size" className="text-foreground tabular-nums">
+            {fileSize}
+          </span>
         )}
       </div>
-      <p className="font-mono text-xs/relaxed break-all text-foreground">
+      <p
+        data-part="path"
+        className="font-mono text-xs/relaxed break-all text-foreground"
+      >
         {filename}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
-        {tags.map((tag) => (
+        {tags.map((tag, index) => (
           <span
             key={tag}
+            data-part={`tag-${index.toString()}`}
             className="
               rounded-xs border border-white/10 bg-white/5 px-2 py-1 text-xs
               text-muted-foreground
@@ -85,6 +95,7 @@ export function SourceFile({
         ))}
         {meta.length > 0 && (
           <span
+            data-part="meta"
             className={cn(
               "text-xs text-muted-foreground",
               inSection ? "ml-1.5" : "ml-auto",

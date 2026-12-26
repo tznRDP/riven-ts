@@ -4,6 +4,8 @@ import { expect, it } from "vitest";
 import {
   airDateRows,
   formatEpisodeCode,
+  knownAmount,
+  languageCode,
   shownReleaseDates,
 } from "./more-details.ts";
 
@@ -85,7 +87,7 @@ it("gives a show's first air date and its next episode while it's airing", () =>
     { label: "First aired", date: firstAired },
     {
       label: "Next episode",
-      episode: "S02E04",
+      episode: { seasonNumber: 2, episodeNumber: 4 },
       date: "2026-12-21T00:00:00.000Z",
     },
   ]);
@@ -131,7 +133,7 @@ it("says when a show premieres before it has aired", () => {
     { label: "Premieres", date: "2027-03-01T00:00:00.000Z" },
     {
       label: "Next episode",
-      episode: "S01E01",
+      episode: { seasonNumber: 1, episodeNumber: 1 },
       date: "2027-03-01T00:00:00.000Z",
     },
   ]);
@@ -141,4 +143,27 @@ it("has no air dates for a show TMDB has none for", () => {
   expect(
     airDateRows({ firstAired: null, lastAired: null, nextEpisode: null }, now),
   ).toStrictEqual([]);
+});
+
+it.each([0, -1, null, undefined])(
+  "has no amount to show when TMDB gives %s",
+  (amount) => {
+    expect(knownAmount(amount)).toBeNull();
+  },
+);
+
+it("shows an amount TMDB knows", () => {
+  expect(knownAmount(150_000_000)).toBe(150_000_000);
+});
+
+it.each([
+  ["en", "EN"],
+  ["th", "TH"],
+  // TMDB's own code for Cantonese
+  ["cn", "ZH"],
+  // TMDB's code for a movie nothing is said in
+  ["xx", null],
+  [null, null],
+])("shows %s as the language code %s", (code, shown) => {
+  expect(languageCode(code)).toBe(shown);
 });

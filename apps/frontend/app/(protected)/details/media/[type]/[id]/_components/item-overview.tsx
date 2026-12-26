@@ -1,53 +1,47 @@
 import { cn } from "cn";
 import { startCase } from "es-toolkit";
-import React from "react";
 
 import { fly } from "#components/_animations/fly.ts";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { ItemStateBadge } from "#components/item-state-badge/item-state-badge.tsx";
+import { knownScores } from "#components/media/ratings-row/known-scores.ts";
 import { RatingsRow } from "#components/media/ratings-row/ratings-row.tsx";
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 
 import { ItemActionToolbar } from "./item-action-toolbar/item-action-toolbar";
+import { languageCode } from "./more-details.ts";
+import { OriginalTitle } from "./original-title.tsx";
 
 import type {
   IndexerData,
   MediaItem,
 } from "#app/_types/__generated__/graphql.ts";
+import type { OriginalTitleProps } from "./original-title.tsx";
 import type { ReactNode } from "react";
 
 interface ItemOverviewProps {
-  data: Omit<IndexerData, "mediaItem"> & {
-    mediaItem?: Pick<MediaItem, "id" | "isRequested" | "state"> | null;
-  };
+  data: Omit<IndexerData, "mediaItem"> &
+    Pick<OriginalTitleProps, "originalTitle" | "romanisedOriginalTitle"> & {
+      mediaItem?: Pick<MediaItem, "id" | "isRequested" | "state"> | null;
+    };
   /**
    * Shown to the right of the overview when the page has room for it (`details-wide`), and hidden otherwise.
+   * It has the item's language and ratings, so the overview leaves those out beside it.
    */
   aside?: ReactNode;
 }
 
 export function ItemOverview({ data, aside }: ItemOverviewProps) {
   const hasAside = Boolean(aside);
-
-  // Only the scores the item has, IMDb first
-  const scores = new Map(
-    (
-      [
-        ["IMDb", data.ratings?.imdb],
-        ["TMDb", data.ratings?.tmdb],
-      ] as const
-    ).flatMap(([source, rating]) =>
-      rating ? [[source, rating] as const] : [],
-    ),
-  );
+  const scores = knownScores(data.ratings);
 
   const details = [
-    data.year,
-    data.runtime,
-    data.language?.toUpperCase(),
-    data.certification,
-    startCase(data.status),
-  ].filter(Boolean);
+    { detail: data.year },
+    { detail: data.runtime },
+    { detail: languageCode(data.language), isInAside: hasAside },
+    { detail: data.certification },
+    { detail: startCase(data.status) },
+  ].filter(({ detail }) => Boolean(detail));
 
   return (
     <div
@@ -85,15 +79,23 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
             fly,
           )}
         >
-          <h1
+          <div
             className="
               text-3xl font-black tracking-tight text-foreground drop-shadow-md
               sm:text-4xl
               lg:text-5xl
             "
           >
-            {data.title}
-          </h1>
+            <h1 className="inline">{data.title}</h1>
+            {/* The word joiner keeps the asterisk on the line of the title's last word */}
+            {"\u2060"}
+            <OriginalTitle
+              title={data.title}
+              language={data.language}
+              originalTitle={data.originalTitle}
+              romanisedOriginalTitle={data.romanisedOriginalTitle}
+            />
+          </div>
           {data.mediaItem && (
             <ItemStateBadge
               className="inline-block h-8 px-3 py-1.5 text-sm font-medium"
@@ -112,17 +114,27 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
         <div
           className={cn(
             `
-              flex items-center gap-x-2.5 text-sm text-muted-foreground
-              delay-200 animation-duration-400
+              flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm
+              text-muted-foreground delay-200 animation-duration-400
+              sm:gap-x-2.5
             `,
             fly,
           )}
         >
-          {details.map((detail, i) => (
-            <React.Fragment key={detail}>
-              <span>{detail}</span>
+          {details.map(({ detail, isInAside }, i) => (
+            <span
+              key={detail}
+              className={cn(
+                `
+                  flex items-center gap-x-1.5 whitespace-nowrap
+                  sm:gap-x-2.5
+                `,
+                isInAside && "details-wide:hidden",
+              )}
+            >
+              {detail}
               {i < details.length - 1 && <span className="text-border">•</span>}
-            </React.Fragment>
+            </span>
           ))}
         </div>
         {data.genres.length > 0 && (
@@ -148,7 +160,11 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
             ))}
           </div>
         )}
-        <RatingsRow scores={scores.size > 0 ? scores : null} loading={false} />
+        {scores && (
+          <div className={cn(hasAside && "details-wide:hidden")}>
+            <RatingsRow scores={scores} loading={false} />
+          </div>
+        )}
         <p
           className={cn(
             `

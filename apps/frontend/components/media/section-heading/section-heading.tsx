@@ -1,9 +1,14 @@
-export interface SectionHeadingProps {
+import type { PropsWithChildren } from "react";
+
+export interface SectionHeadingProps extends PropsWithChildren {
   title: string;
 }
 
-/** Accent-barred heading for sections of the media details page. */
-export function SectionHeading({ title }: SectionHeadingProps) {
+/**
+ * Accent-barred heading for sections of the media details page, with room
+ * beside it for something like a badge.
+ */
+export function SectionHeading({ title, children }: SectionHeadingProps) {
   return (
     <div className="mb-4 flex items-center gap-3">
       <div
@@ -19,6 +24,7 @@ export function SectionHeading({ title }: SectionHeadingProps) {
       >
         {title}
       </h2>
+      {children}
     </div>
   );
 }

@@ -1,14 +1,22 @@
-import { expect } from "storybook/test";
+import { HttpResponse } from "msw/http";
+import { expect, spyOn } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
+import { knownScores } from "#components/media/ratings-row/known-scores.ts";
+import { api } from "#mocks/graphql.ts";
 
 import {
   unrequestedMovie,
   unrequestedShow,
 } from "../media-details.fixtures.ts";
 import { CollectionBanner } from "./collection-banner/collection-banner.tsx";
+import { GET_ITEM_SEASONS } from "./item-seasons/_queries/get-item-seasons.query.ts";
 import { MoreDetailsAside } from "./more-details-aside.tsx";
-import { isShownRelease, shownReleaseDates } from "./more-details.ts";
+import {
+  isShownRelease,
+  languageCode,
+  shownReleaseDates,
+} from "./more-details.ts";
 
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / MoreDetailsAside",
@@ -29,7 +37,8 @@ export const Movie = meta.story({
     budget: unrequestedMovie.budget ?? null,
     revenue: unrequestedMovie.revenue ?? null,
     originCountry: unrequestedMovie.originCountry ?? [],
-    spokenLanguages: unrequestedMovie.spokenLanguages ?? [],
+    language: languageCode(unrequestedMovie.language),
+    scores: knownScores(unrequestedMovie.ratings),
     productionCompanies: unrequestedMovie.productionCompanies ?? [],
     homepage: unrequestedMovie.homepage ?? null,
     imdbId: unrequestedMovie.imdbId ?? null,
@@ -63,6 +72,40 @@ Movie.test(
 );
 
 Movie.test(
+  "Shows what it's rated at the end of the links",
+  async ({ canvas }) => {
+    const parentalGuide = canvas
+      .getByRole("link", { name: "Parental Guide" })
+      .getBoundingClientRect();
+    const critics = canvas.getByRole("link", {
+      name: "Rotten Tomatoes critics logo 85%",
+    });
+    const audience = canvas.getByRole("link", {
+      name: "Rotten Tomatoes audience logo 84%",
+    });
+    const { left, right, top, bottom } = critics.getBoundingClientRect();
+
+    await expect(critics).toHaveAttribute(
+      "href",
+      "https://www.rottentomatoes.com/m/it_2017",
+    );
+    await expect(left).toBeGreaterThan(parentalGuide.right);
+    await expect(audience.getBoundingClientRect().left).toBeGreaterThan(right);
+    await expect(top).toBeGreaterThanOrEqual(parentalGuide.top);
+    await expect(bottom).toBeLessThanOrEqual(parentalGuide.bottom);
+  },
+);
+
+Movie.test("Shows its language beside where it's from", async ({ canvas }) => {
+  await expect(canvas.getByText("Origin").nextElementSibling).toHaveTextContent(
+    "US",
+  );
+  await expect(
+    canvas.getByText("Language").nextElementSibling,
+  ).toHaveTextContent("EN");
+});
+
+Movie.test(
   "Links to the movie's website and its parental guide",
   async ({ args, canvas }) => {
     expect.assert(args.homepage);
@@ -78,6 +121,20 @@ Movie.test(
       "href",
       `https://www.imdb.com/title/${args.imdbId}/parentalguide/`,
     );
+  },
+);
+
+// TMDB gives 0 for a revenue it doesn't know
+export const UnknownRevenue = Movie.extend({
+  args: { revenue: 0 },
+});
+
+UnknownRevenue.test(
+  "Leaves the revenue out, with no stray 0 in its place",
+  async ({ canvas }) => {
+    await expect(canvas.getByText("Budget")).toBeVisible();
+    await expect(canvas.queryByText("Revenue")).not.toBeInTheDocument();
+    await expect(canvas.queryByText("0")).not.toBeInTheDocument();
   },
 );
 
@@ -112,7 +169,8 @@ export const Show = meta.story({
     budget: null,
     revenue: null,
     originCountry: unrequestedShow.originCountry ?? [],
-    spokenLanguages: unrequestedShow.spokenLanguages ?? [],
+    language: languageCode(unrequestedShow.language),
+    scores: knownScores(unrequestedShow.ratings),
     productionCompanies: unrequestedShow.productionCompanies ?? [],
     homepage: unrequestedShow.homepage ?? null,
     imdbId: unrequestedShow.imdbId ?? null,
@@ -218,6 +276,62 @@ ShowStillAiring.test(
   },
 );
 
+// As on the show's page, which has its seasons: TVDB's, with this one in two parts
+export const ShowWithItsSeasons = ShowStillAiring.extend({
+  args: { showId: "371028" },
+  beforeEach({ msw }) {
+    msw.use(
+      api.query(GET_ITEM_SEASONS, ({ variables: { id } }) =>
+        HttpResponse.json({
+          data: {
+            tmdbItem: {
+              __typename: "TmdbIndexerData",
+              id,
+              type: "show",
+              seasons: [
+                {
+                  __typename: "IndexerSeason",
+                  id: "season-4",
+                  number: 4,
+                  posterUrl: null,
+                  episodes: [
+                    {
+                      __typename: "IndexerEpisode",
+                      id: "season-4-episode-1",
+                      number: 1,
+                      airDate: "2026-12-21T00:00:00.000Z",
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        }),
+      ),
+    );
+  },
+});
+
+ShowWithItsSeasons.test(
+  "Opens the next episode on the page, by its number there",
+  async ({ canvas, userEvent }) => {
+    const address = "/details/media/show/371028/seasons/4/episodes/1";
+    const replaceState = spyOn(
+      globalThis.history,
+      "replaceState",
+    ).mockReturnValue();
+    const link = await canvas.findByRole("link", {
+      name: "S04E01 · 21 Dec 2026",
+    });
+
+    await expect(link).toHaveAttribute("href", address);
+
+    await userEvent.click(link);
+
+    await expect(replaceState).toHaveBeenCalledWith(null, "", address);
+  },
+);
+
 // A movie TMDB only lists a limited release for, like Above & Below
 export const MovieWithOnlyALimitedRelease = Movie.extend({
   args: {
@@ -238,7 +352,8 @@ MovieWithOnlyALimitedRelease.test(
 export const CompaniesOnly = Show.extend({
   args: {
     originCountry: [],
-    spokenLanguages: [],
+    language: null,
+    scores: null,
     homepage: null,
     imdbId: null,
     showStatus: null,

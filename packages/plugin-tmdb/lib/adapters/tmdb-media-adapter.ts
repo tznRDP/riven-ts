@@ -1,5 +1,6 @@
 import type { TmdbAPI, TmdbMediaType } from "../datasource/tmdb.datasource.ts";
 import type { TmdbIndexerData } from "../schema/types/tmdb-indexer-data.type.ts";
+import type { TmdbAlternativeTitle } from "../utilities/select-romanised-title.ts";
 import type { CastMember } from "@repo/util-plugin-sdk/dto/types/cast-member.type";
 
 /**
@@ -19,6 +20,11 @@ export interface TmdbMediaAdapter {
   ) => Promise<string | null>;
 
   getImdbId: (api: TmdbAPI, item: TmdbIndexerData) => Promise<string | null>;
+
+  getAlternativeTitles: (
+    api: TmdbAPI,
+    item: TmdbIndexerData,
+  ) => Promise<TmdbAlternativeTitle[]>;
 
   getRecommendations: (
     api: TmdbAPI,

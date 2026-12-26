@@ -6,7 +6,10 @@ import { Arg, FieldResolver, Resolver, Root, Authorized } from "type-graphql";
 
 import { TmdbAPI } from "../datasource/tmdb.datasource.ts";
 import { pluginConfig } from "../tmdb-plugin.config.ts";
-import { getEpisodeCast } from "../utilities/get-indexer-cast.ts";
+import {
+  getEpisodeCast,
+  getEpisodeGuestStars,
+} from "../utilities/get-indexer-cast.ts";
 
 @Authorized()
 @Resolver(() => IndexerEpisode)
@@ -21,5 +24,17 @@ export class TmdbIndexerEpisodeResolver {
     @Arg("language", () => String, { defaultValue: "en-US" }) language: string,
   ): Promise<CastMember[] | null> {
     return getEpisodeCast(api, episode, language);
+  }
+
+  @FieldResolver(() => [CastMember], {
+    nullable: true,
+    description: "The guest stars of the episode, without its main cast.",
+  })
+  public guestStars(
+    @Root() episode: IndexerEpisode,
+    @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
+    @Arg("language", () => String, { defaultValue: "en-US" }) language: string,
+  ): Promise<CastMember[] | null> {
+    return getEpisodeGuestStars(api, episode, language);
   }
 }

@@ -1,19 +1,19 @@
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
+import { AirDate } from "./air-date/air-date.tsx";
 import {
   airDateRows,
   findDuplicateCompanyNames,
   formatCalendarDate,
+  knownAmount,
   noneListed,
   releaseTypes,
+  wholeAmount,
 } from "./more-details.ts";
 import { PeopleLinks } from "./people-links.tsx";
 
-import type {
-  SpokenLanguage,
-  ProductionCompany,
-} from "#app/_types/__generated__/graphql.ts";
+import type { ProductionCompany } from "#app/_types/__generated__/graphql.ts";
 import type { ShowAirDates, ShownReleaseDate } from "./more-details.ts";
 import type { ReactNode } from "react";
 
@@ -26,7 +26,8 @@ export interface MoreDetailsPanelProps {
   budget?: number | null;
   revenue?: number | null;
   originCountry: string[];
-  spokenLanguages: SpokenLanguage[] | null;
+  /** The code of the language it was made in, like `EN`. */
+  language?: string | null;
   productionCompanies: ProductionCompany[] | null;
   homepage?: string | null;
   imdbId?: string | null;
@@ -35,6 +36,8 @@ export interface MoreDetailsPanelProps {
   source?: ReactNode;
   /** A link to the collection the movie is part of, if it is in one. */
   collection?: ReactNode;
+  /** The TVDB ID of a show, for its next episode to open on its page. */
+  showId?: string | undefined;
   /** TMDB's status for a show, like Returning Series or Canceled. */
   showStatus?: string | null;
   /** When a show aired. Movies have no air dates. */
@@ -71,13 +74,14 @@ export function MoreDetailsPanel({
   budget,
   revenue,
   originCountry,
-  spokenLanguages,
+  language,
   productionCompanies,
   homepage,
   imdbId,
   externalLinks,
   source,
   collection,
+  showId,
   showStatus,
   airDates,
   networks = noneListed,
@@ -86,6 +90,8 @@ export function MoreDetailsPanel({
 }: MoreDetailsPanelProps) {
   const duplicateCompanyNames = findDuplicateCompanyNames(productionCompanies);
   const airRows = airDates ? airDateRows(airDates) : [];
+  const shownBudget = knownAmount(budget);
+  const shownRevenue = knownAmount(revenue);
 
   return (
     <div className="min-w-0 flex-1">
@@ -132,11 +138,7 @@ export function MoreDetailsPanel({
                 <li key={label} className="flex items-center gap-2">
                   <span className="text-muted-foreground">{label}</span>
                   <span className="text-foreground">
-                    {episode}
-                    {episode && date && " · "}
-                    {date && (
-                      <time dateTime={date}>{formatCalendarDate(date)}</time>
-                    )}
+                    <AirDate showId={showId} episode={episode} date={date} />
                   </span>
                 </li>
               ))}
@@ -160,9 +162,9 @@ export function MoreDetailsPanel({
             )}
           </div>
         )}
-        {Boolean(budget ?? revenue) && (
+        {(shownBudget !== null || shownRevenue !== null) && (
           <div className="flex flex-wrap gap-12">
-            {budget && (
+            {shownBudget !== null && (
               <div className="flex min-w-30 flex-col gap-1">
                 <span
                   className="
@@ -173,11 +175,11 @@ export function MoreDetailsPanel({
                   Budget
                 </span>
                 <span className="font-mono text-foreground">
-                  {formatCurrency(budget, "USD")}
+                  {formatCurrency(shownBudget, "USD", wholeAmount)}
                 </span>
               </div>
             )}
-            {revenue && (
+            {shownRevenue !== null && (
               <div className="flex min-w-30 flex-col gap-1">
                 <span
                   className="
@@ -188,14 +190,13 @@ export function MoreDetailsPanel({
                   Revenue
                 </span>
                 <span className="font-mono text-foreground">
-                  {formatCurrency(revenue, "USD")}
+                  {formatCurrency(shownRevenue, "USD", wholeAmount)}
                 </span>
               </div>
             )}
           </div>
         )}
-        {(originCountry.length > 0 ||
-          (spokenLanguages && spokenLanguages.length > 0)) && (
+        {(originCountry.length > 0 || Boolean(language)) && (
           <div className="flex flex-wrap gap-12">
             {originCountry.length > 0 && (
               <div className="flex min-w-30 flex-col gap-1">
@@ -212,23 +213,7 @@ export function MoreDetailsPanel({
                 </span>
               </div>
             )}
-            {spokenLanguages && spokenLanguages.length > 0 && (
-              <div className="flex min-w-30 flex-col gap-1">
-                <span
-                  className="
-                    text-xs font-semibold tracking-wider text-muted-foreground
-                    uppercase
-                  "
-                >
-                  Languages
-                </span>
-                <span className="text-foreground">
-                  {spokenLanguages
-                    .map(({ englishName }) => englishName)
-                    .join(", ")}
-                </span>
-              </div>
-            )}
+            {language && <Fact label="Language">{language}</Fact>}
           </div>
         )}
         {productionCompanies && productionCompanies.length > 0 && (

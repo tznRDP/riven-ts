@@ -29,6 +29,8 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
         url
       }
       title
+      originalTitle
+      romanisedOriginalTitle
       posterUrl
       overview
       genres {
@@ -52,12 +54,12 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
       imdbId
       isRequestable
       ratings {
-        imdb {
+        rottenTomatoes {
           logo
           score
           url
         }
-        tmdb {
+        rottenTomatoesAudience {
           logo
           score
           url
