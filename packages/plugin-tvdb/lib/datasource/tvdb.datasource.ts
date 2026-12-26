@@ -103,19 +103,25 @@ export class TvdbAPI extends BaseDataSource<TvdbSettings> {
    * Retrieve all seasons in official order by querying the
    * series and filtering out non-officially ordered seasons.
    *
+   * Each season has its episodes, or none if they can't be retrieved:
+   * a series can be announced with seasons that don't have any yet.
+   *
    * @see {@link https://thetvdb.github.io/v4-api/#/Series/getSeriesExtended}
    *
    * @param id The TVDB id of the series to retrieve seasons for
    */
   public async getAllSeasonsInOfficialOrder(id: string) {
-    const seasonRecords = await this.#getOfficialSeasonRecords(id);
+    const [seasonRecords, episodes] = await Promise.all([
+      this.#getOfficialSeasonRecords(id),
+      this.getAllEpisodesInOfficialOrder(id).catch(() => []),
+    ]);
 
     if (seasonRecords.size === 0) {
       return null;
     }
 
     return [...seasonRecords.values()].map((record) =>
-      this.#toIndexerSeason(id, record),
+      this.#toIndexerSeason(id, record, episodes),
     );
   }
 
@@ -138,46 +144,14 @@ export class TvdbAPI extends BaseDataSource<TvdbSettings> {
       return null;
     }
 
-    const season = this.#toIndexerSeason(id, seasonRecord);
-
-    const [allEpisodes, overview] = await Promise.all([
+    const [episodes, overview] = await Promise.all([
       this.getAllEpisodesInOfficialOrder(id, language),
       this.#getSeasonOverview(seasonRecord, language),
     ]);
 
+    const season = this.#toIndexerSeason(id, seasonRecord, episodes);
+
     season.overview = overview;
-
-    const episodes: IndexerEpisode[] = [];
-
-    for (const episode of allEpisodes) {
-      if (
-        episode.seasonNumber !== seasonNumber ||
-        typeof episode.number !== "number" ||
-        typeof episode.id !== "number"
-      ) {
-        continue;
-      }
-
-      const airDate = episode.aired
-        ? DateTime.fromISO(episode.aired, { zone: "utc" })
-        : null;
-
-      episodes.push({
-        id: episode.id.toString(),
-        rootId: id,
-        number: episode.number,
-        seasonNumber,
-        title: episode.name ?? `Episode ${episode.number.toString()}`,
-        overview: episode.overview ?? null,
-        airDate: airDate?.isValid ? airDate.toJSDate() : null,
-        runtime: episode.runtime ?? null,
-        posterUrl: episode.image
-          ? new URL(episode.image, "https://artworks.thetvdb.com").toString()
-          : null,
-      });
-    }
-
-    season.episodes = episodes.toSorted((a, b) => a.number - b.number);
 
     return season;
   }
@@ -292,18 +266,63 @@ export class TvdbAPI extends BaseDataSource<TvdbSettings> {
     return seasonRecords;
   }
 
+  /**
+   * @param episodes The episodes of all the series' seasons
+   */
   #toIndexerSeason(
     seriesId: string,
     season: OfficialSeasonRecord,
+    episodes: EpisodeBaseRecordSchema[],
   ): IndexerSeason {
     return {
-      episodes: [],
+      episodes: this.#toIndexerEpisodes(seriesId, season.number, episodes),
       id: season.id.toString(),
       number: season.number,
       rootId: seriesId,
       title: season.name ?? `Season ${season.number.toString()}`,
       posterUrl: season.image ?? null,
     };
+  }
+
+  /**
+   * Pick a season's episodes from those of the whole series, in order.
+   */
+  #toIndexerEpisodes(
+    seriesId: string,
+    seasonNumber: number,
+    allEpisodes: EpisodeBaseRecordSchema[],
+  ) {
+    const episodes: IndexerEpisode[] = [];
+
+    for (const episode of allEpisodes) {
+      if (
+        episode.seasonNumber !== seasonNumber ||
+        typeof episode.number !== "number" ||
+        typeof episode.id !== "number"
+      ) {
+        continue;
+      }
+
+      const airDate = episode.aired
+        ? DateTime.fromISO(episode.aired, { zone: "utc" })
+        : null;
+
+      episodes.push({
+        id: episode.id.toString(),
+        rootId: seriesId,
+        number: episode.number,
+        seasonNumber,
+        title: episode.name ?? `Episode ${episode.number.toString()}`,
+        overview: episode.overview ?? null,
+        airDate: airDate?.isValid ? airDate.toJSDate() : null,
+        runtime: episode.runtime ?? null,
+        posterUrl: episode.image
+          ? new URL(episode.image, "https://artworks.thetvdb.com").toString()
+          : null,
+      });
+    }
+
+    return episodes.toSorted((a, b) => a.number - b.number);
   }
 
   /**

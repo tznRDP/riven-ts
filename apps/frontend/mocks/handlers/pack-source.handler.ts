@@ -5,26 +5,26 @@ import { api } from "#mocks/graphql.ts";
 
 import type { GetPackSourceQuery } from "#app/(protected)/details/media/[type]/[id]/_components/source-file/_queries/get-pack-source.query.typegen.ts";
 
-type PackItem = Extract<
+type PackShow = Extract<
   GetPackSourceQuery["mediaItemById"],
-  { __typename: "Show" | "Season" }
+  { __typename: "Show" }
 >;
 
 /**
- * Answers the lookups of the release a show or season was grabbed in, and the
- * files its episodes got from it, with whichever of `items` was asked about.
+ * Answers the lookups of the release a show was grabbed in, and the files its
+ * episodes got from it, with whichever of `shows` was asked about.
  */
-export const createPackSourceHandler = (items: PackItem[]) =>
+export const createPackSourceHandler = (shows: PackShow[]) =>
   api.query(GET_PACK_SOURCE, ({ variables }) => {
-    const item = items.find(({ id }) => id === variables.id);
+    const show = shows.find(({ id }) => id === variables.id);
 
-    if (!item) {
+    if (!show) {
       return HttpResponse.json({
         errors: [{ message: `No media item with the ID ${variables.id}` }],
       });
     }
 
     return HttpResponse.json({
-      data: { mediaItemById: item } satisfies GetPackSourceQuery,
+      data: { mediaItemById: show } satisfies GetPackSourceQuery,
     });
   });

@@ -7,11 +7,8 @@ import type {
 import type { TypedDocumentNode } from "@apollo/client";
 
 /**
- * The release riven grabbed for a whole show or season (a pack), and the
- * files its episodes got. Riven only shows the release to admins.
- *
- * Episodes ask for their release just as an episode's own page does, so the
- * two can share the cache.
+ * The release riven grabbed for a whole show (a pack), and the files its
+ * episodes got. Riven only shows the release to admins.
  */
 export const GET_PACK_SOURCE: TypedDocumentNode<
   GetPackSourceQuery,
@@ -41,27 +38,6 @@ export const GET_PACK_SOURCE: TypedDocumentNode<
               }
               provider
             }
-          }
-        }
-      }
-      ... on Season {
-        id
-        activeStream {
-          infoHash
-          parsedData
-        }
-        episodes {
-          id
-          activeStream {
-            infoHash
-            parsedData
-          }
-          mediaEntries {
-            id
-            fileSize(units: byte, precision: 0) {
-              size
-            }
-            provider
           }
         }
       }
