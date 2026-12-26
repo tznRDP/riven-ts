@@ -4,11 +4,18 @@ import { cn } from "cn";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
 
-/** Dropdown for picking one value from a list of options. */
+/**
+ * Dropdown for picking one value from a list of options.
+ *
+ * In a form, Radix's own root adds a hidden `<select>` with the same value. When
+ * Next.js shows a page again, that sends its last change once more before its
+ * options are back, which empties the dropdown. The forms here read their
+ * values from React Hook Form, so they do without it.
+ */
 function Select({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+  return <SelectPrimitive.unstable_Provider data-slot="select" {...props} />;
 }
 
 function SelectGroup({
