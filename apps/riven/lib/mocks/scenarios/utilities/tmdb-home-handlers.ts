@@ -68,6 +68,11 @@ const page = <T>(results: T[]) => ({
   total_results: results.length,
 });
 
+const nowPlayingMovie = toMovieListItem(nowPlaying, {
+  poster: "/ulzhLuWrPK07P1YkdWQLZnQh1JL.jpg",
+  backdrop: "/i3OTGmLNOZIo4SRQLVfLjeWegB6.jpg",
+});
+
 const trendingMovies = {
   day: toMovieListItem(trendingMoviesToday, {
     poster: "/ulzhLuWrPK07P1YkdWQLZnQh1JL.jpg",
@@ -97,10 +102,7 @@ export const tmdbHomeHandlers = [
   http.get("https://api.themoviedb.org/3/movie/now_playing", () =>
     HttpResponse.json(
       page([
-        toMovieListItem(nowPlaying, {
-          poster: "/ulzhLuWrPK07P1YkdWQLZnQh1JL.jpg",
-          backdrop: "/i3OTGmLNOZIo4SRQLVfLjeWegB6.jpg",
-        }),
+        nowPlayingMovie,
         // The now playing carousel's autoplay throws with a single slide
         toMovieListItem(
           {
@@ -127,9 +129,10 @@ export const tmdbHomeHandlers = [
         ? HttpResponse.json(page([trendingShowsByTimeWindow[timeWindow]]))
         : undefined,
   ),
-  // The popular and upcoming rows, and the genres' pictures
+  // The popular and upcoming rows, and the genres' pictures. The movie isn't a
+  // trending one, for the tests to find those in their own row alone
   http.get("https://api.themoviedb.org/3/discover/movie", () =>
-    HttpResponse.json(page([trendingMovies.week])),
+    HttpResponse.json(page([nowPlayingMovie])),
   ),
   http.get("https://api.themoviedb.org/3/discover/tv", () =>
     HttpResponse.json(page([trendingShowsByTimeWindow.week])),
