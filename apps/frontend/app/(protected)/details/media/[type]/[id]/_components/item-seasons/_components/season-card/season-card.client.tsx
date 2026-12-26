@@ -13,21 +13,21 @@ interface LiveSeasonCardProps extends Omit<SeasonCardProps, "season"> {
   /**
    * The Riven ID of the season's media item (**not** its external TMDB/TVDB ID).
    */
-  id: string;
+  mediaItemId: string;
   initialSeason: SeasonState;
 }
 
 /**
  * Season card that starts from the server-rendered season, then follows the
- * season's state and completed episode count over a GraphQL subscription.
+ * season's state over a GraphQL subscription.
  */
 export function LiveSeasonCard({
-  id,
+  mediaItemId,
   initialSeason,
   ...props
 }: LiveSeasonCardProps) {
   const { data } = useSubscription(ON_SEASON_UPDATED, {
-    variables: { id },
+    variables: { id: mediaItemId },
   });
 
   return (
@@ -37,9 +37,6 @@ export function LiveSeasonCard({
         season={{
           isRequested: initialSeason.isRequested,
           state: data?.seasonUpdated.state ?? initialSeason.state,
-          completedEpisodeCount:
-            data?.seasonUpdated.completedEpisodeCount ??
-            initialSeason.completedEpisodeCount,
         }}
       />
     </LiveContentProvider>

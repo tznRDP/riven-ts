@@ -135,6 +135,9 @@ export const journeyFixtures = {
       title: "The Boy Savior",
       airDate: "2021-11-20",
       cast: [{ tmdbId: 1_500_102, name: "Hailee Steinfeld", character: "Vi" }],
+      guestStars: [
+        { tmdbId: 1_500_103, name: "Miles Brown", character: "Young Ekko" },
+      ],
     },
   },
   /** The movie a user requests, which Riven scrapes, downloads and completes */

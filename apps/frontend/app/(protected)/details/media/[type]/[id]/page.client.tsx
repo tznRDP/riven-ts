@@ -21,7 +21,9 @@ export function MediaDetailsPage({ data }: MediaDetailsPageProps) {
     <SingleMediaItem
       indexerData={data}
       slots={{
-        seasonList: data.type === "show" && <ItemSeasons id={data.id} />,
+        seasonList: data.type === "show" && (
+          <ItemSeasons id={data.id} title={data.title} />
+        ),
         castList: <ItemCast id={data.id} type={data.type} />,
         itemMetadata: <ItemMetadata data={data} />,
         itemMetadataAside: <ItemMetadata data={data} variant="aside" />,
