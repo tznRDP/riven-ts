@@ -98,7 +98,7 @@ const findEpisode = async (canvas: Canvas, name: RegExp) => {
 const meta = preview.meta({
   title: "Pages / SingleMediaItem / Components / ShowSeasons",
   component: ShowSeasons,
-  args: { showId: "371028", seasons, indexedSeasons: [] },
+  args: { showId: "371028", seasons, indexedSeasons: [], locale: "en-GB" },
   parameters: at(""),
   decorators: [
     // The container the page lays its parts out by

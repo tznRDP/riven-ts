@@ -36,6 +36,8 @@ export interface EpisodeRowProps
   episode: IndexedEpisode;
   /** The episode in the library, if it's there. */
   mediaItem: EpisodeInLibrary | undefined;
+  /** The locale to write the episode's date in. */
+  locale: string;
   isOpen: boolean;
   onToggle: () => void;
 }
@@ -99,6 +101,7 @@ export function EpisodeRow({
   mediaItem,
   itemRequest,
   seasons,
+  locale,
   isOpen,
   onToggle,
 }: EpisodeRowProps) {
@@ -120,7 +123,7 @@ export function EpisodeRow({
     setHasOpened(true);
   }
 
-  const details = formatEpisodeDetails(episode).join(" • ");
+  const details = formatEpisodeDetails({ ...episode, locale }).join(" • ");
   const lastText = getLastText(episode, details);
   const [file] = mediaItem?.mediaEntries ?? [];
   const source = file && {

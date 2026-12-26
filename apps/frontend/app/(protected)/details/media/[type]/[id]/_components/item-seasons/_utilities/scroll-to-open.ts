@@ -5,8 +5,7 @@ import { prefersReducedMotion } from "#lib/utils/prefers-reduced-motion.ts";
 const enoughEpisodes = 5;
 
 /** The room left above and below what's scrolled to, in pixels */
-const seasonMargin = 32;
-const episodeMargin = 24;
+const margin = 32;
 
 /** Shorter distances aren't worth moving the page for, in pixels */
 const shortestScroll = 64;
@@ -39,11 +38,11 @@ function getSeasonDistance(view: ReturnType<typeof getView>, season: Element) {
   const seasons = season.parentElement?.closest("section") ?? season;
   const episodes = season.querySelectorAll("[data-episode]");
   const last = episodes[Math.min(episodes.length, enoughEpisodes) - 1];
-  const top = seasons.getBoundingClientRect().top - seasonMargin;
+  const top = seasons.getBoundingClientRect().top - margin;
   const fits =
     (last ?? season).getBoundingClientRect().bottom - top <= view.height;
   const distance =
-    (fits ? top : season.getBoundingClientRect().top - seasonMargin) - view.top;
+    (fits ? top : season.getBoundingClientRect().top - margin) - view.top;
 
   return distance >= shortestScroll ? distance : 0;
 }
@@ -60,8 +59,8 @@ function getEpisodeDistance(
   scrolled = 0,
 ) {
   const box = episode.getBoundingClientRect();
-  const top = box.top - view.top - scrolled - episodeMargin;
-  const bottom = box.bottom - view.top - scrolled + episodeMargin;
+  const top = box.top - view.top - scrolled - margin;
+  const bottom = box.bottom - view.top - scrolled + margin;
 
   return Math.max(Math.min(bottom - view.height, top), 0) || Math.min(top, 0);
 }
