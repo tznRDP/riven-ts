@@ -11,8 +11,8 @@ const seasonPosterUrl =
   "https://artworks.thetvdb.com/banners/v4/season/830385/posters/6187fabf54442.jpg";
 
 /**
- * TVDB's answers to the season and episode pages of `journeyFixtures.mediaDetails`' show,
- * whose seasons and episodes come from TVDB rather than TMDB.
+ * TVDB's answers for the page of `journeyFixtures.mediaDetails`' show, whose seasons and
+ * episodes come from TVDB rather than TMDB.
  *
  * Requests for any other series aren't answered.
  */

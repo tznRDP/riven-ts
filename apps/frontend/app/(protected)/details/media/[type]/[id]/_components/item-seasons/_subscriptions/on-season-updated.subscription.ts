@@ -13,7 +13,6 @@ export const ON_SEASON_UPDATED: TypedDocumentNode<
   subscription OnSeasonUpdated($id: ID!) {
     seasonUpdated(id: $id) {
       state
-      completedEpisodeCount
     }
   }
 `;

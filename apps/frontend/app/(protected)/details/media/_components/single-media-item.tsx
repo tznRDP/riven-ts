@@ -5,6 +5,7 @@ import { BackdropBackground } from "#components/media/backdrop-background/backdr
 import { HeroBanner } from "#components/media/hero-banner/hero-banner.tsx";
 
 import { ItemOverview } from "../[type]/[id]/_components/item-overview";
+import { GlidingContent } from "./gliding-content.tsx";
 
 import type { ComponentProps, ReactNode } from "react";
 
@@ -61,16 +62,18 @@ export function SingleMediaItem({ indexerData, slots }: SingleMediaItemProps) {
         >
           <ItemOverview data={indexerData} aside={slots.itemMetadataAside} />
           {slots.seasonList}
-          {slots.castList}
-          <div
-            className={cn(
-              Boolean(slots.itemMetadataAside) && "details-wide:hidden",
-            )}
-          >
-            {slots.itemMetadata}
-          </div>
-          {slots.itemRecommendations}
-          {slots.similarItems}
+          <GlidingContent>
+            {slots.castList}
+            <div
+              className={cn(
+                Boolean(slots.itemMetadataAside) && "details-wide:hidden",
+              )}
+            >
+              {slots.itemMetadata}
+            </div>
+            {slots.itemRecommendations}
+            {slots.similarItems}
+          </GlidingContent>
         </div>
       </div>
     </div>
