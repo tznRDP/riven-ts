@@ -19,13 +19,34 @@ const getView = (scroller: Element) => ({
   height: scroller.clientHeight,
 });
 
-function scroll(scroller: Element, distance: number) {
-  if (distance !== 0) {
-    scroller.scrollBy({
-      top: distance,
-      behavior: prefersReducedMotion() ? "instant" : "smooth",
-    });
-  }
+/**
+ * Scrolls once the page has been laid out with what just opened on it. A page
+ * that got too short for how far down it was scrolled is put right by then
+ * (see `GlidingContent`), which would stop a scroll that had started already.
+ *
+ * @param opened What opened
+ * @param getDistance Called with the part of the page that shows by then
+ */
+function scrollAfterLayout(
+  opened: Element,
+  getDistance: (view: ReturnType<typeof getView>) => number,
+) {
+  const observer = new ResizeObserver(() => {
+    const scroller = getScroller(opened);
+    const distance = getDistance(getView(scroller));
+
+    observer.disconnect();
+
+    if (distance !== 0) {
+      scroller.scrollBy({
+        top: distance,
+        behavior: prefersReducedMotion() ? "instant" : "smooth",
+      });
+    }
+  });
+
+  // This always calls back the first time, after the observers there were already
+  observer.observe(opened);
 }
 
 /**
@@ -67,19 +88,16 @@ function getEpisodeDistance(
 
 /** Scrolls down to a season that opened, and on to an episode of it that's open too. */
 export function scrollToSeason(season: Element, episode?: Element | null) {
-  const scroller = getScroller(season);
-  const view = getView(scroller);
-  const distance = getSeasonDistance(view, season);
+  scrollAfterLayout(season, (view) => {
+    const distance = getSeasonDistance(view, season);
 
-  scroll(
-    scroller,
-    distance + (episode ? getEpisodeDistance(view, episode, distance) : 0),
-  );
+    return (
+      distance + (episode ? getEpisodeDistance(view, episode, distance) : 0)
+    );
+  });
 }
 
 /** Scrolls to an episode that opened, if it doesn't show in full. */
 export function scrollToEpisode(episode: Element) {
-  const scroller = getScroller(episode);
-
-  scroll(scroller, getEpisodeDistance(getView(scroller), episode));
+  scrollAfterLayout(episode, (view) => getEpisodeDistance(view, episode));
 }
