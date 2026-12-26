@@ -169,8 +169,8 @@ export interface ShowAirDates {
 /** One of a show's air dates, as More Details lists it. */
 export interface AirDateRow {
   label: "Premieres" | "First aired" | "Next episode" | "Last aired";
-  /** The episode it's for, like `S02E04` */
-  episode?: string;
+  /** The episode it's for, by its numbers on TMDB */
+  episode?: { seasonNumber: number; episodeNumber: number } | undefined;
   date: string | null;
 }
 
@@ -197,10 +197,10 @@ export function airDateRows(
   if (nextEpisode) {
     rows.push({
       label: "Next episode",
-      episode: formatEpisodeCode(
-        nextEpisode.seasonNumber,
-        nextEpisode.episodeNumber,
-      ),
+      episode: {
+        seasonNumber: nextEpisode.seasonNumber,
+        episodeNumber: nextEpisode.episodeNumber,
+      },
       date: nextEpisode.airDate ?? null,
     });
   } else if (lastAired && lastAired !== firstAired) {

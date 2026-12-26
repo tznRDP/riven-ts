@@ -34,6 +34,7 @@ type PersonRefs = Pick<TmdbPersonRef, "__typename" | "id" | "name">[] | null;
 interface ItemMetadataProps {
   data: Pick<
     IndexerData,
+    | "id"
     | "budget"
     | "revenue"
     | "originCountry"
@@ -95,6 +96,7 @@ export function ItemMetadata({ data, variant = "section" }: ItemMetadataProps) {
     homepage: data.homepage ?? null,
     imdbId: data.imdbId ?? null,
     externalLinks: [],
+    showId: data.type === "show" ? data.id : undefined,
     showStatus: data.showStatus ?? null,
     airDates: {
       firstAired: data.firstAirDate ?? null,

@@ -190,6 +190,11 @@ export const tmdbDetailsHandlers = [
           backdrop_path: backdropPath,
           episode_run_time: [40],
           last_episode_to_air: null,
+          next_episode_to_air: {
+            season_number: season.number,
+            episode_number: episode.number,
+            air_date: episode.airDate,
+          },
           genres: [{ id: 10_759, name: "Action & Adventure" }],
           homepage: "",
           status: "Ended",

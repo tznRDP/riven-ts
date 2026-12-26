@@ -1,6 +1,7 @@
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 import { formatCurrency } from "#lib/utils/format-currency.ts";
 
+import { AirDate } from "./air-date/air-date.tsx";
 import {
   airDateRows,
   findDuplicateCompanyNames,
@@ -35,6 +36,8 @@ export interface MoreDetailsPanelProps {
   source?: ReactNode;
   /** A link to the collection the movie is part of, if it is in one. */
   collection?: ReactNode;
+  /** The TVDB ID of a show, for its next episode to open on its page. */
+  showId?: string | undefined;
   /** TMDB's status for a show, like Returning Series or Canceled. */
   showStatus?: string | null;
   /** When a show aired. Movies have no air dates. */
@@ -78,6 +81,7 @@ export function MoreDetailsPanel({
   externalLinks,
   source,
   collection,
+  showId,
   showStatus,
   airDates,
   networks = noneListed,
@@ -134,11 +138,7 @@ export function MoreDetailsPanel({
                 <li key={label} className="flex items-center gap-2">
                   <span className="text-muted-foreground">{label}</span>
                   <span className="text-foreground">
-                    {episode}
-                    {episode && date && " · "}
-                    {date && (
-                      <time dateTime={date}>{formatCalendarDate(date)}</time>
-                    )}
+                    <AirDate showId={showId} episode={episode} date={date} />
                   </span>
                 </li>
               ))}
