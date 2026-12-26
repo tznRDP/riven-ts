@@ -9,6 +9,7 @@ import { Button } from "#components/_ui/button.tsx";
 import { CalendarDayCell } from "#components/calendar/calendar-day-cell/calendar-day-cell.tsx";
 import { CalendarMobileDayCard } from "#components/calendar/calendar-mobile-day-card/calendar-mobile-day-card.tsx";
 import { TypeFilterChips } from "#components/calendar/type-filter-chips/type-filter-chips.tsx";
+import { toDayEntries } from "#components/calendar/utilities/to-day-entries.ts";
 
 import { useCalendar } from "./use-calendar.ts";
 
@@ -41,9 +42,9 @@ export function Calendar({ items, month }: CalendarProps) {
 
   const filterOptions = [
     { id: "movies", label: "Movies", type: "movie", icon: Film },
-    { id: "episodes", label: "Episodes", type: "episode", icon: Tv },
     { id: "shows", label: "Shows", type: "show", icon: Tv },
     { id: "seasons", label: "Seasons", type: "season", icon: Tv },
+    { id: "episodes", label: "Episodes", type: "episode", icon: Tv },
   ] as const;
 
   const [selectedFilters, setSelectedFilters] = useState(
@@ -53,11 +54,11 @@ export function Calendar({ items, month }: CalendarProps) {
     >,
   );
 
-  const filteredItems = useMemo(() => {
+  const itemsByDay = useMemo(() => {
     const result: Record<string, EntertainmentItemData[]> = {};
 
     for (const item of items) {
-      if (!item.releaseDate || !selectedFilters[item.type]) {
+      if (!item.releaseDate) {
         continue;
       }
 
@@ -68,7 +69,7 @@ export function Calendar({ items, month }: CalendarProps) {
     }
 
     return result;
-  }, [items, selectedFilters]);
+  }, [items]);
 
   const calendarDays = currentMonthDays.map((interval) => {
     const dateKey = interval.start.toISO();
@@ -76,7 +77,7 @@ export function Calendar({ items, month }: CalendarProps) {
     return {
       date: interval.start,
       isCurrentMonth: isCurrentMonth(interval.start),
-      items: filteredItems[dateKey] ?? [],
+      items: toDayEntries(itemsByDay[dateKey] ?? [], selectedFilters),
       dateKey,
     };
   });

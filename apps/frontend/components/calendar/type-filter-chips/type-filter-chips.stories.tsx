@@ -9,9 +9,9 @@ import type { FilterOption } from "#components/calendar/types.d.ts";
 
 const options = [
   { id: "movies", label: "Movies", type: "movie", icon: Film },
-  { id: "episodes", label: "Episodes", type: "episode", icon: Tv },
   { id: "shows", label: "Shows", type: "show", icon: Tv },
   { id: "seasons", label: "Seasons", type: "season", icon: Tv },
+  { id: "episodes", label: "Episodes", type: "episode", icon: Tv },
 ] as const satisfies readonly FilterOption[];
 
 const meta = preview.meta({
