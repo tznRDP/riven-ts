@@ -799,7 +799,10 @@ export const UnrequestedShow = meta.story({
         const { itemRequestId, handlers } = mockRequestedShow({
           availableActions: ["delete", "reset", "pause"],
           mediaItem,
-          seasons: [{ state: "indexed", isRequested: true }, null],
+          seasons: [
+            { state: "indexed", isRequested: true, completedEpisodeCount: 0 },
+            null,
+          ],
         });
 
         msw.use(
@@ -897,8 +900,8 @@ export const CompletedShow = UnrequestedShow.extend({
         availableActions: ["delete", "reset", "retry"],
         mediaItem: args.data.mediaItem,
         seasons: [
-          { state: "completed", isRequested: true },
-          { state: "completed", isRequested: true },
+          { state: "completed", isRequested: true, completedEpisodeCount: 9 },
+          { state: "completed", isRequested: true, completedEpisodeCount: 9 },
         ],
       });
 
@@ -1210,8 +1213,8 @@ export const PausedShow = UnrequestedShow.extend({
       availableActions: ["delete", "reset", "resume"],
       mediaItem: args.data.mediaItem,
       seasons: [
-        { state: "completed", isRequested: true },
-        { state: "paused", isRequested: true },
+        { state: "completed", isRequested: true, completedEpisodeCount: 9 },
+        { state: "paused", isRequested: true, completedEpisodeCount: 5 },
       ],
     });
 
@@ -1271,8 +1274,8 @@ export const ScrapedShow = UnrequestedShow.extend({
       availableActions: ["delete", "reset", "pause"],
       mediaItem: args.data.mediaItem,
       seasons: [
-        { state: "scraped", isRequested: true },
-        { state: "scraped", isRequested: true },
+        { state: "scraped", isRequested: true, completedEpisodeCount: 0 },
+        { state: "scraped", isRequested: true, completedEpisodeCount: 0 },
       ],
     });
 

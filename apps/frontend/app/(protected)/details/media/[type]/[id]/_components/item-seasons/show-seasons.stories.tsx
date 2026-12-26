@@ -7,7 +7,10 @@ import { allowMotion } from "#.storybook/test-utils/allow-motion.ts";
 import { api } from "#mocks/graphql.ts";
 import { createHasPermissionHandler } from "#mocks/handlers/has-permission.handler.ts";
 import { mockMutationWithIdEqualityCheck } from "#mocks/handlers/media-details.handler.ts";
-import { mockSeason } from "#mocks/handlers/season.handler.ts";
+import {
+  countCompletedEpisodes,
+  mockSeason,
+} from "#mocks/handlers/season.handler.ts";
 
 import { RETRY_ITEM } from "../item-action-toolbar/actions/retry-item/_mutations/retry-item.mutation.ts";
 import { GET_SEASON } from "./_queries/get-season.query.ts";
@@ -22,6 +25,7 @@ import {
 } from "./season.fixtures.ts";
 import { ShowSeasons } from "./show-seasons.tsx";
 
+import type { SeasonInLibraryFragment } from "./_queries/season-in-library.fragment.typegen.ts";
 import type { MediaItemState } from "@repo/util-plugin-sdk/dto/enums/media-item-state.enum";
 import type { StoryContext } from "@storybook/nextjs-vite";
 
@@ -75,6 +79,12 @@ const seasonOf = (state: MediaItemState) =>
     state,
     Array.from({ length: 9 }, () => state),
   );
+
+/** A season in the library as the row of posters has it */
+const toIndexedSeason = (mediaItem: SeasonInLibraryFragment) => ({
+  ...mediaItem,
+  completedEpisodeCount: countCompletedEpisodes(mediaItem),
+});
 
 const findSeason = async (canvas: Canvas, name: string) => {
   const heading = await canvas.findByRole("heading", { level: 2, name });
@@ -241,7 +251,7 @@ const partlyCompletedSeason = createSeasonInLibrary(
 );
 
 export const PartiallyCompletedSeason = meta.story({
-  args: { indexedSeasons: [partlyCompletedSeason] },
+  args: { indexedSeasons: [toIndexedSeason(partlyCompletedSeason)] },
   parameters: at("/seasons/1"),
   beforeEach(context) {
     useSeason(context, { mediaItem: partlyCompletedSeason });
@@ -271,6 +281,12 @@ PartiallyCompletedSeason.test(
     const openSeason = await findSeason(canvas, "Season 1");
 
     await openSeason.findAllByRole("status", { name: "Completed" });
+    await expect(
+      canvas.getByRole("progressbar", {
+        name: "Season 1 progress",
+        value: { max: 9, now: 2 },
+      }),
+    ).toBeVisible();
 
     mockedSeason.updateMediaItem(seasonOf("completed"));
 
@@ -280,11 +296,17 @@ PartiallyCompletedSeason.test(
         canvas.getAllByRole("status", { name: "Completed" }),
       ).toHaveLength(11);
     });
+    await expect(
+      canvas.getByRole("progressbar", {
+        name: "Season 1 progress",
+        value: { max: 9, now: 9 },
+      }),
+    ).toBeVisible();
   },
 );
 
 export const CompletedSeason = meta.story({
-  args: { indexedSeasons: [seasonOf("completed")] },
+  args: { indexedSeasons: [toIndexedSeason(seasonOf("completed"))] },
   parameters: at("/seasons/1"),
   beforeEach(context) {
     useSeason(context, {
