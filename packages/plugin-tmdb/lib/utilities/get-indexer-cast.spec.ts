@@ -5,7 +5,7 @@ import { findByIdHandler } from "../__generated__/handlers/findByIdHandler.ts";
 import { tvEpisodeCreditsHandler } from "../__generated__/handlers/tvEpisodeCreditsHandler.ts";
 import { it as baseIt } from "../__tests__/tmdb.test-context.ts";
 import { TmdbAPI } from "../datasource/tmdb.datasource.ts";
-import { getEpisodeCast } from "./get-indexer-cast.ts";
+import { getEpisodeCast, getEpisodeGuestStars } from "./get-indexer-cast.ts";
 
 const it = baseIt
   .extend(
@@ -79,6 +79,71 @@ it("returns the episode's cast followed by its guest stars, using TMDB's numberi
     "Aaron Paul",
     "John Koyama",
   ]);
+});
+
+it("returns only the guest stars, in the order they're billed, without anyone from the main cast", async ({
+  castMember,
+  createEpisode,
+  server,
+  dataSourceMap,
+}) => {
+  server.use(
+    findByIdHandler({
+      tv_results: [],
+      tv_episode_results: [
+        { show_id: 1396, season_number: 1, episode_number: 1 },
+      ],
+    }),
+    tvEpisodeCreditsHandler(() =>
+      HttpResponse.json({
+        id: 62_085,
+        cast: [castMember(1, "Bryan Cranston", "Walter White")],
+        guest_stars: [
+          castMember(4, "Max Arciniega", "Krazy-8"),
+          castMember(3, "John Koyama", "Emilio Koyama"),
+          castMember(1, "Bryan Cranston", "Walter White"),
+        ],
+      }),
+    ),
+  );
+
+  const guestStars = await getEpisodeGuestStars(
+    dataSourceMap.get(TmdbAPI),
+    createEpisode(),
+    "en-US",
+  );
+
+  expect(guestStars?.map(({ name }) => name)).toStrictEqual([
+    "John Koyama",
+    "Max Arciniega",
+  ]);
+});
+
+it("returns null if the episode has no guest stars", async ({
+  castMember,
+  createEpisode,
+  server,
+  dataSourceMap,
+}) => {
+  server.use(
+    findByIdHandler({
+      tv_results: [],
+      tv_episode_results: [
+        { show_id: 1396, season_number: 1, episode_number: 1 },
+      ],
+    }),
+    tvEpisodeCreditsHandler(() =>
+      HttpResponse.json({
+        id: 62_085,
+        cast: [castMember(1, "Bryan Cranston", "Walter White")],
+        guest_stars: [],
+      }),
+    ),
+  );
+
+  await expect(
+    getEpisodeGuestStars(dataSourceMap.get(TmdbAPI), createEpisode(), "en-US"),
+  ).resolves.toBeNull();
 });
 
 it("falls back to the show and episode numbers if TMDB doesn't have the episode's TVDB ID", async ({
