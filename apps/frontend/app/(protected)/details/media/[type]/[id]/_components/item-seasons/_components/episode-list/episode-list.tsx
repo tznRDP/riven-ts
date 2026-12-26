@@ -13,7 +13,7 @@ import type { EpisodeInLibrary } from "./episode-source.tsx";
 
 interface EpisodeListProps extends Pick<
   EpisodeRowProps,
-  "className" | "itemRequest" | "seasonNumber" | "seasons" | "showId"
+  "className" | "itemRequest" | "locale" | "seasonNumber" | "seasons" | "showId"
 > {
   episodes: IndexedEpisode[];
   /** The season's episodes that are in the library. */

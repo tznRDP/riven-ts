@@ -1,4 +1,5 @@
 import { cn } from "cn";
+import { DateTime } from "luxon";
 import { io } from "next/cache";
 import { Suspense } from "react";
 
@@ -43,6 +44,7 @@ async function ItemSeasonsLoader({ id }: ItemSeasonsLoaderProps) {
       showId={id}
       seasons={seasons}
       indexedSeasons={show?.__typename === "Show" ? show.seasons : []}
+      locale={DateTime.now().locale}
     />
   );
 }
