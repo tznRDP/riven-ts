@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 
 import {
   airDateRows,
+  formatCompanies,
   formatEpisodeCode,
   knownAmount,
   languageCode,
@@ -151,6 +152,25 @@ it.each([0, -1, null, undefined])(
     expect(knownAmount(amount)).toBeNull();
   },
 );
+
+it("lists production companies, with the country of those that share a name", () => {
+  expect(formatCompanies([])).toBe("");
+  expect(
+    formatCompanies([
+      { name: "New Line Cinema", originCountry: "US" },
+      { name: "Lin Pictures", originCountry: "US" },
+    ]),
+  ).toBe("New Line Cinema, Lin Pictures");
+  expect(
+    formatCompanies([
+      { name: "Vertigo Entertainment", originCountry: "US" },
+      { name: "Lin Pictures", originCountry: "US" },
+      { name: "VERTIGO Entertainment", originCountry: "GB" },
+    ]),
+  ).toBe(
+    "Vertigo Entertainment [US], Lin Pictures, VERTIGO Entertainment [GB]",
+  );
+});
 
 it("shows an amount TMDB knows", () => {
   expect(knownAmount(150_000_000)).toBe(150_000_000);

@@ -28,7 +28,7 @@ interface ItemOverviewProps {
     };
   /**
    * Shown to the right of the overview when the page has room for it (`details-wide`), and hidden otherwise.
-   * It has the item's language and ratings, so the overview leaves those out beside it.
+   * It has the item's details and ratings, so the overview leaves those out beside it.
    */
   aside?: ReactNode;
 }
@@ -38,12 +38,12 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
   const scores = knownScores(data.ratings);
 
   const details = [
-    { detail: data.year },
-    { detail: data.runtime },
-    { detail: languageCode(data.language), isInAside: hasAside },
-    { detail: data.certification },
-    { detail: startCase(data.status) },
-  ].filter(({ detail }) => Boolean(detail));
+    data.year,
+    data.runtime,
+    languageCode(data.language),
+    data.certification,
+    startCase(data.status),
+  ].filter(Boolean);
 
   return (
     <div
@@ -120,19 +120,17 @@ export function ItemOverview({ data, aside }: ItemOverviewProps) {
               text-muted-foreground delay-200 animation-duration-400
               sm:gap-x-2.5
             `,
+            hasAside && "details-wide:hidden",
             fly,
           )}
         >
-          {details.map(({ detail, isInAside }, i) => (
+          {details.map((detail, i) => (
             <span
               key={detail}
-              className={cn(
-                `
-                  flex items-center gap-x-1.5 whitespace-nowrap
-                  sm:gap-x-2.5
-                `,
-                isInAside && "details-wide:hidden",
-              )}
+              className="
+                flex items-center gap-x-1.5 whitespace-nowrap
+                sm:gap-x-2.5
+              "
             >
               {detail}
               {i < details.length - 1 && <span className="text-border">•</span>}

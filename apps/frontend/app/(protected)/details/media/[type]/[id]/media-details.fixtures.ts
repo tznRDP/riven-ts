@@ -321,17 +321,6 @@ export const movieSource: MediaItemSource = {
   activeStream: {
     __typename: "Stream",
     infoHash: "5c3f0e1b9e0b2e1d4c7a9f8e6d5c4b3a2f1e0d9c",
-    parsedData: {
-      rawTitle: "It.2017.2160p.UHD.BluRay.REMUX.HDR.HEVC.Atmos-EPSiLON",
-      resolution: "2160p",
-      quality: "BluRay REMUX",
-      codec: "hevc",
-      bitDepth: "10bit",
-      hdr: ["HDR"],
-      audio: ["TrueHD", "Atmos"],
-      channels: ["7.1"],
-      group: "EPSiLON",
-    },
   },
   mediaEntries: [
     {
@@ -346,20 +335,13 @@ export const movieSource: MediaItemSource = {
 };
 
 /** The release riven grabbed the whole show in: both seasons, in one pack */
-export const showPack: NonNullable<MediaItemSource["activeStream"]> = {
+export const showPack = {
   __typename: "Stream",
   infoHash: "2b7e151628aed2a6abf7158809cf4f3c762e7160",
   parsedData: {
     rawTitle: "Arcane.S01-S02.1080p.NF.WEB-DL.DDP5.1.Atmos.H.264-FLUX",
-    resolution: "1080p",
-    quality: "WEB-DL",
-    codec: "avc",
-    audio: ["DDP", "Atmos"],
-    channels: ["5.1"],
-    group: "FLUX",
-    seasons: [1, 2],
   },
-};
+} as const;
 
 export const movieCast: Cast = [
   {

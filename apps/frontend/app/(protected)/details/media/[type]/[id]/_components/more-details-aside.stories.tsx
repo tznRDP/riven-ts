@@ -38,6 +38,8 @@ export const Movie = meta.story({
     revenue: unrequestedMovie.revenue ?? null,
     originCountry: unrequestedMovie.originCountry ?? [],
     language: languageCode(unrequestedMovie.language),
+    runtime: unrequestedMovie.runtime ?? null,
+    certification: unrequestedMovie.certification ?? null,
     scores: knownScores(unrequestedMovie.ratings),
     productionCompanies: unrequestedMovie.productionCompanies ?? [],
     homepage: unrequestedMovie.homepage ?? null,
@@ -96,14 +98,34 @@ Movie.test(
   },
 );
 
-Movie.test("Shows its language beside where it's from", async ({ canvas }) => {
-  await expect(canvas.getByText("Origin").nextElementSibling).toHaveTextContent(
-    "US",
-  );
-  await expect(
-    canvas.getByText("Language").nextElementSibling,
-  ).toHaveTextContent("EN");
-});
+Movie.test(
+  "Shows how long it is, where it's from and its language",
+  async ({ canvas }) => {
+    const valueOf = (label: string) =>
+      canvas.getByText(label).nextElementSibling;
+
+    await expect(valueOf("Runtime")).toHaveTextContent("150 minutes");
+    await expect(valueOf("Origin")).toHaveTextContent("US");
+    await expect(valueOf("Language")).toHaveTextContent("EN");
+  },
+);
+
+Movie.test(
+  "Shows who it's for right after its parental guide",
+  async ({ canvas }) => {
+    const { left, right, top, bottom } = canvas
+      .getByRole("link", { name: "Parental Guide" })
+      .getBoundingClientRect();
+    const rated = canvas.getByText("R");
+    const box = rated.getBoundingClientRect();
+
+    await expect(rated).toHaveTextContent("Rated R");
+    await expect(box.left).toBeGreaterThan(right);
+    await expect(box.left - right).toBeLessThan(right - left);
+    await expect(box.top).toBeGreaterThan(top);
+    await expect(box.bottom).toBeLessThan(bottom);
+  },
+);
 
 Movie.test(
   "Links to the movie's website and its parental guide",
@@ -170,6 +192,8 @@ export const Show = meta.story({
     revenue: null,
     originCountry: unrequestedShow.originCountry ?? [],
     language: languageCode(unrequestedShow.language),
+    runtime: unrequestedShow.runtime ?? null,
+    certification: unrequestedShow.certification ?? null,
     scores: knownScores(unrequestedShow.ratings),
     productionCompanies: unrequestedShow.productionCompanies ?? [],
     homepage: unrequestedShow.homepage ?? null,
@@ -353,6 +377,8 @@ export const CompaniesOnly = Show.extend({
   args: {
     originCountry: [],
     language: null,
+    runtime: null,
+    certification: null,
     scores: null,
     homepage: null,
     imdbId: null,
