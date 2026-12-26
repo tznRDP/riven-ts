@@ -26,7 +26,7 @@ export class TvdbIndexerSeasonResolver {
     @Arg("number", () => Int) number: number,
     @PluginDataSource(pluginConfig.name, TvdbAPI) api: TvdbAPI,
   ): Promise<IndexerEpisode | null> {
-    // Seasons from the show's season list don't include their episodes
+    // Seasons from the show's season list may have come without their episodes
     const { episodes } =
       season.episodes.length > 0
         ? season
