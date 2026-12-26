@@ -168,8 +168,8 @@ export function ShowSeasons({
         <div key={shownSeason.number} ref={openSeason}>
           <ErrorFallback
             className="
-              mt-8
-              md:mt-12
+              mt-6
+              md:mt-8
             "
             message="Unable to load the season"
           >

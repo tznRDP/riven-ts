@@ -121,8 +121,8 @@ export function OpenSeason({
     <section
       ref={section}
       className="
-        mt-8
-        md:mt-12
+        mt-6
+        md:mt-8
       "
     >
       <LiveContentProvider>
