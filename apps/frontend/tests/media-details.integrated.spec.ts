@@ -121,6 +121,20 @@ test.describe("an unrequested show", () => {
       page.getByRole("heading", { level: 1, name: unrequestedShow.title }),
     ).toBeVisible();
   });
+
+  test("opens the show's next episode from its details", async ({ page }) => {
+    const showPath = `/details/media/show/${unrequestedShow.tvdbId.toString()}`;
+
+    await page.goto(showPath);
+    await page.getByRole("link", { name: /^S01E07/u }).click();
+
+    await expect(page).toHaveURL(
+      `${showPath}/seasons/${season.number.toString()}/episodes/${episode.number.toString()}`,
+    );
+    await expect(
+      page.getByRole("link", { name: episode.guestStars[0].name }),
+    ).toBeVisible();
+  });
 });
 
 test.describe("a requested movie", () => {
