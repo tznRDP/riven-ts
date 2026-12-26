@@ -67,6 +67,7 @@ function SeasonPoster({
   const cardProps = {
     title: formatSeasonTitle(season.number),
     posterUrl: season.posterUrl,
+    episodeCount: season.episodeCount,
     href: toShowAddress(showId, {
       season: isOpen ? null : season.number,
       episode: null,
