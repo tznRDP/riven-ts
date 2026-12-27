@@ -10,6 +10,9 @@ import { TvdbSettings } from "./tvdb-settings.schema.ts";
 
 import type { RivenPlugin } from "@repo/util-plugin-sdk";
 
+// Riven asks it which episodes are finales
+export { TvdbAPI } from "./datasource/tvdb.datasource.ts";
+
 export const plugin: RivenPlugin = {
   name: pluginConfig.name,
   version: packageJson.version,

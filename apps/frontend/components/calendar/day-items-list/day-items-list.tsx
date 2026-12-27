@@ -1,3 +1,5 @@
+import { cn } from "cn";
+
 import {
   Dialog,
   DialogContent,
@@ -27,15 +29,12 @@ export function DayItemsList({
   showMore = false,
 }: DayItemsListProps) {
   const itemsToShow = day.items.slice(0, limit);
+  const isCompact = limit !== Infinity;
 
   return (
-    <div className="space-y-1.5">
+    <div className={cn(isCompact ? "space-y-1" : "space-y-1.5")}>
       {itemsToShow.map((item) => (
-        <EntertainmentItem
-          key={item.id}
-          item={item}
-          compact={limit !== Infinity}
-        />
+        <EntertainmentItem key={item.id} item={item} compact={isCompact} />
       ))}
       {showMore && day.items.length > limit && (
         <Dialog>

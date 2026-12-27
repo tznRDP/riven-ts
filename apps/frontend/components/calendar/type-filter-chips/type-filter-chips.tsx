@@ -5,13 +5,16 @@ import { Checkbox } from "#components/_ui/checkbox.tsx";
 import { Label } from "#components/_ui/label.tsx";
 import { getTypeStyle } from "#components/calendar/utilities/get-type-style.ts";
 
-import type { MediaItemType } from "#app/_types/__generated__/graphql.ts";
-import type { FilterOption } from "#components/calendar/types.d.ts";
+import type {
+  CalendarItemType,
+  FilterOption,
+} from "#components/calendar/types.d.ts";
 
 export interface TypeFilterChipsProps {
   options: readonly FilterOption[];
-  filters: Record<MediaItemType, boolean>;
-  onChange: (filters: Record<MediaItemType, boolean>) => void;
+  filters: Record<CalendarItemType, boolean>;
+  onChange: (filters: Record<CalendarItemType, boolean>) => void;
+  className?: string;
 }
 
 /**
@@ -22,9 +25,10 @@ export function TypeFilterChips({
   options,
   filters,
   onChange,
+  className,
 }: TypeFilterChipsProps) {
   return (
-    <section className="flex flex-wrap items-center gap-2">
+    <section className={cn("flex flex-wrap items-center gap-2", className)}>
       {options.map(({ icon: Icon, id, label, type }) => {
         const isSelected = filters[type];
         const style = getTypeStyle(type);
@@ -59,7 +63,12 @@ export function TypeFilterChips({
               {label}
             </Label>
             {type === "movie" && (
-              <div className="mx-1.5 h-6 w-px bg-foreground/25" />
+              <div
+                className="
+                  mx-1.5 hidden h-6 w-px bg-foreground/25
+                  md:block
+                "
+              />
             )}
           </Fragment>
         );

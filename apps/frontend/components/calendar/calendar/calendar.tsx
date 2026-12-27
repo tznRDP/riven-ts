@@ -13,8 +13,10 @@ import { toDayEntries } from "#components/calendar/utilities/to-day-entries.ts";
 
 import { useCalendar } from "./use-calendar.ts";
 
-import type { MediaItemType } from "#app/_types/__generated__/graphql.ts";
-import type { EntertainmentItemData } from "#components/calendar/types.d.ts";
+import type {
+  CalendarItemType,
+  EntertainmentItemData,
+} from "#components/calendar/types.d.ts";
 import type { CalendarMonth } from "./use-calendar.ts";
 
 export interface CalendarProps {
@@ -45,11 +47,12 @@ export function Calendar({ items, month }: CalendarProps) {
     { id: "shows", label: "Shows", type: "show", icon: Tv },
     { id: "seasons", label: "Seasons", type: "season", icon: Tv },
     { id: "episodes", label: "Episodes", type: "episode", icon: Tv },
+    { id: "specials", label: "Specials", type: "special", icon: Tv },
   ] as const;
 
   const [selectedFilters, setSelectedFilters] = useState(
     Object.fromEntries(filterOptions.map(({ type }) => [type, true])) as Record<
-      MediaItemType,
+      CalendarItemType,
       boolean
     >,
   );
@@ -149,14 +152,26 @@ export function Calendar({ items, month }: CalendarProps) {
     <>
       <header
         className="
-          flex flex-col gap-4 border-b border-border/60 pb-5
-          md:flex-row md:items-end md:justify-between
+          @container/header flex flex-wrap items-center gap-2 border-b
+          border-border/60 pb-5
+          md:justify-between md:gap-x-8 md:gap-y-4
         "
       >
-        <h1 className="truncate text-3xl font-bold tracking-tight">
+        <h1
+          className="
+            w-full truncate pb-2 text-3xl font-bold tracking-tight
+            md:w-auto md:pb-0
+          "
+        >
           {selectedMonth.toFormat("LLLL yyyy")}
         </h1>
-        <div className="flex items-center gap-2">
+        <div
+          className="
+            mr-2 flex items-center gap-2
+            md:mr-0
+            @[70rem]/header:order-last
+          "
+        >
           <Button type="button" variant="outline" onClick={resetToToday}>
             Today
           </Button>
@@ -183,12 +198,18 @@ export function Calendar({ items, month }: CalendarProps) {
             <ChevronRight className="size-4" />
           </Button>
         </div>
+        {/* On a phone, the filters start on the same line as the buttons */}
+        <TypeFilterChips
+          className="
+            contents
+            md:flex md:w-full
+            @[70rem]/header:mr-auto @[70rem]/header:w-auto
+          "
+          options={filterOptions}
+          filters={selectedFilters}
+          onChange={setSelectedFilters}
+        />
       </header>
-      <TypeFilterChips
-        options={filterOptions}
-        filters={selectedFilters}
-        onChange={setSelectedFilters}
-      />
       <section
         role="grid"
         className="
