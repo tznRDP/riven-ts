@@ -5,13 +5,15 @@ import { Checkbox } from "#components/_ui/checkbox.tsx";
 import { Label } from "#components/_ui/label.tsx";
 import { getTypeStyle } from "#components/calendar/utilities/get-type-style.ts";
 
-import type { MediaItemType } from "#app/_types/__generated__/graphql.ts";
-import type { FilterOption } from "#components/calendar/types.d.ts";
+import type {
+  CalendarItemType,
+  FilterOption,
+} from "#components/calendar/types.d.ts";
 
 export interface TypeFilterChipsProps {
   options: readonly FilterOption[];
-  filters: Record<MediaItemType, boolean>;
-  onChange: (filters: Record<MediaItemType, boolean>) => void;
+  filters: Record<CalendarItemType, boolean>;
+  onChange: (filters: Record<CalendarItemType, boolean>) => void;
 }
 
 /**
