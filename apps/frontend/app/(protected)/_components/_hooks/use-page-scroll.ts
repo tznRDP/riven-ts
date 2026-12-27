@@ -10,7 +10,7 @@ import type { RefObject } from "react";
 const viewerEvents = ["keydown", "pointerdown", "wheel"] as const;
 
 /** The search params that open another page. Others change what's on the same one, like a filter does. */
-const pageParams = ["query"] as const;
+const pageParams = ["query", "pick", "studio"] as const;
 
 /** The page an address is of: a show's seasons and episodes have addresses of their own, but open on its page. */
 const toPage = (pathname: string, searchParams: ReadonlyURLSearchParams) =>

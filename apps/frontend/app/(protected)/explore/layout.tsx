@@ -13,9 +13,11 @@ import { ExploreTabs } from "./_components/explore-tabs.tsx";
 export default function ExploreLayout({ children }: LayoutProps<"/explore">) {
   return (
     <PageShell
+      // On a phone it reaches the edges of the screen, to not cut off the arrows beside the rows
       className="
-        relative z-10 flex min-h-screen flex-col overflow-x-hidden
-        bg-transparent
+        relative z-10 -mx-4 flex min-h-screen flex-col overflow-x-hidden
+        bg-transparent px-8
+        md:mx-0
       "
     >
       <div
@@ -37,8 +39,8 @@ export default function ExploreLayout({ children }: LayoutProps<"/explore">) {
         </h1>
         <div
           className="
-            z-10 row-start-3 -mx-4 mt-6 min-h-9.5 scrollbar-none overflow-x-auto
-            px-4
+            z-10 row-start-3 -mx-8 mt-6 min-h-9.5 scrollbar-none overflow-x-auto
+            px-8
             md:mx-0 md:px-0
             xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0 xl:self-end
           "

@@ -44,10 +44,13 @@ export function ToggledSection<T extends string>({
       >
         <SectionHeading title={title} />
         <section
-          className="flex items-center justify-between gap-3"
+          className="
+            flex flex-wrap items-center justify-between gap-3
+            sm:flex-nowrap
+          "
           aria-label={`${title} actions`}
         >
-          <AnimatedToggle options={options} onChange={setSelected} />
+          <AnimatedToggle options={options} onChange={setSelected} isCompact />
           {viewAllHref && <ViewAllLink href={viewAllHref} />}
         </section>
       </div>

@@ -33,6 +33,35 @@ test("goes from the day's picks to everything in a theme, and back", async ({
   await expect(page).toHaveURL("/explore");
 });
 
+test("opens a theme at its top, and goes back to where the picks were", async ({
+  page,
+}) => {
+  const main = page.getByRole("main");
+  const viewAll = page.getByRole("link", { name: /^View All: /u }).first();
+  // The pages scroll in what's around them, rather than in the window
+  const getScrollTop = async () =>
+    main.evaluate((element) => element.parentElement?.scrollTop);
+
+  await page.goto("/explore");
+  await waitForHydration(viewAll);
+  await page.mouse.move(640, 360);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(getScrollTop).toBe(100);
+
+  // A real click could scroll the page to it first
+  await viewAll.dispatchEvent("click");
+
+  await expect(
+    page.getByRole("link", { name: "Back to the picks" }),
+  ).toBeVisible();
+  await expect.poll(getScrollTop).toBe(0);
+
+  await page.goBack();
+
+  await expect(page.getByRole("region", { name: "Featured" })).toBeVisible();
+  await expect.poll(getScrollTop).toBe(100);
+});
+
 test("only shows TV shows on their tab", async ({ page }) => {
   await page.goto("/explore");
 
@@ -51,4 +80,19 @@ test("only shows TV shows on their tab", async ({ page }) => {
   await expect(
     page.getByRole("heading", { level: 3, name: nowPlaying.title }),
   ).toBeHidden();
+});
+
+test.describe("on a small phone", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
+
+  test("shows the whole arrows beside its rows", async ({ page }) => {
+    await page.goto("/explore");
+
+    for (const name of ["Previous slide", "Next slide"]) {
+      const arrow = page.getByRole("button", { name }).first();
+
+      await arrow.scrollIntoViewIfNeeded();
+      await expect(arrow).toBeInViewport({ ratio: 1 });
+    }
+  });
 });
