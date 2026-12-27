@@ -6,6 +6,7 @@ import { ImmersiveBackground } from "#components/immersive-background/immersive-
 import { PageShell } from "#components/page-shell/page-shell.tsx";
 
 import { Header } from "./header.tsx";
+import { PhoneMenu } from "./sidebar/phone-menu.tsx";
 import { Sidebar } from "./sidebar/sidebar.tsx";
 
 import type { User } from "#lib/auth/types.ts";
@@ -39,7 +40,9 @@ export function PageWrapper({
       "
     >
       <Sidebar items={sidebarItems} currentPath={pathname} user={user} />
-      <Header modifierKey={userAgentHeader?.includes("Mac") ? "⌘" : "⌃"} />
+      <Header modifierKey={userAgentHeader?.includes("Mac") ? "⌘" : "⌃"}>
+        <PhoneMenu items={sidebarItems} currentPath={pathname} user={user} />
+      </Header>
       <PageShell className="z-1">
         <ImmersiveBackground />
         <main>{children}</main>

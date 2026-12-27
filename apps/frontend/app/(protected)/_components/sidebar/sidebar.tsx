@@ -3,11 +3,6 @@ import { Mountain } from "lucide-react";
 import Link from "next/link";
 
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "#components/_ui/avatar.tsx";
-import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -15,9 +10,9 @@ import {
 import { NotificationCenter } from "#components/notification-center/notification-center.tsx";
 import { ThemeSwitcher } from "#components/theme-switcher/theme-switcher.tsx";
 import { isFeatureEnabled } from "#lib/enabled-features.ts";
-import { getInitials } from "#lib/utils.ts";
 
 import { LogOutButton } from "./_components/log-out-button.tsx";
+import { UserAvatar } from "./_components/user-avatar.tsx";
 
 import type { User } from "#lib/auth/types.ts";
 import type { ComponentProps, ReactNode } from "react";
@@ -29,7 +24,7 @@ export interface SidebarItem {
   label: string;
 }
 
-interface SidebarProps {
+export interface SidebarProps {
   currentPath: string;
   items: readonly SidebarItem[];
   user: User | undefined;
@@ -115,14 +110,7 @@ export function Sidebar({ currentPath, items, user }: SidebarProps) {
                   className="cursor-pointer"
                   aria-label="Profile"
                 >
-                  <Avatar>
-                    {user.image && (
-                      <AvatarImage src={user.image} alt={user.name} />
-                    )}
-                    <AvatarFallback className="bg-primary text-primary-foreground">
-                      {getInitials(user.name)}
-                    </AvatarFallback>
-                  </Avatar>
+                  <UserAvatar user={user} />
                 </Link>
               </TooltipTrigger>
               <TooltipContent side="right">
@@ -133,11 +121,7 @@ export function Sidebar({ currentPath, items, user }: SidebarProps) {
           </>
         ) : (
           <Link aria-label="Login" className="cursor-pointer" href="/login">
-            <Avatar>
-              <AvatarFallback className="bg-primary text-primary-foreground">
-                {getInitials("Guest")}
-              </AvatarFallback>
-            </Avatar>
+            <UserAvatar user={{ name: "Guest", image: null }} />
           </Link>
         )}
       </div>

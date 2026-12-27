@@ -40,7 +40,10 @@ export function ThemeSwitcher() {
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="right">Switch theme</TooltipContent>
+        {/* On a phone there's no pointing at the button, only the focus it gets back */}
+        <TooltipContent side="right" className="max-md:hidden">
+          Switch theme
+        </TooltipContent>
       </Tooltip>
       <DropdownMenuContent
         side="right"
