@@ -226,6 +226,13 @@
 }
 
 :root {
+  /* The bar with the search and the menu, which is only at the bottom on a phone */
+  --phone-bar-height: 5rem;
+
+  @variant md {
+    --phone-bar-height: 0rem;
+  }
+
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);

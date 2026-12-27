@@ -45,6 +45,7 @@ export function SelectionActionBar({
           fixed bottom-8 left-1/2 z-50 flex w-max max-w-[calc(100vw-2rem)]
           -translate-x-1/2 flex-col gap-2 rounded-3xl border border-white/10
           bg-zinc-900/80 p-2 shadow-2xl backdrop-blur-xl
+          max-md:bottom-(--phone-bar-height)
           sm:flex-row sm:items-center sm:pl-4
         "
       >

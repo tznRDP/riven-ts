@@ -21,7 +21,7 @@ const profilePath = "/profile";
 
 /**
  * What the sidebar and its menu have, for a phone, which has no room for a
- * sidebar: a button that opens all of it as one menu.
+ * sidebar: a button that opens all of it as one menu, from the bottom up.
  */
 export function PhoneMenu({
   currentPath,
@@ -44,7 +44,7 @@ export function PhoneMenu({
           variant="ghost"
           aria-label="Menu"
           className="
-            size-10 rounded-xl bg-background/60 backdrop-blur-md
+            size-10 rounded-full
             md:hidden
           "
         >
@@ -53,13 +53,30 @@ export function PhoneMenu({
       </PopoverTrigger>
       <MenuContent
         aria-label="Menu"
+        side="top"
         align="end"
-        sideOffset={8}
+        alignOffset={-2}
+        sideOffset={12}
+        collisionPadding={16}
+        // From the bottom up, so the pages are nearest to the thumb, and in
+        // view when the menu is taller than the screen
         className="
-          gap-2 p-3
+          flex-col-reverse gap-2 p-3
           md:hidden
         "
       >
+        <nav aria-label="Main Navigation" className="flex flex-col gap-1">
+          {pages.map((item) => (
+            <MenuLink
+              key={item.href}
+              currentPath={currentPath}
+              item={item}
+              onClick={close}
+            />
+          ))}
+        </nav>
+        <Separator className="bg-white/10" />
+        <ThemeSwitcher />
         <div className="flex items-center justify-between gap-1">
           <Link
             href={user ? profilePath : "/login"}
@@ -86,18 +103,6 @@ export function PhoneMenu({
           </Link>
           {user && <LogOutButton onLogOut={close} />}
         </div>
-        <nav aria-label="Main Navigation" className="flex flex-col gap-1">
-          {pages.map((item) => (
-            <MenuLink
-              key={item.href}
-              currentPath={currentPath}
-              item={item}
-              onClick={close}
-            />
-          ))}
-        </nav>
-        <Separator className="bg-white/10" />
-        <ThemeSwitcher />
       </MenuContent>
     </Popover>
   );

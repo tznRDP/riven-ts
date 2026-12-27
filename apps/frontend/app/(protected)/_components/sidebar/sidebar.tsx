@@ -38,7 +38,7 @@ export function Sidebar({ currentPath, items, menuItems, user }: SidebarProps) {
   return (
     <aside
       className="
-        top-0 left-0 z-50 hidden h-screen w-14 flex-col items-center border-r
+        top-0 left-0 z-50 hidden h-dvh w-14 flex-col items-center border-r
         border-white/5 bg-background/40 backdrop-blur-md
         md:flex
       "

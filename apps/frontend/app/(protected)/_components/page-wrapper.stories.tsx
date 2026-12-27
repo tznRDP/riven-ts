@@ -7,6 +7,7 @@ import {
   User,
 } from "lucide-react";
 import { DateTime } from "luxon";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { PageWrapper } from "#app/(protected)/_components/page-wrapper.tsx";
@@ -49,3 +50,47 @@ const meta = preview.meta({
 });
 
 export const Default = meta.story();
+
+export const OnPhone = meta.story({
+  globals: { viewport: { value: "mobile1", isRotated: false } },
+});
+
+OnPhone.test(
+  "Has the search and the menu at the bottom of the screen",
+  async ({ canvas }) => {
+    const middle = globalThis.innerHeight / 2;
+
+    for (const element of [
+      canvas.getByRole("textbox", { name: "Search" }),
+      canvas.getByRole("button", { name: "Menu" }),
+    ]) {
+      await expect(element).toBeVisible();
+      await expect(element.getBoundingClientRect().top).toBeGreaterThan(middle);
+    }
+  },
+);
+
+OnPhone.test(
+  "Opens the menu upwards, with the pages at the bottom",
+  async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole("button", { name: "Menu" });
+
+    await userEvent.click(button);
+
+    const menu = within(await screen.findByRole("dialog", { name: "Menu" }));
+    const [theme, pages] = [
+      menu.getByRole("radiogroup", { name: "Theme" }),
+      menu.getByRole("navigation", { name: "Main Navigation" }),
+    ].map((element) => element.getBoundingClientRect());
+
+    expect.assert(theme && pages);
+
+    await expect(theme.bottom).toBeLessThan(pages.top);
+    await waitFor(async () => {
+      await expect(
+        menu.getByRole("link", { name: "Calendar" }).getBoundingClientRect()
+          .bottom,
+      ).toBeLessThan(button.getBoundingClientRect().top);
+    });
+  },
+);

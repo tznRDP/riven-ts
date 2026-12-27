@@ -13,18 +13,21 @@ import {
 } from "#components/_ui/input-group.tsx";
 import { Kbd } from "#components/_ui/kbd.tsx";
 
+import { useRoomAboveKeyboard } from "./_hooks/use-room-above-keyboard.ts";
+
 import type { RedirectType } from "next/dist/client/components/redirect-error";
 import type { ReactNode } from "react";
 
 interface HeaderProps {
   modifierKey: "⌘" | "⌃";
-  /** What goes beside the search, like the menu on a phone */
+  /** What a phone has at the end of the bar, in place of the shortcut */
   children?: ReactNode;
 }
 
 /**
- * Top bar with the global search input (focused with ⌘/Ctrl+K) that navigates
- * to the explore page.
+ * Bar with the global search input (focused with ⌘/Ctrl+K) that navigates to
+ * the explore page. It's at the top, or at the bottom on a phone, where the
+ * thumb is.
  */
 export function Header({ modifierKey, children }: HeaderProps) {
   const pathname = usePathname();
@@ -115,18 +118,23 @@ export function Header({ modifierKey, children }: HeaderProps) {
 
   useUnmount(cancelNavigateToSearch);
 
+  useRoomAboveKeyboard(inputRef);
+
   return (
     <header
       className="
-        pointer-events-none absolute top-0 left-0 z-50 h-20 w-full items-center
+        pointer-events-none absolute left-0 z-50 flex h-20 w-full items-center
         bg-linear-to-b from-black/50 to-transparent px-4 transition-all
         duration-500
-        md:flex md:px-16
+        max-md:bottom-0 max-md:h-(--phone-bar-height) max-md:bg-linear-to-t
+        max-md:from-black/90
+        md:top-0 md:px-16
       "
     >
       <div
         className="
-          pointer-events-auto flex w-full items-center justify-between gap-6
+          pointer-events-auto flex w-full items-center justify-between
+          md:gap-6
         "
       >
         <form
@@ -134,7 +142,14 @@ export function Header({ modifierKey, children }: HeaderProps) {
             mx-auto w-full max-w-lg transition-all duration-300
             focus-within:max-w-xl
           "
-          onSubmit={() => void onSubmit()}
+          onSubmit={() => {
+            void onSubmit();
+
+            // Closes a phone's keyboard, which covers half of the results
+            if (globalThis.matchMedia("(pointer: coarse)").matches) {
+              inputRef.current?.blur();
+            }
+          }}
         >
           <InputGroup
             className="
@@ -143,6 +158,8 @@ export function Header({ modifierKey, children }: HeaderProps) {
               focus-within:border-white/10 focus-within:bg-black/40
               focus-within:ring-1 focus-within:ring-white/20
               hover:bg-white/10
+              max-md:border-white/10 max-md:bg-zinc-900/80
+              max-md:focus-within:bg-zinc-900/90
             "
           >
             <InputGroupAddon align="inline-start" className="pl-4">
@@ -161,15 +178,24 @@ export function Header({ modifierKey, children }: HeaderProps) {
                   }}
                   placeholder="Search movies, shows, people..."
                   aria-label="Search"
+                  // On a phone, Safari zooms in on an input with text below
+                  // 16px, so only the placeholder is smaller than that
                   className="
-                    text-sm font-medium
-                    placeholder:text-white/40
+                    font-medium text-ellipsis
+                    placeholder:text-sm placeholder:text-white/40
                   "
                   autoComplete="off"
+                  enterKeyHint="search"
                 />
               )}
             />
-            <InputGroupAddon align="inline-end" className="pr-4">
+            <InputGroupAddon
+              align="inline-end"
+              className="
+                pr-4
+                max-md:hidden
+              "
+            >
               <Kbd
                 className="
                   h-5 min-h-0 border-white/10 bg-white/5 px-1.5 text-[10px]
@@ -179,6 +205,17 @@ export function Header({ modifierKey, children }: HeaderProps) {
                 {modifierKey} K
               </Kbd>
             </InputGroupAddon>
+            {children && (
+              <div
+                className="
+                  flex items-center gap-1 pr-0.5
+                  md:hidden
+                "
+              >
+                <div className="h-5 w-px bg-white/15" />
+                {children}
+              </div>
+            )}
           </InputGroup>
         </form>
 
@@ -186,8 +223,6 @@ export function Header({ modifierKey, children }: HeaderProps) {
           <div className="md:hidden">
             {/* <NotificationCenter className="bg-background/60 rounded-xl backdrop-blur-md" /> */}
           </div>
-
-          {children}
         </div>
       </div>
     </header>
