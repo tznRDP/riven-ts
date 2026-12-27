@@ -34,8 +34,15 @@ export function TrendingItemsActions({
   ...props
 }: TrendingItemsActionsProps) {
   return (
-    <section className="flex items-center gap-3" {...props}>
+    <section
+      className="
+        flex flex-wrap items-center justify-between gap-3
+        sm:flex-nowrap
+      "
+      {...props}
+    >
       <AnimatedToggle
+        isCompact
         options={TRENDING_TIME_OPTIONS}
         onChange={(newTimeWindow) => {
           setTimeWindow(newTimeWindow);
