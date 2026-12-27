@@ -37,8 +37,8 @@ export function PageWrapper({
   return (
     <div
       className="
-        relative grid h-screen w-screen grid-cols-1 overflow-hidden
-        bg-background
+        relative grid h-(--visible-height,100dvh) w-screen grid-cols-1
+        overflow-hidden bg-background
         md:grid-cols-[auto_1fr]
       "
     >

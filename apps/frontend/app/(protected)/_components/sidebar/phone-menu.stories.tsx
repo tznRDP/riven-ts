@@ -65,7 +65,7 @@ LoggedIn.test("Has every page the user can open, once", async () => {
 
   await expect(
     menu.getAllByRole("link").map((link) => link.getAttribute("href")),
-  ).toEqual(["/profile", "/", "/library", "/queues"]);
+  ).toEqual(["/", "/library", "/queues", "/profile"]);
   await expect(menu.getByRole("link", { name: "Library" })).toHaveAttribute(
     "aria-current",
     "page",

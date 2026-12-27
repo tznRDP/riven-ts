@@ -162,7 +162,7 @@ export function LibraryPage({
           >
             <header
               className="
-                flex flex-col justify-between gap-6 pt-32
+                flex flex-col justify-between gap-6 pt-12
                 md:flex-row md:items-end md:pt-0
               "
             >

@@ -37,6 +37,7 @@ export function SelectionActionBar({
           fixed bottom-8 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2
           rounded-3xl border border-white/10 bg-zinc-900/80 p-2 pl-4 shadow-2xl
           backdrop-blur-xl
+          max-md:bottom-(--phone-bar-height)
         "
       >
         <div className="mr-4 flex items-center gap-3">
