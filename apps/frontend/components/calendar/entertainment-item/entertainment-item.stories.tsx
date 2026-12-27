@@ -109,10 +109,9 @@ export const Episode = meta.story({
 });
 
 Episode.test("Links to the episode on the show's page", async ({ canvas }) => {
-  await expect(canvas.getByRole("link", { name: /S08E01/u })).toHaveAttribute(
-    "href",
-    "/details/media/show/121361/seasons/8/episodes/1",
-  );
+  await expect(
+    canvas.getByRole("link", { name: /Game of Thrones - S08E01/u }),
+  ).toHaveAttribute("href", "/details/media/show/121361/seasons/8/episodes/1");
 });
 
 export const Season = meta.story({
@@ -203,5 +202,23 @@ LongShowName.test(
         link.getBoundingClientRect().right,
       );
     }
+  },
+);
+
+LongShowName.test(
+  "Leaves out the dash after a name that's cut off",
+  async ({ canvas }) => {
+    const [link] = canvas.getAllByRole("link");
+
+    if (!link) {
+      throw new Error("There is no entry with room for both");
+    }
+
+    const name = within(link).getByText(/Rings of Power/u);
+    const dash = within(name).getByText("-");
+
+    await expect(dash.getBoundingClientRect().left).toBeGreaterThan(
+      name.getBoundingClientRect().right,
+    );
   },
 );
