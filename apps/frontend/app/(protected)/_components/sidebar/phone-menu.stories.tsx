@@ -20,6 +20,8 @@ const meta = preview.meta({
         hidden: true,
       },
       { href: "/library", icon: <Library />, label: "Library" },
+    ],
+    menuItems: [
       { href: "/profile", icon: <User />, label: "Profile" },
       { href: "/queues", icon: <Layers />, label: "Queues" },
     ],
@@ -72,19 +74,14 @@ LoggedIn.test("Has every page the user can open, once", async () => {
 
 LoggedIn.test(
   "Has the user's profile, the themes and the way out",
-  async ({ userEvent }) => {
+  async () => {
     const menu = await findMenu();
 
     await expect(
       menu.getByRole("link", { name: /John Doe.*Profile/u }),
     ).toHaveAttribute("href", "/profile");
     await expect(menu.getByRole("button", { name: "Logout" })).toBeVisible();
-
-    await userEvent.click(menu.getByRole("button", { name: "Change Theme" }));
-
-    await expect(
-      await screen.findByRole("menuitem", { name: "Dark Matter" }),
-    ).toBeInTheDocument();
+    await expect(menu.getByRole("radiogroup", { name: "Theme" })).toBeVisible();
   },
 );
 

@@ -2,12 +2,22 @@ import { expect, waitFor, within } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { defaultPosterIconStyle } from "#components/providers/poster-icons-provider.tsx";
-import { defaultTheme } from "#components/providers/theme-provider.tsx";
+import { defaultTheme, themes } from "#components/providers/theme-provider.tsx";
 import { ThemeSwitcher } from "#components/theme-switcher/theme-switcher.tsx";
+
+import type { StoryContext } from "@storybook/nextjs-vite";
 
 const meta = preview.meta({
   title: "Components/Theme Switcher",
   component: ThemeSwitcher,
+  // Like in the menu it's a part of
+  decorators: [
+    (Story) => (
+      <div className="w-54 rounded-2xl bg-zinc-950 p-2 text-sm">
+        <Story />
+      </div>
+    ),
+  ],
   beforeEach() {
     return () => {
       localStorage.setItem("theme", defaultTheme);
@@ -16,36 +26,23 @@ const meta = preview.meta({
   },
 });
 
+const getThemes = (canvas: StoryContext["canvas"]) =>
+  within(canvas.getByRole("radiogroup", { name: "Theme" }));
+
 export const Default = meta.story({});
 
 Default.test(
-  "Switches the theme when a selection is made",
-  async ({ canvas, canvasElement, userEvent }) => {
+  "Switches the theme when its colours are picked",
+  async ({ canvas, userEvent }) => {
     const testCases = [
-      [/amber minimal/iu, "amberminimal"],
-      [/amethyst haze/iu, "amethysthaze"],
+      ["Amber Minimal", "amberminimal"],
+      ["Amethyst Haze", "amethysthaze"],
     ] as const;
 
-    const body = within(canvasElement.ownerDocument.body);
-
     for (const [themeName, themeValue] of testCases) {
-      const button = await canvas.findByRole("button", {
-        name: /change theme/iu,
-      });
+      const theme = getThemes(canvas).getByRole("radio", { name: themeName });
 
-      await userEvent.click(button);
-
-      const menu = within(
-        await body.findByRole("menu", {
-          name: /change theme/iu,
-        }),
-      );
-
-      const themeOption = await menu.findByRole("menuitem", {
-        name: themeName,
-      });
-
-      await userEvent.click(themeOption);
+      await userEvent.click(theme);
 
       await waitFor(async () => {
         await expect(document.documentElement).toHaveAttribute(
@@ -53,54 +50,56 @@ Default.test(
           themeValue,
         );
       });
-
-      // The menu returns focus to the button once it has closed, opening its tooltip, so wait for it to settle
-      await waitFor(async () => {
-        await expect(button).toHaveFocus();
-      });
+      await expect(theme).toBeChecked();
     }
   },
 );
 
 Default.test(
+  "Shows the name of the theme that's pointed at",
+  async ({ canvas, userEvent }) => {
+    const theme = getThemes(canvas).getByRole("radio", { name: "Catppuccin" });
+
+    await expect(canvas.getByText(themes[defaultTheme])).toBeVisible();
+
+    await userEvent.hover(theme);
+
+    await expect(canvas.getByText("Catppuccin")).toBeVisible();
+
+    await userEvent.unhover(theme);
+
+    await expect(canvas.getByText(themes[defaultTheme])).toBeVisible();
+  },
+);
+
+// Each theme's styles have to be there for its preview too, or it shows the colours of the current one
+Default.test("Shows every theme in its own colours", async ({ canvas }) => {
+  const previews = getThemes(canvas)
+    .getAllByRole("radio")
+    .map(
+      ({ firstElementChild: colours }) =>
+        colours && getComputedStyle(colours).backgroundImage,
+    );
+
+  await expect(new Set(previews).size).toBe(Object.keys(themes).length);
+});
+
+Default.test(
   "Switches the poster icons when a look is picked",
-  async ({ canvas, canvasElement, userEvent }) => {
+  async ({ canvas, userEvent }) => {
     const testCases = [
-      [/dark glass/iu, "glass"],
-      [/coloured/iu, "coloured"],
+      ["Dark glass", "glass"],
+      ["Coloured", "coloured"],
     ] as const;
 
-    const body = within(canvasElement.ownerDocument.body);
-
     for (const [lookName, lookValue] of testCases) {
-      const button = await canvas.findByRole("button", {
-        name: /change theme/iu,
-      });
-
-      await userEvent.click(button);
-
-      const menu = within(
-        await body.findByRole("menu", {
-          name: /change theme/iu,
-        }),
-      );
-
-      await userEvent.click(
-        await menu.findByRole("menuitem", {
-          name: lookName,
-        }),
-      );
+      await userEvent.click(canvas.getByRole("radio", { name: lookName }));
 
       await waitFor(async () => {
         await expect(document.body).toHaveAttribute(
           "data-poster-icons",
           lookValue,
         );
-      });
-
-      // The menu returns focus to the button once it has closed, so wait for it to settle
-      await waitFor(async () => {
-        await expect(button).toHaveFocus();
       });
     }
   },

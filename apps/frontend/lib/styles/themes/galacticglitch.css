@@ -1,4 +1,5 @@
-html[data-theme="galacticglitch"] {
+html[data-theme="galacticglitch"],
+[data-theme-preview="galacticglitch"] {
   --background: oklch(0.0984 0.0682 264.052);
   --foreground: oklch(0.8664 0.2948 142.4953);
   --card: oklch(0.2284 0.0384 282.9324);

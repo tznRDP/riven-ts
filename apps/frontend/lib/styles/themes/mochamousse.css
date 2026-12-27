@@ -1,4 +1,5 @@
-html[data-theme="mochamousse"] {
+html[data-theme="mochamousse"],
+[data-theme-preview="mochamousse"] {
   --background: oklch(0.2721 0.0141 48.1783);
   --foreground: oklch(0.9529 0.0146 102.4597);
   --card: oklch(0.3291 0.0156 50.8936);

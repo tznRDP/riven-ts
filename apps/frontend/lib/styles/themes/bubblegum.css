@@ -1,4 +1,5 @@
-html[data-theme="bubblegum"] {
+html[data-theme="bubblegum"],
+[data-theme-preview="bubblegum"] {
   --background: oklch(0.2497 0.0305 234.1628);
   --foreground: oklch(0.9306 0.0197 349.0785);
   --card: oklch(0.2902 0.0299 233.5352);

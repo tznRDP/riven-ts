@@ -17,6 +17,8 @@ interface PageWrapperProps {
   user: User | undefined;
   userAgentHeader: string | null;
   sidebarItems: readonly SidebarItem[];
+  /** The pages that go in the user's menu */
+  menuItems: readonly SidebarItem[];
 }
 
 /**
@@ -25,6 +27,7 @@ interface PageWrapperProps {
  */
 export function PageWrapper({
   children,
+  menuItems,
   sidebarItems,
   user,
   userAgentHeader,
@@ -39,9 +42,19 @@ export function PageWrapper({
         md:grid-cols-[auto_1fr]
       "
     >
-      <Sidebar items={sidebarItems} currentPath={pathname} user={user} />
+      <Sidebar
+        items={sidebarItems}
+        menuItems={menuItems}
+        currentPath={pathname}
+        user={user}
+      />
       <Header modifierKey={userAgentHeader?.includes("Mac") ? "⌘" : "⌃"}>
-        <PhoneMenu items={sidebarItems} currentPath={pathname} user={user} />
+        <PhoneMenu
+          items={sidebarItems}
+          menuItems={menuItems}
+          currentPath={pathname}
+          user={user}
+        />
       </Header>
       <PageShell className="z-1">
         <ImmersiveBackground />

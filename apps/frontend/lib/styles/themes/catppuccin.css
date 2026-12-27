@@ -1,4 +1,5 @@
-html[data-theme="catppuccin"] {
+html[data-theme="catppuccin"],
+[data-theme-preview="catppuccin"] {
   /* Base: #1e1e2e */
   --background: oklch(0.188 0.042 285.5);
   /* Text: #cdd6f4 */

@@ -1,4 +1,5 @@
-html[data-theme="t3-chat"] {
+html[data-theme="t3-chat"],
+[data-theme-preview="t3-chat"] {
   --background: oklch(0.2409 0.0201 307.5346);
   --foreground: oklch(0.8398 0.0387 309.5391);
   --card: oklch(0.2803 0.0232 307.5413);

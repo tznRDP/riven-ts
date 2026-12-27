@@ -8,11 +8,10 @@ import {
   TooltipTrigger,
 } from "#components/_ui/tooltip.tsx";
 import { NotificationCenter } from "#components/notification-center/notification-center.tsx";
-import { ThemeSwitcher } from "#components/theme-switcher/theme-switcher.tsx";
 import { isFeatureEnabled } from "#lib/enabled-features.ts";
 
-import { LogOutButton } from "./_components/log-out-button.tsx";
-import { UserAvatar } from "./_components/user-avatar.tsx";
+import { UserMenu } from "./_components/user-menu.tsx";
+import { isCurrentPage } from "./_utilities/is-current-page.ts";
 
 import type { User } from "#lib/auth/types.ts";
 import type { ComponentProps, ReactNode } from "react";
@@ -27,13 +26,15 @@ export interface SidebarItem {
 export interface SidebarProps {
   currentPath: string;
   items: readonly SidebarItem[];
+  /** The pages that go in the user's menu */
+  menuItems: readonly SidebarItem[];
   user: User | undefined;
 }
 
 /**
  * Desktop icon sidebar with tooltipped main navigation links and the user menu.
  */
-export function Sidebar({ currentPath, items, user }: SidebarProps) {
+export function Sidebar({ currentPath, items, menuItems, user }: SidebarProps) {
   return (
     <aside
       className="
@@ -56,7 +57,7 @@ export function Sidebar({ currentPath, items, user }: SidebarProps) {
             return null;
           }
 
-          const isCurrentPath = currentPath === item.href;
+          const isCurrentPath = isCurrentPage(currentPath, item.href);
 
           return (
             <Tooltip key={item.href}>
@@ -100,30 +101,7 @@ export function Sidebar({ currentPath, items, user }: SidebarProps) {
             }}
           />
         )}
-        <ThemeSwitcher />
-        {user ? (
-          <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link
-                  href="/profile"
-                  className="cursor-pointer"
-                  aria-label="Profile"
-                >
-                  <UserAvatar user={user} />
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                <p className="font-medium">{user.name}</p>
-              </TooltipContent>
-            </Tooltip>
-            <LogOutButton />
-          </>
-        ) : (
-          <Link aria-label="Login" className="cursor-pointer" href="/login">
-            <UserAvatar user={{ name: "Guest", image: null }} />
-          </Link>
-        )}
+        <UserMenu currentPath={currentPath} items={menuItems} user={user} />
       </div>
     </aside>
   );
