@@ -1,7 +1,8 @@
 import { BaseDataSource, DataSourceHTTPError } from "@repo/util-plugin-sdk";
+import { EpisodeFinaleType } from "@repo/util-plugin-sdk/dto/enums/episode-finale-type.enum";
 import { StatusCodes } from "@repo/util-plugin-sdk/utilities/status-codes";
 
-import { DateTime } from "luxon";
+import { DateTime, Duration } from "luxon";
 import z from "zod";
 
 import { episodeBaseRecordSchema } from "../__generated__/zod/episodeBaseRecordSchema.ts";
@@ -22,6 +23,10 @@ import type { IndexerSeason } from "@repo/util-plugin-sdk/dto/types/indexer-seas
 type OfficialSeasonRecord = SeasonBaseRecordSchema & {
   id: number;
   number: number;
+};
+
+const finalesCacheOptions = {
+  ttl: Duration.fromObject({ hours: 12 }).as("seconds"),
 };
 
 class TvdbAPIError extends Error {
@@ -71,6 +76,50 @@ export class TvdbAPI extends BaseDataSource<TvdbSettings> {
    * @param language The language code of the episodes to retrieve (default: "eng")
    */
   public async getAllEpisodesInOfficialOrder(id: string, language = "eng") {
+    return this.#getEpisodePages(id, language, (path) =>
+      this.get<unknown>(path),
+    );
+  }
+
+  /**
+   * Find out whether an episode is the last one of its season, or of the whole
+   * series, which TVDB says once it knows.
+   *
+   * The answer is kept for 12 hours, apart from the one for everything else
+   * about the episodes, which has to be up to date.
+   *
+   * @param id The TVDB id of the series the episode belongs to
+   * @param seasonNumber The official season number
+   * @param episodeNumber The number of the episode within its season
+   * @returns What it's the last one of, or `null` if it isn't, or if TVDB doesn't know
+   */
+  public async getFinaleType(
+    id: string,
+    seasonNumber: number,
+    episodeNumber: number,
+  ) {
+    const episodes = await this.#getEpisodePages(id, "eng", (path) =>
+      this.get<unknown>(path, {
+        cacheKey: `finales ${path}`,
+        cacheOptions: finalesCacheOptions,
+      }),
+    );
+    const episode = episodes.find(
+      (candidate) =>
+        candidate.seasonNumber === seasonNumber &&
+        candidate.number === episodeNumber,
+    );
+
+    // It can also be the last one before a break, which isn't the end of anything
+    return EpisodeFinaleType.safeParse(episode?.finaleType).data ?? null;
+  }
+
+  /** Retrieve the episodes of a series from every page there is of them. */
+  async #getEpisodePages(
+    id: string,
+    language: string,
+    getPage: (path: string) => Promise<unknown>,
+  ) {
     let nextUrl = `series/${id}/episodes/official/${language}`;
 
     const responseSchema = getAllSeries200Schema.extend({
@@ -82,7 +131,7 @@ export class TvdbAPI extends BaseDataSource<TvdbSettings> {
     const allEpisodes: EpisodeBaseRecordSchema[] = [];
 
     do {
-      const response = await this.get<unknown>(nextUrl);
+      const response = await getPage(nextUrl);
       const { data, links } = responseSchema.parse(response);
 
       if (data.episodes.length === 0) {

@@ -3,17 +3,12 @@ import { SeerrAPI, plugin as seerrPlugin } from "@repo/plugin-seerr";
 import { Rating } from "@repo/util-plugin-sdk/dto/types/rating.type";
 import { Ratings } from "@repo/util-plugin-sdk/dto/types/ratings.type";
 
-import { setTimeout } from "node:timers/promises";
 import { Authorized, Ctx, FieldResolver, Resolver, Root } from "type-graphql";
+
+import { lookUp } from "#graphql/utilities/look-up.ts";
 
 import type { ApolloServerContext } from "#graphql/context.ts";
 import type { IndexerData } from "@repo/util-plugin-sdk/dto/types/indexer-data.type";
-
-/**
- * How long a page waits for a score from another source before showing the item
- * without it. The answer is still kept for the next visit.
- */
-const lookupTimeoutMs = 3000;
 
 type RottenTomatoesRatings = Pick<
   Ratings,
@@ -54,7 +49,7 @@ export class RatingsResolver {
       return ratings.imdb ?? null;
     }
 
-    return this.#lookUp(
+    return lookUp(
       mdblist.getImdbRating(item.type, item.id),
       `IMDb rating of ${item.title}`,
       context,
@@ -102,30 +97,12 @@ export class RatingsResolver {
       return null;
     }
 
-    ratings.rottenTomatoesLookup ??= this.#lookUp(
+    ratings.rottenTomatoesLookup ??= lookUp(
       seerr.getRottenTomatoesRatings(item.type, item.tmdbId),
       `Rotten Tomatoes scores of ${item.title}`,
       context,
     );
 
     return ratings.rottenTomatoesLookup;
-  }
-
-  /** Waits for a lookup, but not for long, and does without it if it fails. */
-  async #lookUp<T>(
-    lookup: Promise<T>,
-    description: string,
-    { logger }: ApolloServerContext,
-  ): Promise<T | null> {
-    try {
-      return await Promise.race([
-        lookup,
-        setTimeout(lookupTimeoutMs, null, { ref: false }),
-      ]);
-    } catch (error) {
-      logger.warn(`Unable to get the ${description}`, { err: error });
-
-      return null;
-    }
   }
 }

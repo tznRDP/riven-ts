@@ -12,6 +12,7 @@ const options = [
   { id: "shows", label: "Shows", type: "show", icon: Tv },
   { id: "seasons", label: "Seasons", type: "season", icon: Tv },
   { id: "episodes", label: "Episodes", type: "episode", icon: Tv },
+  { id: "specials", label: "Specials", type: "special", icon: Tv },
 ] as const satisfies readonly FilterOption[];
 
 const meta = preview.meta({
@@ -45,6 +46,7 @@ export const AllSelected = meta.story({
       episode: true,
       show: true,
       season: true,
+      special: true,
     },
   },
 });
@@ -71,6 +73,7 @@ export const SomeSelected = meta.story({
       episode: false,
       show: true,
       season: false,
+      special: true,
     },
   },
 });

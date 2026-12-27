@@ -32,7 +32,7 @@ export function CalendarDayCell({ day, isToday }: CalendarDayCellProps) {
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
       role="gridcell"
       className={cn(
-        "group/day min-h-32 rounded-md border p-2 transition-colors",
+        "group/day min-h-32 rounded-md border p-1.5 transition-colors",
         isCurrentMonth
           ? `
             border-border/70 bg-background/50
@@ -43,11 +43,11 @@ export function CalendarDayCell({ day, isToday }: CalendarDayCellProps) {
         isToday && "border-primary/70 bg-primary/5",
       )}
     >
-      <div className="mb-2 flex items-start justify-between gap-2">
+      <div className="mb-1.5 flex items-start justify-between gap-2">
         <div
           className={cn(
             `
-              flex size-7 items-center justify-center rounded-md text-sm
+              flex size-6 items-center justify-center rounded-md text-sm
               font-semibold
             `,
             getDayNumberClassName(isToday, isCurrentMonth),

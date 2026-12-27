@@ -15,8 +15,13 @@ const meta = preview.meta({
       {
         id: UUID.parse(crypto.randomUUID()),
         primaryExternalId: "94605",
-        fullTitle: "Arcane - S02E03 - Finally Got the Name Right",
         type: "episode" as const,
+        title: "Finally Got the Name Right",
+        show: {
+          title: "Arcane",
+          posterPath:
+            "https://image.tmdb.org/t/p/w500/fqldf2t8ztc9aiwn3k6mlX3tvRT.jpg",
+        },
         releaseDate: DateTime.fromObject({
           year: 2026,
           month: 9,
@@ -24,13 +29,17 @@ const meta = preview.meta({
         }).toISO(),
         seasonNumber: 2,
         number: 3,
+        finaleType: null,
         state: "completed" as const,
       },
       {
         id: UUID.parse(crypto.randomUUID()),
         primaryExternalId: "603692",
-        fullTitle: "John Wick: Chapter 4",
         type: "movie" as const,
+        title: "John Wick: Chapter 4",
+        genres: ["Action", "Thriller", "Crime"],
+        posterPath:
+          "https://image.tmdb.org/t/p/w500/vZloFAK7NmvMGKE7VkF5UHaz0I.jpg",
         releaseDate: DateTime.fromObject({
           year: 2026,
           month: 9,
@@ -41,14 +50,36 @@ const meta = preview.meta({
       {
         id: UUID.parse(crypto.randomUUID()),
         primaryExternalId: "1399",
-        fullTitle: "Game of Thrones",
         type: "show" as const,
+        title: "Game of Thrones",
+        posterPath:
+          "https://image.tmdb.org/t/p/w500/1XS1oqL89opfnbLl8WnZY1O1uJx.jpg",
         releaseDate: DateTime.fromObject({
           year: 2026,
           month: 8,
           day: 4,
         }).toISO(),
         state: "completed" as const,
+      },
+      {
+        id: UUID.parse(crypto.randomUUID()),
+        primaryExternalId: "94605",
+        type: "episode" as const,
+        title: "Bridging the Rift",
+        show: {
+          title: "Arcane",
+          posterPath:
+            "https://image.tmdb.org/t/p/w500/fqldf2t8ztc9aiwn3k6mlX3tvRT.jpg",
+        },
+        releaseDate: DateTime.fromObject({
+          year: 2026,
+          month: 9,
+          day: 11,
+        }).toISO(),
+        seasonNumber: 0,
+        number: 1,
+        finaleType: null,
+        state: "indexed" as const,
       },
     ],
   },
@@ -157,6 +188,28 @@ Desktop.test(
     await expect(
       await within(currentDateCell).findAllByRole("link"),
     ).toHaveLength(1);
+  },
+);
+
+Desktop.test(
+  "Keeps specials when episodes are filtered out, and the other way around",
+  async ({ canvas, userEvent }) => {
+    const special = { name: /Arcane.*Special/u };
+
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Episodes" }));
+
+    await expect(canvas.getByRole("link", special)).toBeInTheDocument();
+    await expect(
+      canvas.queryByRole("link", { name: /S02E03/u }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Episodes" }));
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Specials" }));
+
+    await expect(canvas.queryByRole("link", special)).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("link", { name: /S02E03/u }),
+    ).toBeInTheDocument();
   },
 );
 
@@ -441,6 +494,8 @@ Desktop.test(
   },
 );
 
+const vinterhamn = { title: "Vinterhamn", posterPath: null };
+
 const premiere = {
   primaryExternalId: "456245",
   releaseDate: DateTime.fromObject({ year: 2026, month: 9, day: 4 }).toISO(),
@@ -455,13 +510,14 @@ export const NewShow = Desktop.extend({
         ...premiere,
         id: UUID.parse(crypto.randomUUID()),
         type: "show",
-        fullTitle: "Vinterhamn",
+        ...vinterhamn,
       },
       {
         ...premiere,
         id: UUID.parse(crypto.randomUUID()),
         type: "season",
-        fullTitle: "Vinterhamn - S01",
+        title: "Season 01",
+        show: vinterhamn,
         number: 1,
         totalEpisodes: 8,
       },
@@ -469,9 +525,11 @@ export const NewShow = Desktop.extend({
         ...premiere,
         id: UUID.parse(crypto.randomUUID()),
         type: "episode",
-        fullTitle: "Vinterhamn - S01E01 - The Light Is Out",
+        title: "The Light Is Out",
+        show: vinterhamn,
         seasonNumber: 1,
         number: 1,
+        finaleType: null,
       },
     ],
   },
@@ -484,7 +542,7 @@ NewShow.test(
       await canvas.findByRole("gridcell", { current: "date" }),
     );
     // Whichever it's about, only the first episode comes out that day
-    const name = "Vinterhamn - S01E01 - The Light Is Out";
+    const name = /Vinterhamn.*S01E01.*Series premiere · The Light Is Out/u;
     const show = "/details/media/show/456245";
 
     await expect(day.getAllByRole("link")).toHaveLength(1);

@@ -19,17 +19,36 @@ export const GET_CALENDAR_DATA: TypedDocumentNode<
         type
         primaryExternalId
         state
-        fullTitle
+      }
+
+      ... on Movie {
+        genres
+        posterPath
+      }
+
+      ... on Show {
+        posterPath
       }
 
       ... on Season {
         number
         totalEpisodes
+        show {
+          id
+          title
+          posterPath
+        }
       }
 
       ... on Episode {
         number
         seasonNumber
+        finaleType
+        show {
+          id
+          title
+          posterPath
+        }
       }
     }
   }

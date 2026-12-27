@@ -3,6 +3,7 @@ import {
   MovieContentRatingEnum,
   ShowContentRatingEnum,
 } from "@repo/util-plugin-sdk/dto/enums/content-ratings.enum";
+import { EpisodeFinaleType } from "@repo/util-plugin-sdk/dto/enums/episode-finale-type.enum";
 import { FileSizeUnitShort } from "@repo/util-plugin-sdk/dto/enums/file-size-unit-short.enum";
 import { FileSizeUnit } from "@repo/util-plugin-sdk/dto/enums/file-size-unit.enum";
 import { IndexerDataStatus } from "@repo/util-plugin-sdk/dto/enums/indexer-data-status.enum";
@@ -74,6 +75,11 @@ export function registerEnums() {
   registerEnumType(TopLevelMediaItemType.enum, {
     name: "TopLevelMediaItemType",
     description: "The type of a top-level media item",
+  });
+
+  registerEnumType(EpisodeFinaleType.enum, {
+    name: "EpisodeFinaleType",
+    description: "What an episode is the last one of: its season or the series",
   });
 
   registerEnumType(ShowStatus.enum, {

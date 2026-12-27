@@ -1,14 +1,13 @@
 import { cn } from "cn";
 import { Film, Tv } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { z } from "zod";
 
 import { getTypeStyle } from "#components/calendar/utilities/get-type-style.ts";
-import { formatSeasonTitle } from "#lib/utils/format-season-title.ts";
 
-import type { EntertainmentItemData } from "#components/calendar/types.d.ts";
+import type { CalendarEntry } from "#components/calendar/types.d.ts";
 
-function buildItemPath(item: EntertainmentItemData) {
+function buildItemPath(item: CalendarEntry) {
   switch (item.type) {
     case "movie":
     case "show": {
@@ -24,66 +23,102 @@ function buildItemPath(item: EntertainmentItemData) {
 }
 
 export interface EntertainmentItemProps {
-  item: EntertainmentItemData;
+  item: CalendarEntry;
   compact?: boolean;
 }
 
 /**
- * One calendar release (movie, show, season or episode), styled by type, with a
- * compact variant.
+ * One calendar release (movie, show, season, episode or special) with its poster,
+ * styled by type, with a compact variant.
  */
 export function EntertainmentItem({ item, compact }: EntertainmentItemProps) {
-  const style = getTypeStyle(item.type);
-
-  function renderIcon(size = 4) {
-    z.int("EntertainmentItem size must be an integer").parse(size);
-
-    const cls = `h-${size.toFixed(0)} w-${size.toFixed(0)} shrink-0 ${style.icon}`;
-
-    if (item.type === "movie") {
-      return <Film className={cls} />;
-    }
-
-    return <Tv className={cls} />;
-  }
-
-  function renderContent() {
-    return (
-      <>
-        {!compact && renderIcon()}
-        <div className="min-w-0 flex-1 leading-none">
-          <div
-            className={cn(
-              "min-w-0 text-xs",
-              compact ? "truncate font-medium" : "font-semibold",
-            )}
-          >
-            {item.fullTitle}
-          </div>
-          {item.type === "episode" && !compact && (
-            <div className="text-xs text-muted-foreground">
-              {formatSeasonTitle(item.seasonNumber)}, Episode {item.number}
-            </div>
-          )}
-        </div>
-      </>
-    );
-  }
-
-  const classes = cn(
-    "group/item flex items-center rounded-md border transition-colors",
-    compact ? "gap-1.5 truncate px-2 py-1" : "gap-3 p-2.5",
-    style.item,
-    item.state === "completed" && "line-through opacity-60",
-    "no-underline",
-  );
+  const { code, details, displayType, name, posterPath, state } = item;
+  const style = getTypeStyle(displayType);
+  const Icon = item.type === "movie" ? Film : Tv;
 
   return (
-    <Link href={buildItemPath(item)} className={classes} title={item.fullTitle}>
-      {compact && (
-        <span className={cn("size-1.5 shrink-0 rounded-full", style.dot)} />
+    <Link
+      href={buildItemPath(item)}
+      className={cn(
+        `
+          @container/entry flex overflow-hidden rounded-md border
+          transition-colors
+        `,
+        style.item,
+        state === "completed" && "opacity-60",
       )}
-      {renderContent()}
+      title={[code ? `${name} - ${code}` : name, details]
+        .filter(Boolean)
+        .join("\n")}
+    >
+      <div
+        className={cn(
+          "relative shrink-0 items-center justify-center",
+          compact
+            ? `
+              hidden w-7
+              @[8rem]/entry:flex
+            `
+            : "flex w-10",
+        )}
+      >
+        {posterPath ? (
+          <Image
+            alt=""
+            src={posterPath}
+            className="object-cover"
+            fill
+            sizes={compact ? "28px" : "40px"}
+          />
+        ) : (
+          <Icon className={cn("size-4", style.icon)} />
+        )}
+      </div>
+      <div
+        className={cn("min-w-0 flex-1", compact ? "px-2 py-1" : "px-3 py-1.5")}
+      >
+        {/* Always two lines high: a long name without a code gets both, and hides the details */}
+        <div className={cn("overflow-hidden", compact ? "h-7.5" : "h-9")}>
+          <div
+            className={cn(
+              "font-semibold",
+              compact ? "text-xs/3.75" : "text-sm/4.5",
+              code ? "flex" : "line-clamp-2",
+            )}
+          >
+            {code ? (
+              <>
+                <span className="truncate">{name}</span>
+                <span
+                  className="
+                    hidden shrink-0 whitespace-pre
+                    @[12rem]/entry:block
+                  "
+                >
+                  {` - ${code}`}
+                </span>
+              </>
+            ) : (
+              name
+            )}
+          </div>
+          <div
+            className={cn(
+              "truncate opacity-75",
+              compact ? "text-[11px]/3.75" : "text-xs/4.5",
+            )}
+          >
+            {/* Without the room for both, the name gets the first line to itself */}
+            {code && (
+              <span className="@[12rem]/entry:hidden">
+                {code}
+                {details && " · "}
+              </span>
+            )}
+            {details}
+          </div>
+        </div>
+      </div>
     </Link>
   );
 }
