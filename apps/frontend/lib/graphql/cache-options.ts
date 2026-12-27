@@ -15,5 +15,7 @@ export const cacheOptions = {
     TmdbIndexerData: {
       keyFields: ["type", "id"],
     },
+    // Everything that's asked about a search is part of the same one
+    TmdbSearch: { keyFields: false, merge: true },
   },
 } satisfies InMemoryCacheConfig;

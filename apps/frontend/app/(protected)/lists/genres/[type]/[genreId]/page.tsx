@@ -29,7 +29,9 @@ export default async function GenrePage({
     notFound();
   }
 
-  const fetchPage = fetchDiscoverPage.bind(null, { type, genreId });
+  const fetchPage = fetchDiscoverPage.bind(null, {
+    [type]: { genreIds: [genreId] },
+  });
 
   return (
     <ListPage

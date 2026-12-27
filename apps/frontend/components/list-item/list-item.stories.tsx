@@ -140,3 +140,41 @@ Default.test(
     await expect(canvas.queryByTitle("Completed")).not.toBeInTheDocument();
   },
 );
+
+export const Person = Default.extend({
+  args: {
+    mediaItem: {
+      id: "130640",
+      title: "Hailee Steinfeld",
+      posterUrl: faker.image.url(),
+      type: "person",
+      profession: "Actress",
+    },
+    href: "/details/person/130640",
+  },
+});
+
+Person.test("Says what they're best known as", async ({ canvas }) => {
+  await expect(
+    canvas.getByRole("link", { name: /Hailee Steinfeld.*Actress/u }),
+  ).toBeVisible();
+});
+
+export const Studio = Default.extend({
+  args: {
+    mediaItem: {
+      id: "41077",
+      title: "A24",
+      posterUrl:
+        "https://image.tmdb.org/t/p/w500/nxUlI9IPiieWnzHviapG0akZkz8.png",
+      type: "company",
+    },
+    href: "/explore?studio=41077",
+  },
+});
+
+Studio.test("Links to what the studio made", async ({ canvas }) => {
+  await expect(
+    canvas.getByRole("link", { name: /A24.*Studio/u }),
+  ).toHaveAttribute("href", "/explore?studio=41077");
+});

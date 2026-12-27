@@ -20,6 +20,9 @@ export interface MediaItemStateLookup {
   state?: MediaItemState | null;
 }
 
+/** Anything with a poster: people and studios are never in the library. */
+type PosterItem = Omit<MediaItemStateLookup, "type"> & { type: string };
+
 const keyOf = ({ id, type }: { id: string; type: string }) => `${type}:${id}`;
 
 interface MediaItemStates {
@@ -91,7 +94,7 @@ export function useMediaItemStates() {
 
   return {
     isLoading: context?.isLoading ?? false,
-    getState: (item: MediaItemStateLookup) =>
+    getState: (item: PosterItem) =>
       item.state ?? context?.states.get(keyOf(item)),
   };
 }
@@ -101,7 +104,7 @@ export function useMediaItemStates() {
  * `MediaItemStatesProvider` above it looked up. Undefined when the item isn't
  * in the library.
  */
-export function useMediaItemState(item: MediaItemStateLookup) {
+export function useMediaItemState(item: PosterItem) {
   const { getState } = useMediaItemStates();
 
   return getState(item);

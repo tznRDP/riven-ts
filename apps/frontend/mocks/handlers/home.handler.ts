@@ -6,17 +6,17 @@ import { HttpResponse } from "msw/http";
 import { GET_RECENTLY_ADDED } from "#app/(protected)/(home)/_components/recently-added/_queries/get-recently-added.query.ts";
 import { GET_TMDB_GENRES } from "#app/(protected)/(home)/_components/tmdb-genres/_queries/get-tmdb-genres.query.ts";
 import { GET_TMDB_NOW_PLAYING } from "#app/(protected)/(home)/_components/tmdb-now-playing/_queries/get-tmdb-now-playing.query.ts";
-import { GET_TMDB_TRENDING_MOVIES } from "#app/(protected)/(home)/_components/tmdb-trending-movies/_queries/get-tmdb-trending-movies.ts";
-import { GET_TMDB_TRENDING_SHOWS } from "#app/(protected)/(home)/_components/tmdb-trending-shows/_queries/get-tmdb-trending-shows.ts";
 import { GET_TMDB_DISCOVER } from "#app/(protected)/_queries/get-tmdb-discover.query.ts";
+import { GET_TMDB_TRENDING_MOVIES } from "#app/(protected)/_queries/get-tmdb-trending-movies.query.ts";
+import { GET_TMDB_TRENDING_SHOWS } from "#app/(protected)/_queries/get-tmdb-trending-shows.query.ts";
 import { api } from "#mocks/graphql.ts";
 
 import type { GetRecentlyAddedQuery } from "#app/(protected)/(home)/_components/recently-added/_queries/get-recently-added.query.typegen.ts";
 import type { GetTmdbGenresQuery } from "#app/(protected)/(home)/_components/tmdb-genres/_queries/get-tmdb-genres.query.typegen.ts";
 import type { GetTmdbNowPlayingQuery } from "#app/(protected)/(home)/_components/tmdb-now-playing/_queries/get-tmdb-now-playing.query.typegen.ts";
-import type { GetTmdbTrendingMoviesQuery } from "#app/(protected)/(home)/_components/tmdb-trending-movies/_queries/get-tmdb-trending-movies.typegen.ts";
-import type { GetTmdbTrendingShowsQuery } from "#app/(protected)/(home)/_components/tmdb-trending-shows/_queries/get-tmdb-trending-shows.typegen.ts";
 import type { GetTmdbDiscoverQuery } from "#app/(protected)/_queries/get-tmdb-discover.query.typegen.ts";
+import type { GetTmdbTrendingMoviesQuery } from "#app/(protected)/_queries/get-tmdb-trending-movies.query.typegen.ts";
+import type { GetTmdbTrendingShowsQuery } from "#app/(protected)/_queries/get-tmdb-trending-shows.query.typegen.ts";
 import type {
   TmdbTrendingTimeWindow,
   TopLevelMediaItemType,
@@ -108,6 +108,7 @@ export const trendingMovies = {
       posterUrl:
         "https://image.tmdb.org/t/p/original/ulzhLuWrPK07P1YkdWQLZnQh1JL.jpg",
       year: yearOf(home.trendingMoviesToday.releaseDate),
+      isRequestable: true,
     },
   ],
   week: [
@@ -119,6 +120,7 @@ export const trendingMovies = {
       posterUrl:
         "https://image.tmdb.org/t/p/original/5rhTDKUhPYvpdQIijFIs5VoWsON.jpg",
       year: yearOf(home.trendingMoviesThisWeek.releaseDate),
+      isRequestable: true,
     },
   ],
 } as const satisfies Record<
@@ -301,9 +303,11 @@ export const createTmdbTrendingShowsHandler = (
   );
 
 export const createTmdbDiscoverHandler = () =>
-  api.query(GET_TMDB_DISCOVER, ({ variables: { type, isUpcoming } }) =>
+  api.query(GET_TMDB_DISCOVER, ({ variables: { type, filters } }) =>
     HttpResponse.json({
-      data: { tmdbDiscover: [...(isUpcoming ? upcoming : popular)[type]] },
+      data: {
+        tmdbDiscover: [...(filters?.isUpcoming ? upcoming : popular)[type]],
+      },
     }),
   );
 

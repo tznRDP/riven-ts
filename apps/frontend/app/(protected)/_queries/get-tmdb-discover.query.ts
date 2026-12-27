@@ -12,16 +12,10 @@ export const GET_TMDB_DISCOVER: TypedDocumentNode<
 > = gql`
   query GetTmdbDiscover(
     $type: TopLevelMediaItemType!
-    $isUpcoming: Boolean
-    $genreId: ID
-    $page: Int
+    $filters: TmdbDiscoverFilters! = {}
+    $page: Int! = 1
   ) {
-    tmdbDiscover(
-      type: $type
-      isUpcoming: $isUpcoming
-      genreId: $genreId
-      page: $page
-    ) {
+    tmdbDiscover(type: $type, filters: $filters, page: $page) {
       id
       title
       posterUrl

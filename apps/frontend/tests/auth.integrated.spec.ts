@@ -3,8 +3,8 @@ import { waitForHydration } from "#playwright/wait-for-hydration.ts";
 
 import type { UserRole } from "@repo/util-auth/access-control";
 
-// A protected page that renders without loading any data, so these tests don't depend on the scenario's media
-const pageWithoutData = "/explore";
+// A protected page that only loads the user's own account, so these tests don't depend on the scenario's media
+const pageWithoutMedia = "/profile";
 
 test.describe("when signed out", () => {
   for (const path of ["/", "/library", "/settings"] as const) {
@@ -31,9 +31,12 @@ test.describe("when signed in", () => {
   test("logging out returns to the login page and ends the session", async ({
     page,
   }) => {
-    await page.goto(pageWithoutData);
+    await page.goto(pageWithoutMedia);
 
-    const logoutButton = page.getByRole("button", { name: "Logout" });
+    // The one in the sidebar, as the page has one of its own
+    const logoutButton = page
+      .getByRole("complementary")
+      .getByRole("button", { name: "Logout" });
 
     await waitForHydration(logoutButton);
     await logoutButton.click();
@@ -52,7 +55,7 @@ test.describe("as an admin", () => {
   test.use({ signedInAs: "admin" });
 
   test("the settings are linked from the sidebar", async ({ page }) => {
-    await page.goto(pageWithoutData);
+    await page.goto(pageWithoutMedia);
 
     await page.getByRole("link", { name: "Settings" }).click();
 
@@ -65,7 +68,7 @@ for (const role of ["manager", "user"] as const satisfies UserRole[]) {
     test.use({ signedInAs: role });
 
     test("the settings aren't linked from the sidebar", async ({ page }) => {
-      await page.goto(pageWithoutData);
+      await page.goto(pageWithoutMedia);
 
       await expect(
         page.getByRole("navigation", { name: "Main Navigation" }),

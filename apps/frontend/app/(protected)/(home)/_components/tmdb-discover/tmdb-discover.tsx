@@ -1,41 +1,46 @@
 import { cacheLife, io } from "next/cache";
 import { Suspense } from "react";
 
-import { GET_TMDB_DISCOVER } from "#app/(protected)/_queries/get-tmdb-discover.query.ts";
+import { loadDiscoverPage } from "#app/(protected)/_data-access/load-discover-page.ts";
+import {
+  onlyFor,
+  titleTypeOptions,
+} from "#app/(protected)/_utilities/title-types.ts";
+import {
+  titleLists,
+  toListAddress,
+} from "#app/(protected)/lists/_utilities/title-lists.ts";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { ListCarouselSkeleton } from "#components/list-carousel/list-carousel-skeleton.tsx";
 import { ListCarousel } from "#components/list-carousel/list-carousel.tsx";
 import { query } from "#lib/graphql/service-client.ts";
 
-import { mediaTypeOptions } from "../media-type-options.ts";
 import { ToggledSection } from "../toggled-section.tsx";
 
-import type { TopLevelMediaItemType } from "#app/_types/__generated__/graphql.ts";
+import type { TitleType } from "#app/(protected)/_utilities/title-types.ts";
 
 interface TMDBDiscoverSlotProps {
-  type: TopLevelMediaItemType;
-  isUpcoming: boolean;
+  list: "popular" | "upcoming";
+  type: TitleType;
 }
 
-/** RSC which caches a carousel of TMDB's most popular movies or shows. */
-async function TMDBDiscoverContent({
-  type,
-  isUpcoming,
-}: TMDBDiscoverSlotProps) {
+/** RSC which caches a carousel of TMDB's most popular movies and shows. */
+async function TMDBDiscoverContent({ list, type }: TMDBDiscoverSlotProps) {
   "use cache";
 
   cacheLife("hours");
 
-  const { data } = await query({
-    query: GET_TMDB_DISCOVER,
-    variables: { type, isUpcoming },
-  });
+  const filters = { isUpcoming: list === "upcoming" };
 
-  if (!data?.tmdbDiscover) {
-    throw new Error(`Failed to load popular ${type}s`);
-  }
-
-  return <ListCarousel items={data.tmdbDiscover} ignoreAnimation />;
+  return (
+    <ListCarousel
+      items={await loadDiscoverPage(
+        query,
+        onlyFor(type, { movie: filters, show: filters }),
+      )}
+      ignoreAnimation
+    />
+  );
 }
 
 async function TMDBDiscoverLoader(props: TMDBDiscoverSlotProps) {
@@ -46,9 +51,7 @@ async function TMDBDiscoverLoader(props: TMDBDiscoverSlotProps) {
 
 function TMDBDiscoverSlot(props: TMDBDiscoverSlotProps) {
   return (
-    <ErrorFallback
-      message={`Unable to load ${props.isUpcoming ? "upcoming" : "popular"} ${props.type}s.`}
-    >
+    <ErrorFallback message={`Unable to load what's ${props.list}.`}>
       <Suspense fallback={<ListCarouselSkeleton />}>
         <TMDBDiscoverLoader {...props} />
       </Suspense>
@@ -56,38 +59,31 @@ function TMDBDiscoverSlot(props: TMDBDiscoverSlotProps) {
   );
 }
 
-/** The most popular movies and shows on TMDB. */
-export function TMDBPopular() {
+function TMDBDiscoverSection({ list }: Pick<TMDBDiscoverSlotProps, "list">) {
   return (
     <ToggledSection
-      title="Popular"
-      options={mediaTypeOptions}
+      title={titleLists[list].title}
+      options={titleTypeOptions}
       slots={{
-        movie: <TMDBDiscoverSlot type="movie" isUpcoming={false} />,
-        show: <TMDBDiscoverSlot type="show" isUpcoming={false} />,
+        all: <TMDBDiscoverSlot list={list} type="all" />,
+        movie: <TMDBDiscoverSlot list={list} type="movie" />,
+        show: <TMDBDiscoverSlot list={list} type="show" />,
       }}
       viewAllHrefs={{
-        movie: "/lists/popular/movies",
-        show: "/lists/popular/shows",
+        all: toListAddress(list),
+        movie: toListAddress(list, { type: "movie" }),
+        show: toListAddress(list, { type: "show" }),
       }}
     />
   );
 }
 
+/** The most popular movies and shows on TMDB. */
+export function TMDBPopular() {
+  return <TMDBDiscoverSection list="popular" />;
+}
+
 /** The movies and shows still to come out, by how popular they are already. */
 export function TMDBUpcoming() {
-  return (
-    <ToggledSection
-      title="Upcoming"
-      options={mediaTypeOptions}
-      slots={{
-        movie: <TMDBDiscoverSlot type="movie" isUpcoming />,
-        show: <TMDBDiscoverSlot type="show" isUpcoming />,
-      }}
-      viewAllHrefs={{
-        movie: "/lists/upcoming/movies",
-        show: "/lists/upcoming/shows",
-      }}
-    />
-  );
+  return <TMDBDiscoverSection list="upcoming" />;
 }

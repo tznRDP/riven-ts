@@ -10,8 +10,12 @@ export const GET_SEARCH_RESULTS: TypedDocumentNode<
   GetSearchResultsQuery,
   GetSearchResultsQueryVariables
 > = gql`
-  query GetSearchResults($query: String!, $page: Int!) {
-    search(query: $query, page: $page) {
+  query GetSearchResults(
+    $query: String!
+    $type: TopLevelMediaItemType
+    $page: Int!
+  ) {
+    search(query: $query, type: $type, page: $page) {
       errors {
         message
         plugin

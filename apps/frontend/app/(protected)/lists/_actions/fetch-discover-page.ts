@@ -1,19 +1,13 @@
 "use server";
 
-import { GET_TMDB_DISCOVER } from "#app/(protected)/_queries/get-tmdb-discover.query.ts";
-import { getClient } from "#lib/graphql/client.ts";
+import { query } from "#lib/graphql/client.ts";
 
-import type { GetTmdbDiscoverQueryVariables } from "#app/(protected)/_queries/get-tmdb-discover.query.typegen.ts";
+import { loadDiscoverPage } from "../../_data-access/load-discover-page.ts";
+import { toItemMap } from "../../_utilities/to-item-map.ts";
 
-/** A page of the movies or shows TMDB has for the filters, by their IDs. */
-export async function fetchDiscoverPage(
-  filters: Omit<GetTmdbDiscoverQueryVariables, "page">,
-  page: number,
-) {
-  const { data } = await getClient().query({
-    query: GET_TMDB_DISCOVER,
-    variables: { ...filters, page },
-  });
+import type { DiscoverLists } from "../../_data-access/load-discover-page.ts";
 
-  return new Map((data?.tmdbDiscover ?? []).map((item) => [item.id, item]));
+/** A page of the movies and shows TMDB has for the filters, as an item grid takes them. */
+export async function fetchDiscoverPage(lists: DiscoverLists, page: number) {
+  return toItemMap(await loadDiscoverPage(query, lists, page));
 }

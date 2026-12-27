@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 
 import { Badge } from "#components/_ui/badge.tsx";
+import { LinkPendingMark } from "#components/link-pending-mark/link-pending-mark.tsx";
 import { ItemStateMarker } from "#components/media/item-state-marker/item-state-marker.tsx";
 import { PortraitCard } from "#components/portrait-card/portrait-card.tsx";
 import { useCardSelection } from "#components/providers/card-selection-provider.tsx";
@@ -24,18 +25,25 @@ interface ListItemProps extends Pick<
    * own `state`, or else from a `MediaItemStatesProvider` above it.
    */
   mediaItem: SetOptional<
-    Pick<
-      IndexerData,
-      "id" | "title" | "posterUrl" | "type" | "year" | "isRequestable"
-    >,
+    Pick<IndexerData, "id" | "title" | "posterUrl" | "year" | "isRequestable">,
     "isRequestable"
-  > & { state?: MediaItemState | null };
+  > & {
+    /** People and studios are in search results too: `posterUrl` is a person's photo, or a studio's logo. */
+    type: IndexerData["type"] | "person" | "company";
+    /** What a person is best known as, like Actor. */
+    profession?: string | null;
+    state?: MediaItemState | null;
+  };
   badge?: {
     text: string;
     variant: string;
   };
   isSelectable?: boolean;
-  href?: LinkProps<`/details/media/${string}/${string}`>["href"];
+  href?: LinkProps<
+    | `/details/media/${string}/${string}`
+    | `/details/person/${string}`
+    | `/explore?${string}`
+  >["href"];
 }
 
 const notRequestableBadge = {
@@ -44,7 +52,7 @@ const notRequestableBadge = {
 } as const satisfies ListItemProps["badge"];
 
 /**
- * Poster card for a media item, linking to its details page. Can be selected
+ * Poster card for a media item, a person or a studio, linking to its page. Can be selected
  * when inside `CardSelectionProvider`, where a click anywhere on it does so
  * while items are being selected.
  */
@@ -86,7 +94,7 @@ export function ListItem({
     } else if ([mediaItem.type, normalisedType].includes("movie")) {
       parts.push("Movie");
     } else if ([mediaItem.type, normalisedType].includes("person")) {
-      parts.push("Person");
+      parts.push(mediaItem.profession ?? "Person");
     } else if ([mediaItem.type, normalisedType].includes("company")) {
       parts.push("Studio");
     }
@@ -96,7 +104,7 @@ export function ListItem({
     }
 
     return parts.join(" • ") || null;
-  }, [mediaItem.type, mediaItem.year, normalisedType]);
+  }, [mediaItem.profession, mediaItem.type, mediaItem.year, normalisedType]);
 
   const containerClasses = cn(
     `
@@ -118,6 +126,7 @@ export function ListItem({
         title={mediaItem.title}
         subtitle={subtitle}
         image={mediaItem.posterUrl ?? null}
+        isLogo={mediaItem.type === "company"}
         {...(isSelectable &&
           cardSelectionContext && {
             isSelectable: true,
@@ -165,6 +174,8 @@ export function ListItem({
           })}
       >
         {renderCardContent()}
+        {/* Everything a studio made shows on Explore, where its card is too */}
+        {mediaItem.type === "company" && <LinkPendingMark />}
       </Link>
     );
   }

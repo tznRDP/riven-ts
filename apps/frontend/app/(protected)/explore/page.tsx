@@ -1,79 +1,50 @@
-import { getClient } from "#lib/graphql/client.ts";
+import { Suspense } from "react";
 
-import { InfiniteItemGrid } from "../_components/infinite-item-grid/infinite-item-grid";
-import { GET_SEARCH_RESULTS } from "./_queries/get-search-results.query";
+import { Skeleton } from "#components/_ui/skeleton.tsx";
 
-async function fetchSearchResults(searchQuery: string, page: number) {
-  const { data } = await getClient().query({
-    query: GET_SEARCH_RESULTS,
-    variables: {
-      query: searchQuery,
-      page,
-    },
-  });
-
-  if (!data) {
-    throw new Error("Failed to load search results");
-  }
-
-  // Item IDs are only unique within a plugin and media type
-  const items = new Map(
-    data.search.results.map(({ plugin, item }) => [
-      `${plugin}:${item.type}:${item.id}`,
-      item,
-    ]),
-  );
-
-  return { items, errors: data.search.errors };
-}
-
-async function fetchSearchResultsPage(searchQuery: string, page: number) {
-  "use server";
-
-  const { items } = await fetchSearchResults(searchQuery, page);
-
-  return items;
-}
+import { ExploreContent } from "./_components/explore-content.tsx";
+import { ExploreLine } from "./_components/explore-line.tsx";
+import {
+  ExploreSkeleton,
+  PicksSkeleton,
+} from "./_components/explore-skeleton.tsx";
 
 /**
- * Explore route showing paged search results for the `query` search param,
- * noting any sources that failed to search.
+ * Explore route: results for the `query` search param, or without one, picks to
+ * browse, popular people and studios. Which of them is up to the tabs in its
+ * layout, by the `type` search param.
  */
-export default async function ExplorePage({
-  searchParams,
-}: PageProps<"/explore">) {
-  const { query: searchQuery } = await searchParams;
-
-  if (!searchQuery) {
-    return (
-      <p className="col-span-full text-muted-foreground">
-        Enter a search term to find movies and shows.
-      </p>
-    );
-  }
-
-  if (typeof searchQuery !== "string") {
-    throw new TypeError("Invalid search query");
-  }
-
-  const { items, errors } = await fetchSearchResults(searchQuery, 1);
-
+export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
   return (
     <>
-      {errors.length > 0 && (
-        <p className="col-span-full text-sm text-muted-foreground">
-          Some sources could not be searched:{" "}
-          {errors
-            .map(({ plugin, message }) => `${plugin} (${message})`)
-            .join(", ")}
-        </p>
-      )}
-      <InfiniteItemGrid
-        key={searchQuery}
-        fetchPage={fetchSearchResultsPage.bind(null, searchQuery)}
-        initialData={items}
-        noItemsFoundMessage={`No items found matching "${searchQuery}"`}
-      />
+      <div
+        className="
+          z-10 row-start-2 mt-2 flex h-6 min-w-0 items-center gap-2
+          whitespace-nowrap text-zinc-400
+        "
+      >
+        <Suspense fallback={<Skeleton className="h-4 w-48" />}>
+          <ExploreLine searchParams={searchParams} />
+        </Suspense>
+      </div>
+      {/* Dimmed while a tab or a link to something else here is on its way */}
+      <div
+        className="
+          col-span-full row-start-4 mt-8 min-w-0 transition-opacity duration-300
+          group-has-data-pending/explore:opacity-50
+          xl:row-start-3
+        "
+      >
+        <Suspense
+          fallback={
+            <Suspense fallback={<PicksSkeleton />}>
+              <ExploreSkeleton />
+            </Suspense>
+          }
+        >
+          <ExploreContent searchParams={searchParams} />
+        </Suspense>
+      </div>
     </>
   );
 }

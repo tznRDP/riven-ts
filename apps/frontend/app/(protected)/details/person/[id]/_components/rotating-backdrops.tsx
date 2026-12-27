@@ -2,10 +2,9 @@
 
 import Image from "next/image";
 
+import { useRotatingIndex } from "#app/(protected)/_hooks/use-rotating-index.ts";
 import { BackdropBackground } from "#components/media/backdrop-background/backdrop-background.tsx";
 import { HeroBanner } from "#components/media/hero-banner/hero-banner.tsx";
-
-import { useRotatingBackdrop } from "../_hooks/use-rotating-backdrop.ts";
 
 import type { ReactNode } from "react";
 
@@ -24,7 +23,7 @@ export function RotatingBackdrops({
   backdrops,
   children,
 }: RotatingBackdropsProps) {
-  const backdropUrl = useRotatingBackdrop(backdrops);
+  const backdropUrl = backdrops[useRotatingIndex(backdrops)] ?? null;
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip">

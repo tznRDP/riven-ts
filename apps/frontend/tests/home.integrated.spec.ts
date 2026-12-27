@@ -37,11 +37,11 @@ test("shows what's playing and trending", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("switches the trending movies to this week", async ({ page }) => {
+test("switches what's trending to this week", async ({ page }) => {
   await page.goto("/");
 
   const thisWeek = page
-    .getByRole("region", { name: "Trending Movies actions" })
+    .getByRole("region", { name: "Trending actions" })
     .getByRole("button", { name: "This Week" });
 
   await waitForHydration(thisWeek);

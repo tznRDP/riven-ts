@@ -1,17 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
-import { Button } from "#components/_ui/button.tsx";
+import { ViewAllLink } from "#app/(protected)/_components/view-all-link.tsx";
 import { AnimatedToggle } from "#components/animated-toggle/animated-toggle.tsx";
 import { SectionHeading } from "#components/media/section-heading/section-heading.tsx";
 
 import type { ToggleOption } from "#components/animated-toggle/animated-toggle.tsx";
-import type { LinkProps } from "next/link";
+import type { Route } from "next";
 import type { ReactNode } from "react";
-
-type ListHref = LinkProps<`/lists/${string}/${string}`>["href"];
 
 interface ToggledSectionProps<T extends string> {
   title: string;
@@ -19,7 +16,7 @@ interface ToggledSectionProps<T extends string> {
   options: readonly [ToggleOption<T>, ...ToggleOption<T>[]];
   slots: Record<T, ReactNode>;
   /** Where View All goes, for each option. Left out, there's no View All. */
-  viewAllHrefs?: Record<T, ListHref>;
+  viewAllHrefs?: Record<T, Route>;
 }
 
 /**
@@ -34,7 +31,7 @@ export function ToggledSection<T extends string>({
   viewAllHrefs,
 }: ToggledSectionProps<T>) {
   const [selected, setSelected] = useState<T>(options[0].value);
-  const viewAllHref: ListHref | undefined = viewAllHrefs?.[selected];
+  const viewAllHref = viewAllHrefs?.[selected];
 
   return (
     <>
@@ -51,21 +48,7 @@ export function ToggledSection<T extends string>({
           aria-label={`${title} actions`}
         >
           <AnimatedToggle options={options} onChange={setSelected} />
-          {viewAllHref && (
-            <Button
-              asChild
-              className="
-                h-9 w-24 rounded-xl border border-white/10 bg-black/20 text-xs
-                font-bold text-muted-foreground shadow-inner backdrop-blur-md
-                transition-all
-                hover:bg-black/40 hover:text-foreground
-              "
-              variant="ghost"
-              type="button"
-            >
-              <Link href={viewAllHref}>View All</Link>
-            </Button>
-          )}
+          {viewAllHref && <ViewAllLink href={viewAllHref} />}
         </section>
       </div>
       {slots[selected]}

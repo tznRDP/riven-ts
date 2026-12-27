@@ -117,6 +117,40 @@ CustomItemHref.test(
   },
 );
 
+export const WithPeopleAndStudios = meta.story({
+  args: {
+    initialData: new Map([
+      [
+        "person:130640",
+        {
+          id: "130640",
+          title: "Hailee Steinfeld",
+          posterUrl: null,
+          type: "person",
+          profession: "Actress",
+        },
+      ],
+      [
+        "company:41077",
+        { id: "41077", title: "A24", posterUrl: null, type: "company" },
+      ],
+    ]),
+  },
+});
+
+WithPeopleAndStudios.test(
+  "Links people to their page, and studios to what they made",
+  async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole("link", { name: /Hailee Steinfeld/u }),
+    ).toHaveAttribute("href", "/details/person/130640");
+    await expect(canvas.getByRole("link", { name: /A24/u })).toHaveAttribute(
+      "href",
+      "/explore?studio=41077",
+    );
+  },
+);
+
 export const Selectable = meta.story({
   args: {
     isSelectable: true,

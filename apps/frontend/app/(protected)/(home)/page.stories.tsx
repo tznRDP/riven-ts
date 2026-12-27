@@ -33,110 +33,40 @@ export const Default = meta.story({
 });
 
 Default.test(
-  'Loads the correct items when the Trending Movies "This week" button is clicked',
-  async ({ canvas, userEvent, step }) => {
-    await step("View weekly trending movies", async () => {
-      // Clicking while the initial queries are in flight suspends the new slot inside React's `act` scope, which stalls every pending query
-      await canvas.findByRole(
-        "heading",
-        { name: /avengers/iu },
-        { timeout: 5000 },
-      );
-
-      const trendingMoviesActions = await canvas.findByRole("region", {
-        name: /trending movies actions/iu,
-      });
-
-      const thisWeekButton = await within(trendingMoviesActions).findByRole(
-        "button",
-        {
-          name: /this week/iu,
-        },
-      );
-
-      await userEvent.click(thisWeekButton);
-    });
-
-    const weeklyTrendingMovie = await canvas.findByRole(
+  "Shows movies and shows trending today, and switches to this week",
+  async ({ canvas, userEvent }) => {
+    // Clicking while the initial queries are in flight suspends the new slot inside React's `act` scope, which stalls every pending query
+    await canvas.findByRole(
       "heading",
-      { name: /the odyssey/iu },
+      { name: "Avengers: Endgame" },
       { timeout: 5000 },
     );
+    await expect(
+      canvas.getByRole("heading", { name: "Breaking Bad" }),
+    ).toBeInTheDocument();
 
-    await expect(weeklyTrendingMovie).toBeInTheDocument();
-  },
-);
-
-Default.test(
-  'Navigates to the Trending Movies page when the Trending Movies "View all" button is clicked',
-  async ({ canvas }) => {
-    const trendingMoviesActions = await canvas.findByRole("region", {
-      name: /trending movies actions/iu,
-    });
-
-    const viewAllButton = await within(trendingMoviesActions).findByRole(
-      "link",
-      { name: /view all/iu },
+    const trendingActions = within(
+      canvas.getByRole("region", { name: "Trending actions" }),
     );
 
-    await expect(viewAllButton).toHaveAttribute(
-      "href",
-      "/lists/trending/movies",
-    );
-  },
-);
+    await expect(
+      trendingActions.getByRole("link", { name: "View All" }),
+    ).toHaveAttribute("href", "/lists/trending");
 
-Default.test(
-  'Loads the correct items when the Trending Shows "This week" button is clicked',
-  async ({ canvas, userEvent, step }) => {
-    await step("View weekly trending shows", async () => {
-      // Clicking while the initial queries are in flight suspends the new slot inside React's `act` scope, which stalls every pending query
+    await userEvent.click(
+      trendingActions.getByRole("button", { name: "This Week" }),
+    );
+
+    await expect(
       await canvas.findByRole(
         "heading",
-        { name: /breaking bad/iu },
+        { name: "The Odyssey" },
         { timeout: 5000 },
-      );
-
-      const trendingShowsActions = await canvas.findByRole("region", {
-        name: /trending tv shows actions/iu,
-      });
-
-      const thisWeekButton = await within(trendingShowsActions).findByRole(
-        "button",
-        {
-          name: /this week/iu,
-        },
-      );
-
-      await userEvent.click(thisWeekButton);
-    });
-
-    const weeklyTrendingShow = await canvas.findByRole(
-      "heading",
-      { name: /arcane/iu },
-      { timeout: 5000 },
-    );
-
-    await expect(weeklyTrendingShow).toBeInTheDocument();
-  },
-);
-
-Default.test(
-  'Navigates to the Trending Shows page when the Trending Shows "View all" button is clicked',
-  async ({ canvas }) => {
-    const trendingShowsActions = await canvas.findByRole("region", {
-      name: /trending tv shows actions/iu,
-    });
-
-    const viewAllButton = await within(trendingShowsActions).findByRole(
-      "link",
-      { name: /view all/iu },
-    );
-
-    await expect(viewAllButton).toHaveAttribute(
-      "href",
-      "/lists/trending/shows",
-    );
+      ),
+    ).toBeInTheDocument();
+    await expect(
+      trendingActions.getByRole("link", { name: "View All" }),
+    ).toHaveAttribute("href", "/lists/trending?time=week");
   },
 );
 
@@ -161,10 +91,15 @@ Default.test(
 
     await expect(
       popularActions.getByRole("link", { name: "View All" }),
-    ).toHaveAttribute("href", "/lists/popular/movies");
+    ).toHaveAttribute("href", "/lists/popular");
     await expect(
       upcomingActions.getByRole("link", { name: "View All" }),
-    ).toHaveAttribute("href", "/lists/upcoming/movies");
+    ).toHaveAttribute("href", "/lists/upcoming");
+
+    // Both rows have movies and shows at first
+    await expect(
+      canvas.getByRole("heading", { name: "Welcome Home" }),
+    ).toBeInTheDocument();
 
     await userEvent.click(
       upcomingActions.getByRole("button", { name: "Shows" }),
@@ -175,8 +110,11 @@ Default.test(
     ).toBeInTheDocument();
     await expect(
       upcomingActions.getByRole("link", { name: "View All" }),
-    ).toHaveAttribute("href", "/lists/upcoming/shows");
-    // The other row stays on movies
+    ).toHaveAttribute("href", "/lists/upcoming?type=show");
+    await expect(
+      canvas.queryByRole("heading", { name: "It: Chapter Three" }),
+    ).not.toBeInTheDocument();
+    // The other row stays as it was
     await expect(
       canvas.getByRole("heading", { name: "Clown in a Cornfield" }),
     ).toBeInTheDocument();

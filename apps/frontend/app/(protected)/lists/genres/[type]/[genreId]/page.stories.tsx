@@ -21,9 +21,13 @@ const meta = preview.meta({
       api.query(GET_TMDB_GENRE_NAMES, ({ variables: { type } }) =>
         HttpResponse.json({ data: { tmdbGenres: [...genres[type]] } }),
       ),
-      api.query(GET_TMDB_DISCOVER, ({ variables: { type, genreId } }) =>
+      api.query(GET_TMDB_DISCOVER, ({ variables: { type, filters } }) =>
         HttpResponse.json({
-          data: { tmdbDiscover: genreId === "27" ? [...popular[type]] : [] },
+          data: {
+            tmdbDiscover: filters?.genreIds?.includes("27")
+              ? [...popular[type]]
+              : [],
+          },
         }),
       ),
     );

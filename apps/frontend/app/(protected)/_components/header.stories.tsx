@@ -91,3 +91,30 @@ Default.test(
     });
   },
 );
+
+Default.test(
+  "Keeps the tab that's selected on the explore page",
+  {
+    parameters: {
+      nextjs: {
+        navigation: {
+          pathname: "/explore",
+          query: { type: "person" },
+        },
+      },
+    },
+  },
+  async ({ canvas }) => {
+    await userEvent.type(
+      canvas.getByRole("textbox", { name: /search/iu }),
+      "fox",
+    );
+
+    await waitFor(async () => {
+      await expect(getRouter().replace).toHaveBeenCalledWith(
+        "/explore?query=fox&type=person",
+        { scroll: false },
+      );
+    });
+  },
+);

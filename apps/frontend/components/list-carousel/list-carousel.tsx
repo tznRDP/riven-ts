@@ -11,10 +11,13 @@ import {
 import { ListItem } from "#components/list-item/list-item.tsx";
 import { MediaItemStatesProvider } from "#components/providers/media-item-states/media-item-states-provider.tsx";
 
+import type { TopLevelMediaItemType } from "#app/_types/__generated__/graphql.ts";
 import type { ComponentProps } from "react";
 
 interface ListCarouselProps {
-  items: ComponentProps<typeof ListItem>["mediaItem"][];
+  items: (ComponentProps<typeof ListItem>["mediaItem"] & {
+    type: TopLevelMediaItemType;
+  })[];
   ignoreAnimation?: boolean;
 }
 
@@ -35,7 +38,8 @@ export function ListCarousel({ items, ignoreAnimation }: ListCarouselProps) {
         <CarouselContent className="-ml-3">
           {items.map((item, i) => (
             <CarouselItem
-              key={item.id}
+              // A movie's and a show's ID can be the same
+              key={`${item.type}:${item.id}`}
               className={cn(
                 "basis-auto pl-3 animation-duration-700",
                 !ignoreAnimation && fly,

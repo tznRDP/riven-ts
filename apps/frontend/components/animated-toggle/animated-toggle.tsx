@@ -1,6 +1,7 @@
 "use client";
 
 import { animated, useSpring } from "@react-spring/web";
+import { cn } from "cn";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useEvent, useMount } from "react-use";
 
@@ -13,9 +14,15 @@ export interface ToggleOption<T extends string = string> {
 
 interface AnimatedToggleProps<T extends string = string> {
   defaultValue?: ToggleOption<T>["value"];
+  /** What's selected, for a toggle whose choice is kept outside it, like in the page's address. */
+  value?: ToggleOption<T>["value"];
   options: readonly [ToggleOption<T>, ...ToggleOption<T>[]];
   onChange: (selectedItem: T) => void;
+  /** Puts the options closer together on a phone, for when there are too many to fit otherwise. */
+  isCompact?: boolean;
 }
+
+const compactPadding = "px-2 sm:px-4";
 
 /**
  * Segmented control with a spring-animated indicator that slides to the
@@ -24,9 +31,12 @@ interface AnimatedToggleProps<T extends string = string> {
 export function AnimatedToggle<T extends string = string>({
   options,
   defaultValue = options[0].value,
+  value: controlledValue,
   onChange,
+  isCompact = false,
 }: AnimatedToggleProps<T>) {
-  const [activeValue, setActiveValue] = useState(defaultValue);
+  const [ownValue, setOwnValue] = useState(defaultValue);
+  const activeValue = controlledValue ?? ownValue;
 
   const containerRef = useRef<HTMLDivElement>(null);
   const containerWidth =
@@ -99,7 +109,7 @@ export function AnimatedToggle<T extends string = string>({
   }, [activeValue, updatePosition]);
 
   function handleChange(value: ToggleOption<T>["value"]) {
-    setActiveValue(value);
+    setOwnValue(value);
     onChange(value);
   }
 
@@ -125,15 +135,19 @@ export function AnimatedToggle<T extends string = string>({
           <Button
             variant="ghost"
             size="sm"
-            className="
-              h-7 w-full rounded-lg px-4 text-xs font-bold text-muted-foreground
-              transition-colors
-              hover:bg-transparent hover:text-foreground
-            "
+            className={cn(
+              `
+                h-7 w-full rounded-lg px-4 text-xs font-bold
+                text-muted-foreground transition-colors
+                hover:bg-transparent hover:text-foreground
+              `,
+              isCompact && compactPadding,
+            )}
             onClick={() => {
               handleChange(option.value);
             }}
             type="button"
+            aria-pressed={option.value === activeValue}
           >
             {option.label}
           </Button>
@@ -175,11 +189,14 @@ export function AnimatedToggle<T extends string = string>({
                 variant="ghost"
                 size="sm"
                 tabIndex={-1}
-                className="
-                  h-7 w-full rounded-lg px-4 text-xs font-bold
-                  text-primary-foreground
-                  hover:bg-transparent hover:text-primary-foreground
-                "
+                className={cn(
+                  `
+                    h-7 w-full rounded-lg px-4 text-xs font-bold
+                    text-primary-foreground
+                    hover:bg-transparent hover:text-primary-foreground
+                  `,
+                  isCompact && compactPadding,
+                )}
                 type="button"
               >
                 {option.label}

@@ -10,6 +10,7 @@ import { MediaItemStatesProvider } from "#components/providers/media-item-states
 
 import { LoadMoreButton } from "./load-more-button.tsx";
 
+import type { TopLevelMediaItemType } from "#app/_types/__generated__/graphql.ts";
 import type { ComponentProps } from "react";
 
 type ListItemProps = ComponentProps<typeof ListItem>;
@@ -19,8 +20,8 @@ interface InfiniteItemGridProps<T extends ListItemProps["mediaItem"]> {
   fetchPage: (page: number) => Promise<Map<string, T>>;
   noItemsFoundMessage: string;
   /**
-   * Builds each item's details link. Defaults to
-   * `/details/media/{type}/{id}`.
+   * Builds each item's link. Defaults to a movie's, show's or person's details,
+   * and to what a studio made.
    */
   getItemHref?: (item: T) => NonNullable<ListItemProps["href"]>;
   /**
@@ -42,8 +43,26 @@ interface InfiniteItemGridProps<T extends ListItemProps["mediaItem"]> {
   totalItems?: number;
 }
 
-const getDefaultItemHref = (item: ListItemProps["mediaItem"]) =>
-  `/details/media/${item.type}/${item.id}` as const;
+function getDefaultItemHref({ id, type }: ListItemProps["mediaItem"]) {
+  switch (type) {
+    case "person": {
+      return `/details/person/${id}` as const;
+    }
+    case "company": {
+      return `/explore?studio=${id}` as const;
+    }
+    case "movie":
+    case "show": {
+      return `/details/media/${type}/${id}` as const;
+    }
+  }
+}
+
+/** Whether an item can be in the library, unlike people and studios. */
+const isMediaItem = <T extends ListItemProps["mediaItem"]>(
+  item: T,
+): item is T & { type: TopLevelMediaItemType } =>
+  item.type === "movie" || item.type === "show";
 
 /**
  * Grid items for a paged list that appends the next page from a Load More
@@ -76,7 +95,7 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
         // Pages are only ever appended, so a page's first item names it
         key: pageItems.keys().next().value,
         entries: [...pageItems],
-        items: [...pageItems.values()],
+        mediaItems: [...pageItems.values()].filter((item) => isMediaItem(item)),
       })),
     [loadedPages],
   );
@@ -87,8 +106,8 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
 
   return (
     <>
-      {pages.map(({ key: pageKey, entries, items }) => (
-        <MediaItemStatesProvider key={pageKey} items={items}>
+      {pages.map(({ key: pageKey, entries, mediaItems }) => (
+        <MediaItemStatesProvider key={pageKey} items={mediaItems}>
           {entries.map(([key, item], index) => {
             const caption = getItemCaption?.(item);
 

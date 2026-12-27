@@ -15,8 +15,8 @@ const torrentioScrapeQueue =
 const subdlSubtitleQueue =
   "riven.media-item.subtitle.requested.plugin[@repo/plugin-subdl]";
 
-// A protected page that renders without loading any data
-const pageWithoutData = "/explore";
+// A protected page that only loads the user's own account
+const pageWithoutMedia = "/profile";
 
 test.use({ scenario: "e2e-queues" });
 
@@ -70,7 +70,7 @@ test.describe("as a user", () => {
   test.use({ signedInAs: "user" });
 
   test("the queues aren't linked from the sidebar", async ({ page }) => {
-    await page.goto(pageWithoutData);
+    await page.goto(pageWithoutMedia);
 
     await expect(
       page.getByRole("navigation", { name: "Main Navigation" }),
@@ -97,7 +97,7 @@ test.describe("as an admin", () => {
   test.use({ signedInAs: "admin" });
 
   test("the queues are linked from the sidebar", async ({ page }) => {
-    await page.goto(pageWithoutData);
+    await page.goto(pageWithoutMedia);
 
     await page.getByRole("link", { name: "Queues" }).click();
 

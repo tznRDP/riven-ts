@@ -1,6 +1,6 @@
 import type { TopLevelMediaItemType } from "#app/_types/__generated__/graphql.ts";
 
-/** What each `[type]` in a list's URL lists, and what the page calls it. */
+/** What each `[type]` in a genre's address lists, and what the page calls it. */
 const listMediaTypes: Partial<
   Record<string, { type: TopLevelMediaItemType; label: string }>
 > = {

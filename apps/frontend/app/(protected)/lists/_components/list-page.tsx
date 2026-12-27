@@ -11,19 +11,28 @@ export interface ListPageProps<
   initialData: Map<string, T>;
   fetchPage: (page: number) => Promise<Map<string, T>>;
   emptyMessage: string;
-  /** Beside the title, like filters */
+  /** Beside the title, like what switches between movies and shows */
   actions?: ReactNode;
+  /** Names what the grid lists, so it starts over when `actions` switch it to something else */
+  gridKey?: string;
 }
 
 /** A page with a title over a grid of posters that loads more as it scrolls. */
 export function ListPage<
   T extends ComponentProps<typeof ListItem>["mediaItem"],
->({ title, initialData, fetchPage, emptyMessage, actions }: ListPageProps<T>) {
+>({
+  title,
+  initialData,
+  fetchPage,
+  emptyMessage,
+  actions,
+  gridKey,
+}: ListPageProps<T>) {
   return (
     <div
       className="
-        relative z-10 mx-auto flex w-full max-w-600 flex-col gap-6 px-6 pt-6
-        pb-24
+        group/list relative z-10 mx-auto flex w-full max-w-600 flex-col gap-6
+        px-6 pt-6 pb-24
         md:px-12 md:pt-16 md:pb-12
         lg:px-16
       "
@@ -42,13 +51,22 @@ export function ListPage<
           {actions}
         </div>
       </div>
-      <ItemGrid>
-        <InfiniteItemGrid
-          initialData={initialData}
-          fetchPage={fetchPage}
-          noItemsFoundMessage={emptyMessage}
-        />
-      </ItemGrid>
+      {/* Dimmed while a switch in the actions is on its way */}
+      <div
+        className="
+          transition-opacity duration-300
+          group-has-data-pending/list:opacity-50
+        "
+      >
+        <ItemGrid>
+          <InfiniteItemGrid
+            key={gridKey}
+            initialData={initialData}
+            fetchPage={fetchPage}
+            noItemsFoundMessage={emptyMessage}
+          />
+        </ItemGrid>
+      </div>
     </div>
   );
 }

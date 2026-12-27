@@ -75,8 +75,11 @@ export function Header({ modifierKey }: HeaderProps) {
   function navigateToSearch(query: string) {
     const isExplorePage = pathname === "/explore";
     const navigationType: RedirectType = isExplorePage ? "replace" : "push";
+    // On Explore, a search stays on the tab that's selected
+    const type = isExplorePage ? searchParams.get("type") : null;
+    const tab = type ? `&type=${encodeURIComponent(type)}` : "";
     const navigationUrl =
-      `/explore?query=${encodeURIComponent(query)}` as const;
+      `/explore?query=${encodeURIComponent(query)}${tab}` as const;
 
     router[navigationType](navigationUrl, { scroll: false });
   }

@@ -5,12 +5,18 @@ import { toGenreAddress } from "#app/(protected)/lists/_utilities/list-media-typ
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
 import { query } from "#lib/graphql/service-client.ts";
 
-import { mediaTypeOptions } from "../media-type-options.ts";
 import { ToggledSection } from "../toggled-section.tsx";
 import { GET_TMDB_GENRES } from "./_queries/get-tmdb-genres.query.ts";
 import { GenreCarousel, GenreCarouselSkeleton } from "./genre-carousel.tsx";
 
 import type { TopLevelMediaItemType } from "#app/_types/__generated__/graphql.ts";
+import type { ToggleOption } from "#components/animated-toggle/animated-toggle.tsx";
+
+/** Movies and shows each have genres of their own, so there's no All here. */
+const mediaTypeOptions = [
+  { label: "Movies", value: "movie" },
+  { label: "Shows", value: "show" },
+] as const satisfies readonly ToggleOption<TopLevelMediaItemType>[];
 
 interface TMDBGenresSlotProps {
   type: TopLevelMediaItemType;

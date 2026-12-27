@@ -11,6 +11,8 @@ export interface PortraitCardProps extends Pick<
   title: string;
   subtitle?: string | null;
   image: string | null | undefined;
+  /** Shows the whole image in the middle of the card, with room around it, rather than filling the card with it. */
+  isLogo?: boolean;
   isSelectable?: boolean;
   isSelected?: boolean;
   /** Shows the checkbox without hovering the card. */
@@ -26,6 +28,7 @@ export interface PortraitCardProps extends Pick<
  */
 export function PortraitCard({
   image,
+  isLogo = false,
   title,
   className,
   isSelected,
@@ -47,6 +50,23 @@ export function PortraitCard({
         >
           <Mountain size={32} strokeWidth={1} />
         </div>
+      );
+    }
+
+    if (isLogo) {
+      return (
+        <Image
+          alt={title}
+          src={image}
+          loading="lazy"
+          className="
+            size-full object-contain p-6 pb-14 transition-transform duration-700
+            ease-out will-change-transform
+            group-hover:scale-105
+          "
+          fill
+          sizes="(max-width: 768px) 50vw, 16rem"
+        />
       );
     }
 

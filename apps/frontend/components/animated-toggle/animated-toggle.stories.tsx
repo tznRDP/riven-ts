@@ -51,3 +51,32 @@ export const WithDefaultValue = Default.extend({
     defaultValue: "tv-shows",
   },
 });
+
+export const Controlled = Default.extend({
+  args: {
+    value: "tv-shows",
+  },
+});
+
+Controlled.test(
+  "Stays on its value until that changes",
+  async ({ args, canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Anime" }));
+
+    await expect(args.onChange).toHaveBeenCalledWith("anime");
+    await expect(
+      canvas.getByRole("button", { name: "TV Shows" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.getByRole("button", { name: "Anime" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  },
+);
+
+// For more options than fit on a phone otherwise
+export const Compact = Default.extend({
+  args: {
+    isCompact: true,
+  },
+});
