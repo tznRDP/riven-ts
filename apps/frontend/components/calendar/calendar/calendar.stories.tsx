@@ -575,6 +575,22 @@ export const Mobile = meta.story({
 });
 
 Mobile.test(
+  "Starts the filters next to the buttons for the month",
+  async ({ canvas }) => {
+    const button = canvas
+      .getByRole("button", { name: /next month/iu })
+      .getBoundingClientRect();
+    const filter = canvas
+      .getByRole("checkbox", { name: "Movies" })
+      .getBoundingClientRect();
+
+    await expect(filter.left).toBeGreaterThan(button.right);
+    await expect(filter.top).toBeGreaterThan(button.top);
+    await expect(filter.bottom).toBeLessThan(button.bottom);
+  },
+);
+
+Mobile.test(
   "Toggles the visibility of calendar items when filters are applied",
   async ({ canvas, userEvent }) => {
     const episodeFilterCheckbox = canvas.getByRole("checkbox", {

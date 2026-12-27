@@ -152,27 +152,26 @@ export function Calendar({ items, month }: CalendarProps) {
     <>
       <header
         className="
-          @container/header flex flex-wrap items-center justify-between gap-x-8
-          gap-y-4 border-b border-border/60 pb-5
+          @container/header flex flex-wrap items-center gap-2 border-b
+          border-border/60 pb-5
+          md:justify-between md:gap-x-8 md:gap-y-4
         "
       >
-        <h1 className="truncate text-3xl font-bold tracking-tight">
+        <h1
+          className="
+            w-full truncate pb-2 text-3xl font-bold tracking-tight
+            md:w-auto md:pb-0
+          "
+        >
           {selectedMonth.toFormat("LLLL yyyy")}
         </h1>
         <div
           className="
-            order-last w-full
-            @[70rem]/header:order-0 @[70rem]/header:mr-auto
-            @[70rem]/header:w-auto
+            mr-2 flex items-center gap-2
+            md:mr-0
+            @[70rem]/header:order-last
           "
         >
-          <TypeFilterChips
-            options={filterOptions}
-            filters={selectedFilters}
-            onChange={setSelectedFilters}
-          />
-        </div>
-        <div className="flex items-center gap-2">
           <Button type="button" variant="outline" onClick={resetToToday}>
             Today
           </Button>
@@ -199,6 +198,17 @@ export function Calendar({ items, month }: CalendarProps) {
             <ChevronRight className="size-4" />
           </Button>
         </div>
+        {/* On a phone, the filters start on the same line as the buttons */}
+        <TypeFilterChips
+          className="
+            contents
+            md:flex md:w-full
+            @[70rem]/header:mr-auto @[70rem]/header:w-auto
+          "
+          options={filterOptions}
+          filters={selectedFilters}
+          onChange={setSelectedFilters}
+        />
       </header>
       <section
         role="grid"

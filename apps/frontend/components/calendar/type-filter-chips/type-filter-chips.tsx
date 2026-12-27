@@ -14,6 +14,7 @@ export interface TypeFilterChipsProps {
   options: readonly FilterOption[];
   filters: Record<CalendarItemType, boolean>;
   onChange: (filters: Record<CalendarItemType, boolean>) => void;
+  className?: string;
 }
 
 /**
@@ -24,9 +25,10 @@ export function TypeFilterChips({
   options,
   filters,
   onChange,
+  className,
 }: TypeFilterChipsProps) {
   return (
-    <section className="flex flex-wrap items-center gap-2">
+    <section className={cn("flex flex-wrap items-center gap-2", className)}>
       {options.map(({ icon: Icon, id, label, type }) => {
         const isSelected = filters[type];
         const style = getTypeStyle(type);
@@ -61,7 +63,12 @@ export function TypeFilterChips({
               {label}
             </Label>
             {type === "movie" && (
-              <div className="mx-1.5 h-6 w-px bg-foreground/25" />
+              <div
+                className="
+                  mx-1.5 hidden h-6 w-px bg-foreground/25
+                  md:block
+                "
+              />
             )}
           </Fragment>
         );

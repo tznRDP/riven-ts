@@ -88,14 +88,25 @@ export function EntertainmentItem({ item, compact }: EntertainmentItemProps) {
           >
             {code ? (
               <>
-                <span className="truncate">{name}</span>
+                {/* The dash goes when the name is cut off */}
+                <span className="truncate">
+                  {name}{" "}
+                  <span
+                    className="
+                      hidden
+                      @[12rem]/entry:inline
+                    "
+                  >
+                    -
+                  </span>
+                </span>
                 <span
                   className="
                     hidden shrink-0 whitespace-pre
                     @[12rem]/entry:block
                   "
                 >
-                  {` - ${code}`}
+                  {` ${code}`}
                 </span>
               </>
             ) : (
