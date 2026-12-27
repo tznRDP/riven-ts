@@ -1,4 +1,5 @@
-html[data-theme="solardusk"] {
+html[data-theme="solardusk"],
+[data-theme-preview="solardusk"] {
   --background: oklch(0.2161 0.0061 56.0434);
   --foreground: oklch(0.9699 0.0013 106.4238);
   --card: oklch(0.2685 0.0063 34.2976);

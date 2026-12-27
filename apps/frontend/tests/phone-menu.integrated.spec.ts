@@ -32,21 +32,16 @@ test("the menu leads to the other pages, and closes when the page changes", asyn
   await expect(menu).toBeHidden();
 });
 
-test("the menu stays when picking a theme, without the button's tooltip in the way", async ({
-  page,
-}) => {
+test("the menu stays open while picking a theme", async ({ page }) => {
   const menu = page.getByRole("dialog", { name: "Menu" });
-  const themeButton = menu.getByRole("button", { name: "Change Theme" });
+  const theme = menu.getByRole("radio", { name: "Amethyst Haze" });
 
   await page.getByRole("button", { name: "Menu" }).tap();
-  await themeButton.tap();
-  await page.getByRole("menuitem", { name: "Amethyst Haze" }).tap();
+  await theme.tap();
 
   await expect(page.locator("html")).toHaveAttribute(
     "data-theme",
     "amethysthaze",
   );
-  // It gets the focus back once the list has closed, which could open the tooltip
-  await expect(themeButton).toBeFocused();
-  await expect(page.getByRole("tooltip")).toBeHidden();
+  await expect(theme).toBeChecked();
 });

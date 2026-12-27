@@ -1,5 +1,5 @@
 import { expect, test } from "#playwright/integrated-fixtures.ts";
-import { waitForHydration } from "#playwright/wait-for-hydration.ts";
+import { openUserMenu } from "#playwright/open-user-menu.ts";
 
 import type { UserRole } from "@repo/util-auth/access-control";
 
@@ -33,13 +33,9 @@ test.describe("when signed in", () => {
   }) => {
     await page.goto(pageWithoutMedia);
 
-    // The one in the sidebar, as the page has one of its own
-    const logoutButton = page
-      .getByRole("complementary")
-      .getByRole("button", { name: "Logout" });
+    const menu = await openUserMenu(page);
 
-    await waitForHydration(logoutButton);
-    await logoutButton.click();
+    await menu.getByRole("button", { name: "Logout" }).click();
 
     await expect(page).toHaveURL("/login");
     // Let the redirect finish rendering, as navigating during it is cancelled in some browsers
@@ -54,10 +50,12 @@ test.describe("when signed in", () => {
 test.describe("as an admin", () => {
   test.use({ signedInAs: "admin" });
 
-  test("the settings are linked from the sidebar", async ({ page }) => {
+  test("the settings are linked from the user's menu", async ({ page }) => {
     await page.goto(pageWithoutMedia);
 
-    await page.getByRole("link", { name: "Settings" }).click();
+    const menu = await openUserMenu(page);
+
+    await menu.getByRole("link", { name: "Settings" }).click();
 
     await expect(page).toHaveURL("/settings/general");
   });
@@ -67,13 +65,15 @@ for (const role of ["manager", "user"] as const satisfies UserRole[]) {
   test.describe(`as a ${role}`, () => {
     test.use({ signedInAs: role });
 
-    test("the settings aren't linked from the sidebar", async ({ page }) => {
+    test("the settings aren't linked from the user's menu", async ({
+      page,
+    }) => {
       await page.goto(pageWithoutMedia);
 
-      await expect(
-        page.getByRole("navigation", { name: "Main Navigation" }),
-      ).toBeVisible();
-      await expect(page.getByRole("link", { name: "Settings" })).toBeHidden();
+      const menu = await openUserMenu(page);
+
+      await expect(menu.getByRole("link", { name: "Profile" })).toBeVisible();
+      await expect(menu.getByRole("link", { name: "Settings" })).toBeHidden();
     });
 
     test("visiting the settings is unauthorized", async ({ page }) => {

@@ -1,4 +1,5 @@
-html[data-theme="neobrutalism"] {
+html[data-theme="neobrutalism"],
+[data-theme-preview="neobrutalism"] {
   --background: oklch(0 0 0);
   --foreground: oklch(1 0 0);
   --card: oklch(0.3211 0 0);

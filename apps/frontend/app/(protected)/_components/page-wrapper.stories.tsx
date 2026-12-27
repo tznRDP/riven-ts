@@ -23,8 +23,8 @@ const meta = preview.meta({
       { href: "/library", icon: <Library />, label: "Library" },
       { href: "/explore", icon: <Search />, label: "Explore" },
       { href: "/calendar", icon: <CalendarDays />, label: "Calendar" },
-      { href: "/profile", icon: <User />, label: "Profile" },
     ],
+    menuItems: [{ href: "/profile", icon: <User />, label: "Profile" }],
     user: {
       banned: false,
       createdAt: DateTime.now().toJSDate(),
