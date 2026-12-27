@@ -136,3 +136,27 @@ it("normalises alias languages and names to lowercase", () => {
     fra: ["titre de la série"],
   });
 });
+
+it("names an episode after its number while it has no name", () => {
+  const result = transformSeries(
+    {
+      id: 1,
+      tvdbId: "123",
+    } as never,
+    {
+      name: "Series Title",
+      originalLanguage: "eng",
+      firstAired: "2020-01-01",
+    },
+    [
+      { seasonNumber: 1, number: 1, name: "Pilot" },
+      { seasonNumber: 1, number: 2, name: null },
+    ] as never,
+    "Europe/London",
+  );
+
+  expect(result.seasons[1]?.episodes.map(({ title }) => title)).toStrictEqual([
+    "Pilot",
+    "Episode 2",
+  ]);
+});

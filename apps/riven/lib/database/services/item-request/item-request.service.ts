@@ -124,9 +124,18 @@ export class ItemRequestService extends BaseService {
     });
   }
 
+  /**
+   * Marks an item request as failed when it couldn't be indexed.
+   *
+   * If it has been indexed before, it keeps its state: its media item is still there, just without the latest data.
+   */
   @CreateRequestContext()
   public async markAsFailed(id: UUID) {
     const itemRequest = await this.getItemRequestById(id);
+
+    if ((await itemRequest.mediaItems.loadCount()) > 0) {
+      return itemRequest;
+    }
 
     this.em.persist(itemRequest);
     this.em.assign(itemRequest, {

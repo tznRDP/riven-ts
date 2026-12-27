@@ -169,7 +169,8 @@ function CarouselContent({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       ref={carouselRef}
-      className="overflow-hidden"
+      // The room around the items keeps this from cutting off their borders and rings, which are drawn on the outside
+      className="-mx-0.5 -my-1 overflow-hidden px-0.5 py-1"
       data-slot="carousel-content"
     >
       <div

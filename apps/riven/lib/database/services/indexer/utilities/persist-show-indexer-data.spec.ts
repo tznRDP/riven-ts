@@ -233,6 +233,78 @@ it("throws a MediaItemIndexErrorIncorrectState error if the item request is in a
   ).rejects.toThrow(MediaItemIndexErrorIncorrectState);
 });
 
+it("indexes the show of a request that failed to index before", async ({
+  indexedShow,
+  services: { indexerService },
+  factories: { showItemRequestFactory },
+}) => {
+  const itemRequest = await showItemRequestFactory.createOne({
+    state: "failed",
+  });
+
+  const { item: result, isReindex } = await indexerService.indexItem(
+    indexedShow(itemRequest.id),
+  );
+
+  expect(isReindex).toBe(false);
+
+  await expect(result.itemRequest.loadProperty("state")).resolves.toBe(
+    "processing",
+  );
+});
+
+it("updates a continuing show whose request failed to index before", async ({
+  em,
+  indexedShow,
+  services: { indexerService },
+  seeders: { seedCompletedOngoingShow },
+}) => {
+  const { show } = await seedCompletedOngoingShow();
+  const itemRequest = await show.itemRequest.loadOrFail();
+
+  await em.nativeUpdate(
+    ItemRequest,
+    { id: itemRequest.id },
+    { state: "failed" },
+  );
+
+  await expect(
+    indexerService.indexItem({
+      ...indexedShow(itemRequest.id),
+      status: "continuing",
+    }),
+  ).resolves.toMatchObject({ isReindex: true });
+
+  await expect(
+    em.fork().findOneOrFail(ItemRequest, itemRequest.id),
+  ).resolves.toMatchObject({ state: "ongoing" });
+});
+
+it("does not update an ended show that has failed", async ({
+  em,
+  indexedShow,
+  services: { indexerService },
+  seeders: { seedScrapedShow },
+}) => {
+  const { show } = await seedScrapedShow();
+  const itemRequest = await show.itemRequest.loadOrFail();
+
+  await em.nativeUpdate(
+    Show,
+    { id: show.id },
+    { state: "failed", status: "ended" },
+  );
+  await em.nativeUpdate(
+    ItemRequest,
+    { id: itemRequest.id },
+    { state: "failed" },
+  );
+
+  await expect(
+    indexerService.indexItem(indexedShow(itemRequest.id)),
+  ).rejects.toThrow(MediaItemIndexErrorIncorrectState);
+});
+
 it("updates the show and its children with the latest data if it has already been ingested", async ({
   em,
   services: { indexerService },

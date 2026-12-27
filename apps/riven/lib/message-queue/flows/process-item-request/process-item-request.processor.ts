@@ -17,6 +17,7 @@ import { createPluginFlowJob } from "#message-queue/utilities/create-flow-plugin
 import { createJobParentConfig } from "#message-queue/utilities/create-job-parent-config.ts";
 import { maybeWaitForChildren } from "#message-queue/utilities/maybe-wait-for-children.ts";
 import { getPluginEventSubscribers } from "#state-machines/main-runner/utilities/get-plugin-event-subscribers.ts";
+import { logger } from "#utilities/logger/logger.ts";
 
 import { processItemRequestProcessorSchema } from "./process-item-request.schema.ts";
 import { clearProcessingJobs } from "./utilities/clear-processing-jobs.ts";
@@ -128,13 +129,21 @@ export const processItemRequestProcessor =
           if (Object.values(data).filter(Boolean).length === 0) {
             await markAsUnindexed(itemRequest, itemRequestService);
 
+            // Start over next time, as going over the same results again won't change them
+            await job.updateData({
+              ...job.data,
+              step: "request",
+            });
+
             await job.moveToDelayed(
               DateTime.utc().plus({ days: 1 }).toMillis(),
             );
 
-            throw new DelayedError(
-              `Unable to index ${chalk.bold(itemRequest.externalIdsLabel.join(" | "))}. Retrying in 24 hours.`,
-            );
+            const message = `Unable to index ${chalk.bold(itemRequest.externalIdsLabel.join(" | "))}. Retrying in 24 hours.`;
+
+            logger.warn(message);
+
+            throw new DelayedError(message);
           }
 
           const item = mergeIndexerResults(Object.values(data));

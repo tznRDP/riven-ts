@@ -23,6 +23,10 @@ export async function persistMovieIndexerData(
     id: item.id,
   });
 
+  const { tmdbId } = itemRequest;
+
+  const existingMovie = tmdbId ? await em.findOne(Movie, { tmdbId }) : null;
+
   // A paused request is one made for a manual scrape, which is indexed once
   const processableStates = ItemRequestState.extract([
     "requested",
@@ -30,14 +34,18 @@ export async function persistMovieIndexerData(
     "paused",
   ]);
 
+  // A request fails along with its movie, which is final, or because its movie couldn't be indexed, in which case
+  // this is the data it was missing
+  const hasFailedToIndex =
+    itemRequest.state === "failed" &&
+    (!existingMovie || existingMovie.state === "unreleased");
+
   assert.ok(
-    processableStates.safeParse(itemRequest.state).success,
+    hasFailedToIndex || processableStates.safeParse(itemRequest.state).success,
     new MediaItemIndexErrorIncorrectState({
       item: itemRequest,
     }),
   );
-
-  const { tmdbId } = itemRequest;
 
   if (!tmdbId) {
     throw new MediaItemIndexError({
@@ -46,10 +54,6 @@ export async function persistMovieIndexerData(
         "Item request is missing tmdbId, cannot persist movie indexer data",
     });
   }
-
-  const existingMovie = await em.findOne(Movie, {
-    tmdbId,
-  });
 
   try {
     const releaseDate = item.releaseDate

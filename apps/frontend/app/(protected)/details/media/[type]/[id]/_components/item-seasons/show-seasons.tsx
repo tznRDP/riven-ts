@@ -137,13 +137,11 @@ export function ShowSeasons({
 
   return (
     <>
-      {/* With some room around the posters, as the carousel would cut off the ring of the one that's open */}
       <Carousel
-        className="-m-1"
         opts={{ dragFree: true, slidesToScroll: "auto" }}
         setApi={setCarousel}
       >
-        <CarouselContent className="-ml-3 py-1">
+        <CarouselContent>
           {seasons.map((season) => {
             const isOpen = season.number === open.season;
 
