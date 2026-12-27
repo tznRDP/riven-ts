@@ -1,6 +1,7 @@
 import z from "zod";
 
 import { createPagedResponseSchema } from "./create-paged-response-schema.ts";
+import { PersonListItem } from "./person-list-item.schema.ts";
 import { ShowListItem } from "./show-list-item.schema.ts";
 
 /**
@@ -22,7 +23,7 @@ export const SearchMultiResponse = createPagedResponseSchema(
       release_date: z.string().optional(),
     }),
     ShowListItem.extend({ media_type: z.literal("tv") }),
-    z.object({ media_type: z.literal("person") }),
+    PersonListItem.extend({ media_type: z.literal("person") }),
   ]),
 );
 

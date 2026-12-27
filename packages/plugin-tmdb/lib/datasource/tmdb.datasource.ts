@@ -8,6 +8,7 @@ import { movieAlternativeTitles200Schema } from "../__generated__/zod/movieAlter
 import { movieExternalIds200Schema } from "../__generated__/zod/movieExternalIdsSchema.ts";
 import { movieNowPlayingList200Schema } from "../__generated__/zod/movieNowPlayingListSchema.ts";
 import { movieReleaseDates200Schema } from "../__generated__/zod/movieReleaseDatesSchema.ts";
+import { searchMovie200Schema } from "../__generated__/zod/searchMovieSchema.ts";
 import { trendingMovies200Schema } from "../__generated__/zod/trendingMoviesSchema.ts";
 import { tvSeriesAlternativeTitles200Schema } from "../__generated__/zod/tvSeriesAlternativeTitlesSchema.ts";
 import { CollectionDetails } from "../schemas/collection-details.schema.ts";
@@ -21,15 +22,18 @@ import { MovieDetails } from "../schemas/movie-details.schema.ts";
 import { MovieRecommendations } from "../schemas/movie-recommendations.schema.ts";
 import { MovieSimilarItems } from "../schemas/movie-similar-items.schema.ts";
 import { PersonDetails } from "../schemas/person-details.schema.ts";
+import { PersonListResponse } from "../schemas/person-list-item.schema.ts";
 import { SearchMultiResponse } from "../schemas/search-multi.schema.ts";
 import { ShowAggregateCredits } from "../schemas/show-aggregate-credits.schema.ts";
 import { ShowContentRatings } from "../schemas/show-content-ratings.schema.ts";
 import { ShowDetails } from "../schemas/show-details.schema.ts";
 import { ShowExternalIds } from "../schemas/show-external-ids.schema.ts";
 import { ShowListResponse } from "../schemas/show-list-item.schema.ts";
+import { Studio, StudioListResponse } from "../schemas/studio.schema.ts";
 
 import type { FindByIdQueryParams } from "../__generated__/types/FindById.ts";
 import type { TrendingMoviesPathParamsSchema } from "../__generated__/zod/trendingMoviesSchema.ts";
+import type { TmdbDiscoverSort } from "../schema/enums/discover-sort.enum.ts";
 import type { TmdbSettings } from "../tmdb-settings.schema.ts";
 import type { AugmentedRequest } from "@apollo/datasource-rest";
 import type { RateLimiterOptions } from "@repo/util-plugin-sdk";
@@ -47,12 +51,61 @@ type TrendingTimeWindow = NonNullable<
   TrendingMoviesPathParamsSchema["time_window"]
 >;
 
-/** Narrows down what TMDB's discover lists hold. */
-export interface TmdbDiscoverFilters {
-  /** The TMDB ID of a genre they're all in. */
-  genreId?: string | null | undefined;
+/** Narrows down what TMDB's discover lists hold, and puts them in order. */
+export interface TmdbDiscoverOptions {
+  /** The TMDB IDs of the genres they're all in. */
+  genreIds?: string[] | undefined;
+  /** The TMDB ID of the studio they're all from. */
+  studioId?: string | undefined;
+  /** The ISO 639-1 code of the language they were made in. */
+  language?: string | undefined;
   /** The first day (`YYYY-MM-DD`) they may have come out. */
   releasedFrom?: string | undefined;
+  /** The last day (`YYYY-MM-DD`) they may have come out. */
+  releasedTo?: string | undefined;
+  minScore?: number | undefined;
+  minVotes?: number | undefined;
+  maxVotes?: number | undefined;
+  /** In minutes. */
+  minRuntime?: number | undefined;
+  /** In minutes. */
+  maxRuntime?: number | undefined;
+  sort?: TmdbDiscoverSort | undefined;
+}
+
+/** What TMDB calls the day a movie or a show came out, in its discover filters. */
+const releaseDateParams = {
+  movie: "primary_release_date",
+  tv: "first_air_date",
+} as const satisfies Record<TmdbMediaType, string>;
+
+/** The query params that ask one of TMDB's discover lists for a page. */
+function toDiscoverParams(
+  mediaType: TmdbMediaType,
+  options: TmdbDiscoverOptions,
+  page: number,
+) {
+  const releaseDate = releaseDateParams[mediaType];
+  const sortBy = {
+    popularity: "popularity",
+    score: "vote_average",
+    newest: releaseDate,
+  } as const satisfies Record<TmdbDiscoverSort, string>;
+
+  return {
+    sort_by: `${sortBy[options.sort ?? "popularity"]}.desc`,
+    with_genres: options.genreIds?.join(","),
+    with_companies: options.studioId,
+    with_original_language: options.language,
+    [`${releaseDate}.gte`]: options.releasedFrom,
+    [`${releaseDate}.lte`]: options.releasedTo,
+    "vote_average.gte": options.minScore?.toString(),
+    "vote_count.gte": options.minVotes?.toString(),
+    "vote_count.lte": options.maxVotes?.toString(),
+    "with_runtime.gte": options.minRuntime?.toString(),
+    "with_runtime.lte": options.maxRuntime?.toString(),
+    page: page.toString(),
+  };
 }
 
 /**
@@ -62,6 +115,9 @@ export interface TmdbDiscoverFilters {
 const externalIdCacheOptions = {
   ttl: Duration.fromObject({ week: 1 }).as("seconds"),
 };
+
+/** A studio's name and logo hardly ever change either. */
+const studioCacheOptions = externalIdCacheOptions;
 
 export class TmdbAPI extends BaseDataSource<TmdbSettings> {
   public override baseURL = "https://api.themoviedb.org/3/";
@@ -199,6 +255,25 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
     return PersonDetails.parse(response);
   }
 
+  /** The people most looked at on TMDB these days. */
+  public async getPopularPeople(page: number) {
+    const response = await this.get<unknown>("person/popular", {
+      params: {
+        page: page.toString(),
+      },
+    });
+
+    return PersonListResponse.parse(response);
+  }
+
+  public async getStudio(studioId: string) {
+    const response = await this.get<unknown>(`company/${studioId}`, {
+      cacheOptions: studioCacheOptions,
+    });
+
+    return Studio.parse(response);
+  }
+
   public async getShowExternalIds(showId: string) {
     const response = await this.get<unknown>(`tv/${showId}/external_ids`, {
       cacheOptions: externalIdCacheOptions,
@@ -243,6 +318,50 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
     return SearchMultiResponse.parse(response);
   }
 
+  public async searchMovies(query: string, page: number) {
+    const response = await this.get<unknown>("search/movie", {
+      params: {
+        query,
+        page: page.toString(),
+      },
+    });
+
+    return searchMovie200Schema.parse(response);
+  }
+
+  public async searchShows(query: string, page: number) {
+    const response = await this.get<unknown>("search/tv", {
+      params: {
+        query,
+        page: page.toString(),
+      },
+    });
+
+    return ShowListResponse.parse(response);
+  }
+
+  public async searchPeople(query: string, page: number) {
+    const response = await this.get<unknown>("search/person", {
+      params: {
+        query,
+        page: page.toString(),
+      },
+    });
+
+    return PersonListResponse.parse(response);
+  }
+
+  public async searchStudios(query: string, page: number) {
+    const response = await this.get<unknown>("search/company", {
+      params: {
+        query,
+        page: page.toString(),
+      },
+    });
+
+    return StudioListResponse.parse(response);
+  }
+
   public async getReleaseDates(tmdbId: string) {
     const response = await this.get<unknown>(`movie/${tmdbId}/release_dates`);
 
@@ -281,35 +400,19 @@ export class TmdbAPI extends BaseDataSource<TmdbSettings> {
     return ShowListResponse.parse(response);
   }
 
-  /** Movies, the most popular first. */
-  public async discoverMovies(
-    { genreId, releasedFrom }: TmdbDiscoverFilters,
-    page: number,
-  ) {
+  /** Movies, the most popular first unless they're sorted otherwise. */
+  public async discoverMovies(options: TmdbDiscoverOptions, page: number) {
     const response = await this.get<unknown>("discover/movie", {
-      params: {
-        sort_by: "popularity.desc",
-        with_genres: genreId ?? undefined,
-        "primary_release_date.gte": releasedFrom,
-        page: page.toString(),
-      },
+      params: toDiscoverParams("movie", options, page),
     });
 
     return discoverMovie200Schema.parse(response);
   }
 
-  /** Shows, the most popular first. */
-  public async discoverShows(
-    { genreId, releasedFrom }: TmdbDiscoverFilters,
-    page: number,
-  ) {
+  /** Shows, the most popular first unless they're sorted otherwise. */
+  public async discoverShows(options: TmdbDiscoverOptions, page: number) {
     const response = await this.get<unknown>("discover/tv", {
-      params: {
-        sort_by: "popularity.desc",
-        with_genres: genreId ?? undefined,
-        "first_air_date.gte": releasedFrom,
-        page: page.toString(),
-      },
+      params: toDiscoverParams("tv", options, page),
     });
 
     return ShowListResponse.parse(response);

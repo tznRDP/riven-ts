@@ -96,6 +96,62 @@ it("maps movies and shows in TMDB's relevance order, skipping people", async ({
   ]);
 });
 
+it("only searches movies when that's what's asked for", async ({
+  createMovie,
+  searchResponse,
+  server,
+  dataSourceMap,
+  logger,
+}) => {
+  server.use(
+    http.get("**/search/movie", ({ request }) => {
+      const { searchParams } = new URL(request.url);
+
+      return searchResponse([
+        createMovie(
+          1,
+          `${searchParams.get("query") ?? ""} ${searchParams.get("page") ?? ""}`,
+        ),
+      ]);
+    }),
+  );
+
+  const results = await searchTmdb.handler({
+    args: { query: "sailor moon", page: 2, type: "movie" },
+    dataSources: dataSourceMap,
+    logger,
+  });
+
+  expect(results).toMatchObject([{ type: "movie", title: "sailor moon 2" }]);
+});
+
+it("only searches shows when that's what's asked for", async ({
+  createShow,
+  searchResponse,
+  server,
+  dataSourceMap,
+  logger,
+}) => {
+  server.use(
+    http.get("**/search/tv", () =>
+      searchResponse([createShow(1, "Sailor Moon")]),
+    ),
+    http.get("**/tv/1/external_ids", () =>
+      HttpResponse.json({ imdb_id: null, tvdb_id: 100 }),
+    ),
+  );
+
+  const results = await searchTmdb.handler({
+    args: { query: "sailor moon", page: 1, type: "show" },
+    dataSources: dataSourceMap,
+    logger,
+  });
+
+  expect(results).toMatchObject([
+    { id: "100", type: "show", title: "Sailor Moon" },
+  ]);
+});
+
 it("surfaces shows without a TVDB ID as unrequestable", async ({
   createShow,
   searchResponse,

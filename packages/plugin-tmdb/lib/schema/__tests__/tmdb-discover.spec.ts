@@ -122,7 +122,9 @@ it.for([
 
     // Empty rather than an error, as it's also what's past the last page
     await expect(
-      query(`{ tmdbDiscover(type: ${type}, isUpcoming: true) { id } }`),
+      query(
+        `{ tmdbDiscover(type: ${type}, filters: { isUpcoming: true }) { id } }`,
+      ),
     ).resolves.toStrictEqual({ tmdbDiscover: [] });
 
     expect(params).toHaveBeenCalledExactlyOnceWith({
@@ -149,8 +151,124 @@ it("lists the movies in a genre", async ({ createMovie, query, server }) => {
   );
 
   await expect(
-    query('{ tmdbDiscover(type: movie, genreId: "27") { title } }'),
+    query(
+      '{ tmdbDiscover(type: movie, filters: { genreIds: ["27"] }) { title } }',
+    ),
   ).resolves.toStrictEqual({ tmdbDiscover: [{ title: "Horror" }] });
+});
+
+it.for([
+  ["movie", "movie", "primary_release_date"],
+  ["show", "tv", "first_air_date"],
+] as const)(
+  "narrows down %ss by every filter, and sorts them",
+  async ([type, path, date], { query, server }) => {
+    const params = vi.fn<(params: object) => void>();
+
+    server.use(
+      http.get(`**/discover/${path}`, ({ request }) => {
+        params(Object.fromEntries(new URL(request.url).searchParams));
+
+        return HttpResponse.json(page([]));
+      }),
+    );
+
+    await query(`{
+      tmdbDiscover(
+        type: ${type}
+        page: 2
+        filters: {
+          genreIds: ["27", "35"]
+          studioId: "41077"
+          language: "ja"
+          yearFrom: 1980
+          yearTo: 1989
+          minScore: 6.5
+          minVotes: 100
+          maxVotes: 2000
+          minRuntime: 60
+          maxRuntime: 90
+          sort: score
+        }
+      ) { id }
+    }`);
+
+    expect(params).toHaveBeenCalledExactlyOnceWith({
+      with_genres: "27,35",
+      with_companies: "41077",
+      with_original_language: "ja",
+      [`${date}.gte`]: "1980-01-01",
+      [`${date}.lte`]: "1989-12-31",
+      "vote_average.gte": "6.5",
+      "vote_count.gte": "100",
+      "vote_count.lte": "2000",
+      "with_runtime.gte": "60",
+      "with_runtime.lte": "90",
+      sort_by: "vote_average.desc",
+      page: "2",
+    });
+  },
+);
+
+it("starts the newest with what's out, not with what's years away", async ({
+  query,
+  server,
+}) => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 24, 12), toFake: ["Date"] });
+
+  const params = vi.fn<(params: object) => void>();
+
+  server.use(
+    http.get("**/discover/movie", ({ request }) => {
+      params(Object.fromEntries(new URL(request.url).searchParams));
+
+      return HttpResponse.json(page([]));
+    }),
+  );
+
+  await query(
+    "{ tmdbDiscover(type: movie, filters: { sort: newest, yearFrom: 2025 }) { id } }",
+  );
+
+  expect(params).toHaveBeenCalledExactlyOnceWith({
+    sort_by: "primary_release_date.desc",
+    "primary_release_date.gte": "2025-01-01",
+    "primary_release_date.lte": "2026-12-24",
+    page: "1",
+  });
+
+  vi.useRealTimers();
+});
+
+it("counts what a list has in all, with one lookup for both", async ({
+  createMovie,
+  query,
+  server,
+}) => {
+  const lookup = vi.fn<() => void>();
+
+  server.use(
+    http.get("**/discover/movie", () => {
+      lookup();
+
+      return HttpResponse.json({
+        ...page([createMovie(1, "Horror", null)]),
+        total_results: 1204,
+      });
+    }),
+  );
+
+  await expect(
+    query(`{
+      tmdbDiscover(type: movie, filters: { genreIds: ["27"] }) { title }
+      tmdbDiscoverTotal(type: movie, filters: { genreIds: ["27"] })
+    }`),
+  ).resolves.toStrictEqual({
+    tmdbDiscover: [{ title: "Horror" }],
+    tmdbDiscoverTotal: 1204,
+  });
+
+  expect(lookup).toHaveBeenCalledOnce();
 });
 
 it("gives each genre a picture of its own, from its most popular title that has one", async ({

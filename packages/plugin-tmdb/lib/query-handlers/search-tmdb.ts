@@ -8,9 +8,22 @@ import type { RivenQueryHandler } from "@repo/util-plugin-sdk/schemas/query-hand
 export const searchTmdb: RivenQueryHandler<"search"> = {
   type: TmdbIndexerData,
   mediaTypes: ["movie", "show"],
-  async handler({ args, dataSources }) {
+  async handler({ args: { query, page, type }, dataSources }) {
     const api = dataSources.get(TmdbAPI);
-    const { results } = await api.searchMulti(args.query, args.page);
+
+    if (type === "movie") {
+      const { results: movies = [] } = await api.searchMovies(query, page);
+
+      return movies.flatMap((movie) => movieListItemToTmdbMovie(movie) ?? []);
+    }
+
+    if (type === "show") {
+      const { results: showsOnly } = await api.searchShows(query, page);
+
+      return showListItemsToTmdbShows(api, showsOnly);
+    }
+
+    const { results } = await api.searchMulti(query, page);
 
     const shows = await showListItemsToTmdbShows(
       api,

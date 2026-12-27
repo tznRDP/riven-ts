@@ -34,3 +34,14 @@ export function formatImageUrl<
 
   return `${imageConfig.baseUrl}${size}${path}`;
 }
+
+/**
+ * Formats the URL of a logo that TMDB redraws in white and light grey. Most
+ * logos are made for a white background, so they'd hardly show on a dark one.
+ *
+ * @param path The path to the logo on TMDB
+ */
+export const formatLightLogoUrl = (path: string | null | undefined) =>
+  path
+    ? `${imageConfig.baseUrl}w780_filter(duotone,ffffff,bababa)${path}`
+    : null;

@@ -1,12 +1,10 @@
 import { PluginDataSource } from "@repo/util-plugin-sdk";
 import { TopLevelMediaItemType } from "@repo/util-plugin-sdk/dto/enums/top-level-media-item-type.enum";
-import { DateTime } from "@repo/util-plugin-sdk/helpers/dates";
 
 import {
   Arg,
   Authorized,
   FieldResolver,
-  ID,
   Int,
   Query,
   Resolver,
@@ -16,8 +14,10 @@ import {
 import { TmdbAPI } from "../datasource/tmdb.datasource.ts";
 import { pluginConfig } from "../tmdb-plugin.config.ts";
 import { pickGenreBackdrops } from "../utilities/pick-genre-backdrops.ts";
+import { toDiscoverOptions } from "../utilities/to-discover-options.ts";
 import { movieListItemToTmdbMovie } from "../utilities/to-tmdb-movie.ts";
 import { showListItemsToTmdbShows } from "../utilities/to-tmdb-show.ts";
+import { TmdbDiscoverFilters } from "./types/tmdb-discover-filters.input.ts";
 import { TmdbGenre } from "./types/tmdb-genre.type.ts";
 import { TmdbIndexerData } from "./types/tmdb-indexer-data.type.ts";
 
@@ -27,41 +27,47 @@ import { TmdbIndexerData } from "./types/tmdb-indexer-data.type.ts";
 export class TmdbDiscoverResolver {
   @Query(() => [TmdbIndexerData], {
     description:
-      "A page of movies or shows, the most popular first. Empty past the last page.",
+      "A page of movies or shows, the most popular first unless they're sorted otherwise. Empty past the last page.",
   })
   public async tmdbDiscover(
     @Arg("type", () => TopLevelMediaItemType.enum) type: TopLevelMediaItemType,
-    @Arg("isUpcoming", () => Boolean, {
-      defaultValue: false,
-      description: "Only those that haven't come out yet.",
-    })
-    isUpcoming: boolean,
-    @Arg("genreId", () => ID, {
-      nullable: true,
-      description: "Only those in the genre with this TMDB ID.",
-    })
-    genreId: string | null,
+    @Arg("filters", () => TmdbDiscoverFilters, { defaultValue: {} })
+    filters: TmdbDiscoverFilters,
     @Arg("page", () => Int, { defaultValue: 1 }) page: number,
     @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
   ): Promise<TmdbIndexerData[]> {
-    const filters = {
-      genreId,
-      ...(isUpcoming && {
-        releasedFrom: DateTime.now().plus({ days: 1 }).toFormat("yyyy-MM-dd"),
-      }),
-    };
+    const options = toDiscoverOptions(filters);
 
     if (type === "show") {
-      const { results: shows } = await api.discoverShows(filters, page);
+      const { results: shows } = await api.discoverShows(options, page);
 
       return showListItemsToTmdbShows(api, shows);
     }
 
-    const { results: movies } = await api.discoverMovies(filters, page);
+    const { results: movies } = await api.discoverMovies(options, page);
 
     return (movies ?? [])
       .map(movieListItemToTmdbMovie)
       .filter((movie) => movie !== null);
+  }
+
+  @Query(() => Int, {
+    description:
+      "How many movies or shows `tmdbDiscover` has in all with the same filters.",
+  })
+  public async tmdbDiscoverTotal(
+    @Arg("type", () => TopLevelMediaItemType.enum) type: TopLevelMediaItemType,
+    @Arg("filters", () => TmdbDiscoverFilters, { defaultValue: {} })
+    filters: TmdbDiscoverFilters,
+    @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
+  ): Promise<number> {
+    const options = toDiscoverOptions(filters);
+    const { total_results: total } =
+      type === "show"
+        ? await api.discoverShows(options, 1)
+        : await api.discoverMovies(options, 1);
+
+    return total ?? 0;
   }
 
   @Query(() => [TmdbGenre], {

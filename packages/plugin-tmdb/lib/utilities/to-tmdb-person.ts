@@ -6,11 +6,13 @@ import { showListItemsToTmdbShows } from "./to-tmdb-show.ts";
 
 import type { TmdbAPI } from "../datasource/tmdb.datasource.ts";
 import type { TmdbPersonCredit } from "../schema/types/tmdb-person-credit.type.ts";
+import type { TmdbPersonSummary } from "../schema/types/tmdb-person-summary.type.ts";
 import type { TmdbPerson } from "../schema/types/tmdb-person.type.ts";
 import type {
   CreditedItem,
   PersonDetails,
 } from "../schemas/person-details.schema.ts";
+import type { PersonListItem } from "../schemas/person-list-item.schema.ts";
 import type { GroupedCredit } from "./group-person-credits.ts";
 
 /** TMDB gives an empty string for a detail it doesn't have */
@@ -101,7 +103,7 @@ const female = 1;
 function professionOf({
   known_for_department: department,
   gender,
-}: PersonDetails) {
+}: Pick<PersonListItem, "known_for_department" | "gender">) {
   const known = orNull(department);
 
   if (known === "Acting") {
@@ -127,6 +129,19 @@ export function toTmdbPerson(details: PersonDetails): TmdbPerson {
     details,
   };
 }
+
+/** Maps the people in a list from TMDB, leaving out those from adult films. */
+export const toTmdbPersonSummaries = (
+  people: PersonListItem[],
+): TmdbPersonSummary[] =>
+  people
+    .filter(({ adult }) => !adult)
+    .map((person) => ({
+      id: person.id.toString(),
+      name: person.name,
+      profileUrl: formatImageUrl(person.profile_path, "profile", "h632"),
+      profession: professionOf(person),
+    }));
 
 /**
  * Maps a page of a person's credits to the movies and shows they're for,

@@ -20,9 +20,11 @@ import {
 import {
   creditsToTmdbItems,
   toTmdbPerson,
+  toTmdbPersonSummaries,
 } from "../utilities/to-tmdb-person.ts";
 import { TmdbCreditRole } from "./enums/credit-role.enum.ts";
 import { TmdbPersonCredit } from "./types/tmdb-person-credit.type.ts";
+import { TmdbPersonSummary } from "./types/tmdb-person-summary.type.ts";
 import { TmdbPerson } from "./types/tmdb-person.type.ts";
 
 /**
@@ -41,6 +43,19 @@ export class TmdbPersonResolver {
     @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
   ): Promise<TmdbPerson> {
     return toTmdbPerson(await api.getPersonDetails(id));
+  }
+
+  @Query(() => [TmdbPersonSummary], {
+    description:
+      "A page of the people most looked at on TMDB these days. Empty past the last page.",
+  })
+  public async tmdbPopularPeople(
+    @Arg("page", () => Int, { defaultValue: 1 }) page: number,
+    @PluginDataSource(pluginConfig.name, TmdbAPI) api: TmdbAPI,
+  ): Promise<TmdbPersonSummary[]> {
+    const { results } = await api.getPopularPeople(page);
+
+    return toTmdbPersonSummaries(results);
   }
 
   #creditsAs(person: TmdbPerson, role: TmdbCreditRole) {

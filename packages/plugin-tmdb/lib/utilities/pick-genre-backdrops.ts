@@ -19,8 +19,8 @@ export async function pickGenreBackdrops(
     genreIds.map(async (genreId) => {
       const { results } =
         type === "movie"
-          ? await api.discoverMovies({ genreId }, 1)
-          : await api.discoverShows({ genreId }, 1);
+          ? await api.discoverMovies({ genreIds: [genreId] }, 1)
+          : await api.discoverShows({ genreIds: [genreId] }, 1);
 
       return (results ?? []).map((item) => item.backdrop_path);
     }),
