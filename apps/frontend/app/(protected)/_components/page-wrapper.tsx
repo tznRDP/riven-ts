@@ -1,10 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
 
 import { ImmersiveBackground } from "#components/immersive-background/immersive-background.tsx";
 import { PageShell } from "#components/page-shell/page-shell.tsx";
 
+import { useStartAtTop } from "./_hooks/use-start-at-top.ts";
 import { Header } from "./header.tsx";
 import { PhoneMenu } from "./sidebar/phone-menu.tsx";
 import { Sidebar } from "./sidebar/sidebar.tsx";
@@ -33,6 +35,10 @@ export function PageWrapper({
   userAgentHeader,
 }: PropsWithChildren<PageWrapperProps>) {
   const pathname = usePathname();
+  const shell = useRef<HTMLDivElement>(null);
+
+  // A show's seasons and episodes have addresses of their own, but open on its page
+  useStartAtTop(shell, pathname.replace(/\/seasons\/.*/u, ""));
 
   return (
     <div
@@ -56,7 +62,7 @@ export function PageWrapper({
           user={user}
         />
       </Header>
-      <PageShell className="z-1">
+      <PageShell ref={shell} className="z-1">
         <ImmersiveBackground />
         <main>{children}</main>
       </PageShell>

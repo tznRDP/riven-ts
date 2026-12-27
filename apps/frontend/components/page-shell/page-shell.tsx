@@ -2,14 +2,14 @@ import { cn } from "cn";
 
 import { fly } from "#components/_animations/fly.ts";
 
-import type { HTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 /** Standard padded content container for a page's body. */
 export function PageShell({
   className,
   children,
   ...restProps
-}: HTMLAttributes<HTMLElement>) {
+}: ComponentProps<"div">) {
   return (
     <div
       className={cn(
