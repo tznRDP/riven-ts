@@ -142,8 +142,8 @@ export function Header({ modifierKey, children }: HeaderProps) {
             mx-auto w-full max-w-lg transition-all duration-300
             focus-within:max-w-xl
           "
-          onSubmit={() => {
-            void onSubmit();
+          onSubmit={(event) => {
+            void onSubmit(event);
 
             // Closes a phone's keyboard, which covers half of the results
             if (globalThis.matchMedia("(pointer: coarse)").matches) {

@@ -36,6 +36,37 @@ Default.test(
 );
 
 Default.test(
+  "Searches on Enter, rather than have the browser load the page again",
+  async ({ canvas }) => {
+    const router = getRouter();
+    let isHandled = false;
+
+    globalThis.addEventListener(
+      "submit",
+      (event) => {
+        isHandled = event.defaultPrevented;
+
+        // The browser would leave the test otherwise
+        event.preventDefault();
+      },
+      { once: true },
+    );
+
+    await userEvent.type(
+      canvas.getByRole("textbox", { name: /search/iu }),
+      "fox{Enter}",
+    );
+
+    await expect(isHandled).toBe(true);
+    await waitFor(async () => {
+      await expect(router.push).toHaveBeenCalledWith("/explore?query=fox", {
+        scroll: false,
+      });
+    });
+  },
+);
+
+Default.test(
   "Pre-fills the search from the URL without navigating",
   {
     parameters: {
