@@ -9,6 +9,7 @@ import {
   CarouselItem,
 } from "#components/_ui/carousel.tsx";
 import { ErrorFallback } from "#components/error-fallback/error-fallback.tsx";
+import { useIsKept } from "#components/providers/page-return/page-return-provider.tsx";
 import { formatSeasonTitle } from "#lib/utils/format-season-title.ts";
 
 import { OpenSeason } from "./_components/open-season/open-season.tsx";
@@ -115,6 +116,7 @@ export function ShowSeasons({
     indexedSeasons.map((season) => [season.number, season]),
   );
 
+  const isKept = useIsKept();
   const [carousel, setCarousel] = useState<CarouselApi>();
 
   const scrollToPoster = useEffectEvent((api: CarouselApi) => {
@@ -123,7 +125,7 @@ export function ShowSeasons({
       ?.internalEngine()
       .slideRegistry.findIndex((slides) => slides.includes(index));
 
-    if (position !== undefined && position > 0) {
+    if (position !== undefined && position > 0 && !isKept.current) {
       api?.scrollTo(position, true);
     }
   });

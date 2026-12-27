@@ -122,6 +122,48 @@ test.describe("an unrequested show", () => {
     ).toBeVisible();
   });
 
+  test("scrolls to the season in its address, but not when going back to the show", async ({
+    page,
+  }) => {
+    const main = page.getByRole("main");
+    const heading = page.getByRole("heading", { level: 2, name: season.title });
+    // The pages scroll in what's around them, rather than in the window
+    const getScrollTop = async () =>
+      main.evaluate((element) => element.parentElement?.scrollTop);
+
+    // It jumps to the season then, rather than being on its way for a while
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(
+      `/details/media/show/${unrequestedShow.tvdbId.toString()}/seasons/${season.number.toString()}`,
+    );
+
+    await expect(heading).toBeInViewport();
+    await expect.poll(getScrollTop).toBeGreaterThan(100);
+
+    await page.mouse.move(640, 360);
+    await page.mouse.wheel(0, -5000);
+    await expect.poll(getScrollTop).toBe(0);
+    await page.mouse.wheel(0, 50);
+    await expect.poll(getScrollTop).toBe(50);
+
+    await page.getByRole("link", { name: "Library" }).click();
+    await expect(heading).toBeHidden();
+    await page.goBack();
+    await expect(heading).toBeVisible();
+
+    // It would be on its way there by the time the page has been drawn twice
+    await page.evaluate(
+      async () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(resolve);
+          });
+        }),
+    );
+
+    expect(await getScrollTop()).toBe(50);
+  });
+
   test("opens the show's next episode from its details", async ({ page }) => {
     const showPath = `/details/media/show/${unrequestedShow.tvdbId.toString()}`;
 

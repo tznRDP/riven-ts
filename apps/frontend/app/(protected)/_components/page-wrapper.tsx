@@ -5,8 +5,9 @@ import { useRef } from "react";
 
 import { ImmersiveBackground } from "#components/immersive-background/immersive-background.tsx";
 import { PageShell } from "#components/page-shell/page-shell.tsx";
+import { PageReturnProvider } from "#components/providers/page-return/page-return-provider.tsx";
 
-import { useStartAtTop } from "./_hooks/use-start-at-top.ts";
+import { usePageScroll } from "./_hooks/use-page-scroll.ts";
 import { Header } from "./header.tsx";
 import { PhoneMenu } from "./sidebar/phone-menu.tsx";
 import { Sidebar } from "./sidebar/sidebar.tsx";
@@ -36,9 +37,7 @@ export function PageWrapper({
 }: PropsWithChildren<PageWrapperProps>) {
   const pathname = usePathname();
   const shell = useRef<HTMLDivElement>(null);
-
-  // A show's seasons and episodes have addresses of their own, but open on its page
-  useStartAtTop(shell, pathname.replace(/\/seasons\/.*/u, ""));
+  const isReturning = usePageScroll(shell);
 
   return (
     <div
@@ -64,7 +63,11 @@ export function PageWrapper({
       </Header>
       <PageShell ref={shell} className="z-1">
         <ImmersiveBackground />
-        <main>{children}</main>
+        <main>
+          <PageReturnProvider isReturning={isReturning}>
+            {children}
+          </PageReturnProvider>
+        </main>
       </PageShell>
       {/* <MobileNav /> */}
     </div>
