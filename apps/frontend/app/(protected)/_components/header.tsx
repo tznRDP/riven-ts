@@ -1,12 +1,11 @@
 "use client";
 
-import { Menu, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useDebounce, useEvent, useLifecycles, useUnmount } from "react-use";
 
-import { Button } from "#components/_ui/button.tsx";
 import {
   InputGroup,
   InputGroupAddon,
@@ -15,16 +14,19 @@ import {
 import { Kbd } from "#components/_ui/kbd.tsx";
 
 import type { RedirectType } from "next/dist/client/components/redirect-error";
+import type { ReactNode } from "react";
 
 interface HeaderProps {
   modifierKey: "⌘" | "⌃";
+  /** What goes beside the search, like the menu on a phone */
+  children?: ReactNode;
 }
 
 /**
  * Top bar with the global search input (focused with ⌘/Ctrl+K) that navigates
  * to the explore page.
  */
-export function Header({ modifierKey }: HeaderProps) {
+export function Header({ modifierKey, children }: HeaderProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -182,16 +184,7 @@ export function Header({ modifierKey }: HeaderProps) {
             {/* <NotificationCenter className="bg-background/60 rounded-xl backdrop-blur-md" /> */}
           </div>
 
-          <Button
-            variant="ghost"
-            className="
-              size-10 rounded-xl bg-background/60 backdrop-blur-md
-              md:hidden
-            "
-            // onClick={() => SidebarStore.toggle()}
-          >
-            <Menu className="size-5" />
-          </Button>
+          {children}
         </div>
       </div>
     </header>
