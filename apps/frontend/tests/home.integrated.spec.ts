@@ -51,3 +51,30 @@ test("switches what's trending to this week", async ({ page }) => {
     page.getByRole("heading", { name: trendingMoviesThisWeek.title }),
   ).toBeVisible();
 });
+
+test.describe("on a small phone", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
+
+  test("fits on the screen, with all of its buttons", async ({ page }) => {
+    const main = page.getByRole("main");
+
+    await page.goto("/");
+
+    for (const button of [
+      main.getByRole("link", { name: "View All" }).first(),
+      main.getByRole("button", { name: "Previous slide" }).first(),
+      main.getByRole("button", { name: "Next slide" }).first(),
+    ]) {
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeInViewport({ ratio: 1 });
+    }
+
+    // How far the page could be dragged sideways
+    expect(
+      await main.evaluate(
+        ({ parentElement: scroller }) =>
+          scroller && scroller.scrollWidth - scroller.clientWidth,
+      ),
+    ).toBe(0);
+  });
+});

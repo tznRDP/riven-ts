@@ -9,10 +9,12 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
 import { Button } from "#components/_ui/button.tsx";
+import { useIsKept } from "#components/providers/page-return/page-return-provider.tsx";
 
 import type { UseEmblaCarouselType } from "embla-carousel-react";
 import type { ComponentProps } from "react";
@@ -125,6 +127,35 @@ function Carousel({
     };
   }, [api, onSelect]);
 
+  const isKept = useIsKept();
+  const position = useRef(0);
+  const isLoop = opts?.loop ?? false;
+
+  // Embla starts over on a page that was kept, so this returns to where the slides were
+  useEffect(() => {
+    if (!api || isLoop) {
+      return;
+    }
+
+    const savePosition = () => {
+      position.current = api.internalEngine().location.get();
+    };
+
+    if (isKept.current) {
+      const { location, scrollBody, scrollTo } = api.internalEngine();
+
+      scrollBody.useDuration(0);
+      scrollTo.distance(position.current - location.get(), false);
+    }
+
+    savePosition();
+    api.on("scroll", savePosition);
+
+    return () => {
+      api.off("scroll", savePosition);
+    };
+  }, [api, isKept, isLoop]);
+
   const contextValue = useMemo(
     () => ({
       carouselRef,
@@ -220,7 +251,7 @@ function CarouselPrevious({
       className={cn(
         "absolute touch-manipulation rounded-full",
         orientation === "horizontal"
-          ? "inset-y-0 -left-12 my-auto"
+          ? "inset-y-0 -left-7.5 my-auto md:-left-12"
           : "-top-12 left-1/2 -translate-x-1/2 rotate-90",
         className,
       )}
@@ -253,7 +284,7 @@ function CarouselNext({
       className={cn(
         "absolute touch-manipulation rounded-full",
         orientation === "horizontal"
-          ? "inset-y-0 -right-12 my-auto"
+          ? "inset-y-0 -right-7.5 my-auto md:-right-12"
           : "-bottom-12 left-1/2 -translate-x-1/2 rotate-90",
         className,
       )}

@@ -1,6 +1,8 @@
-import { expect, userEvent } from "storybook/test";
+import { Activity, useRef, useState } from "react";
+import { expect, userEvent, waitFor } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
+import { Button } from "#components/_ui/button.tsx";
 import {
   Carousel,
   CarouselContent,
@@ -8,6 +10,46 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "#components/_ui/carousel.tsx";
+import { PageReturnProvider } from "#components/providers/page-return/page-return-provider.tsx";
+
+import type { PropsWithChildren } from "react";
+
+/** A page that the viewer can leave, which Next.js hides until they're back on it */
+function PageToLeave({ children }: PropsWithChildren) {
+  const [isOpen, setIsOpen] = useState(true);
+  const isReturning = useRef(false);
+
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setIsOpen(false);
+        }}
+      >
+        Leave
+      </Button>
+      <Button
+        onClick={() => {
+          isReturning.current = true;
+          setIsOpen(true);
+        }}
+      >
+        Go back
+      </Button>
+      <Button
+        onClick={() => {
+          isReturning.current = false;
+          setIsOpen(true);
+        }}
+      >
+        Follow a link
+      </Button>
+      <PageReturnProvider isReturning={isReturning}>
+        <Activity mode={isOpen ? "visible" : "hidden"}>{children}</Activity>
+      </PageReturnProvider>
+    </>
+  );
+}
 
 /**
  * A carousel with motion and swipe built using Embla.
@@ -89,5 +131,53 @@ Default.test(
         await userEvent.click(prevBtn);
       }
     });
+  },
+);
+
+export const OnAPageToLeave = Default.extend({
+  decorators: [
+    (Story) => (
+      <PageToLeave>
+        <Story />
+      </PageToLeave>
+    ),
+  ],
+});
+
+OnAPageToLeave.test(
+  "Is where it was after going back to the page, and at its start after a link to it",
+  async ({ canvas }) => {
+    const click = async (name: string) => {
+      await userEvent.click(canvas.getByRole("button", { name }));
+    };
+    /** How far into the row a slide is */
+    const getOffset = (name: string) => {
+      const slide = canvas.getByText(name).closest("[data-slot=carousel-item]");
+      const row = slide?.closest("[data-slot=carousel-content]");
+
+      expect.assert(slide && row);
+
+      return (
+        slide.getBoundingClientRect().left - row.getBoundingClientRect().left
+      );
+    };
+    const start = getOffset("1");
+    const waitForSlide = async (name: string) =>
+      waitFor(async () => {
+        // To within 5 pixels, as Embla rounds them
+        await expect(getOffset(name)).toBeCloseTo(start, -1);
+      });
+
+    await click("Next slide");
+    await click("Next slide");
+    await waitForSlide("3");
+
+    await click("Leave");
+    await click("Go back");
+    await waitForSlide("3");
+
+    await click("Leave");
+    await click("Follow a link");
+    await waitForSlide("1");
   },
 );

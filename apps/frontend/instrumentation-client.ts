@@ -1,6 +1,8 @@
 import { connectAfter } from "#components/providers/live-connection/connect-gate.ts";
 import { configureLocale } from "#lib/utils/configure-luxon.ts";
 
+export { onRouterTransitionStart } from "#components/providers/page-return/last-navigation.ts";
+
 configureLocale();
 
 // `next.config.ts` inlines the server's `ENABLE_MOCKS`, so production builds drop this branch and the mocks with it

@@ -154,6 +154,8 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
       <div className="col-span-full mt-4 flex justify-center">
         {hasMore && (
           <LoadMoreButton
+            // Loads as it comes into view. After a short page it's still there, so each page gets a button of its own.
+            key={page}
             loading={isFetchingMore}
             onLoadMore={() => {
               setIsFetchingMore(true);
