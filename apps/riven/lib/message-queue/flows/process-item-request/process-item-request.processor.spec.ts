@@ -148,6 +148,45 @@ it("marks the request as failed and retries in a day when no indexer returns a r
   vi.useRealTimers();
 });
 
+it("requests the indexing again on the retry when no indexer returns a result", async ({
+  createProcessorJob,
+  processJob,
+  factories: { movieItemRequestFactory },
+}) => {
+  const itemRequest = await movieItemRequestFactory.createOne({
+    imdbId: "tt0133093",
+    state: "requested",
+  });
+  const job = await createProcessorJob({
+    itemRequestId: itemRequest.id,
+    step: "process",
+  });
+
+  await expect(processJob(job)).rejects.toThrow(DelayedError);
+
+  expect(job.data.step).toBe("request");
+});
+
+it("keeps the state of a request that has been indexed before when no indexer returns a result", async ({
+  em,
+  createProcessorJob,
+  processJob,
+  seeders: { seedUnreleasedMovie },
+}) => {
+  const { movie } = await seedUnreleasedMovie();
+  const itemRequest = await movie.itemRequest.loadOrFail();
+  const job = await createProcessorJob({
+    itemRequestId: itemRequest.id,
+    step: "process",
+  });
+
+  await expect(processJob(job)).rejects.toThrow(DelayedError);
+
+  await expect(
+    em.fork().findOneOrFail(ItemRequest, itemRequest.id),
+  ).resolves.toMatchObject({ state: "unreleased" });
+});
+
 it("indexes the item from the indexer results and reports the success", async ({
   indexedMovieData,
   createProcessorJob,

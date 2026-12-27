@@ -132,6 +132,13 @@ export async function persistShowIndexerData(
     id: item.id,
   });
 
+  const existingShow = await em.getRepository(Show).findOne(
+    {
+      itemRequest: { id: itemRequest.id },
+    },
+    { populate: ["$infer", "seasons:ref", "seasons.episodes:ref"] },
+  );
+
   const processableStates = ItemRequestState.extract([
     "requested",
     "processing",
@@ -139,18 +146,17 @@ export async function persistShowIndexerData(
     "unreleased",
   ]);
 
+  // A request fails along with its show, which is final, or because its show couldn't be indexed, in which case
+  // this is the data it was missing. A continuing show never fails its request, so there it's always the latter.
+  const hasFailedToIndex =
+    itemRequest.state === "failed" &&
+    (existingShow?.state !== "failed" || existingShow.status === "continuing");
+
   assert.ok(
-    processableStates.safeParse(itemRequest.state).success,
+    hasFailedToIndex || processableStates.safeParse(itemRequest.state).success,
     new MediaItemIndexErrorIncorrectState({
       item: itemRequest,
     }),
-  );
-
-  const existingShow = await em.getRepository(Show).findOne(
-    {
-      itemRequest: { id: itemRequest.id },
-    },
-    { populate: ["$infer", "seasons:ref", "seasons.episodes:ref"] },
   );
 
   const isAdditionalSeasonRequest = Boolean(

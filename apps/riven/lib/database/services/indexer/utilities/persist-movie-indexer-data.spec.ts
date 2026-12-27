@@ -113,6 +113,67 @@ it("throws a MediaItemIndexErrorIncorrectState error if the item request is in a
   ).rejects.toThrow(MediaItemIndexErrorIncorrectState);
 });
 
+it("indexes the movie of a request that failed to index before", async ({
+  indexedMovie,
+  services: { indexerService },
+  factories: { movieItemRequestFactory },
+}) => {
+  const itemRequest = await movieItemRequestFactory.createOne({
+    state: "failed",
+  });
+
+  await expect(
+    indexerService.indexItem(indexedMovie(itemRequest.id)),
+  ).resolves.toMatchObject({ isReindex: false });
+});
+
+it("updates an unreleased movie whose request failed to index before", async ({
+  em,
+  indexedMovie,
+  services: { indexerService },
+  factories: { movieItemRequestFactory },
+}) => {
+  const itemRequest = await movieItemRequestFactory.createOne({
+    state: "requested",
+  });
+
+  await indexerService.indexItem(indexedMovie(itemRequest.id));
+  await em.nativeUpdate(
+    ItemRequest,
+    { id: itemRequest.id },
+    { state: "failed" },
+  );
+
+  await expect(
+    indexerService.indexItem(indexedMovie(itemRequest.id)),
+  ).resolves.toMatchObject({ isReindex: true });
+
+  await expect(
+    em.fork().findOneOrFail(ItemRequest, itemRequest.id),
+  ).resolves.toMatchObject({ state: "unreleased" });
+});
+
+it("does not update a movie that has failed", async ({
+  em,
+  indexedMovie,
+  services: { indexerService },
+  seeders: { seedScrapedMovie },
+}) => {
+  const { movie } = await seedScrapedMovie();
+  const itemRequest = await movie.itemRequest.loadOrFail();
+
+  await em.nativeUpdate(Movie, { id: movie.id }, { state: "failed" });
+  await em.nativeUpdate(
+    ItemRequest,
+    { id: itemRequest.id },
+    { state: "failed" },
+  );
+
+  await expect(
+    indexerService.indexItem(indexedMovie(itemRequest.id)),
+  ).rejects.toThrow(MediaItemIndexErrorIncorrectState);
+});
+
 it("updates the movie with the latest data if it already exists", async ({
   services: { indexerService },
   factories: { movieItemRequestFactory },
