@@ -1,4 +1,4 @@
-import { Episode, Movie } from "@repo/util-plugin-sdk/dto/entities";
+import { Episode, Movie, Season } from "@repo/util-plugin-sdk/dto/entities";
 
 import { fromPromise } from "xstate";
 
@@ -8,11 +8,15 @@ import { enqueueProcessMediaItem } from "#message-queue/flows/process-media-item
 import { logger } from "#utilities/logger/logger.ts";
 
 import type { ProcessMediaItemFlow } from "#message-queue/flows/process-media-item/process-media-item.schema.ts";
-import type { MediaItem } from "@repo/util-plugin-sdk/dto/entities";
+import type {
+  ItemRequest,
+  MediaItem,
+} from "@repo/util-plugin-sdk/dto/entities";
 
+/** The step to go on from, or `null` for an item that has nothing to retry, like one that failed or is paused */
 function getMediaItemStep(
   item: MediaItem,
-): ProcessMediaItemFlow["input"]["step"] {
+): ProcessMediaItemFlow["input"]["step"] | null {
   switch (item.state) {
     case "partially_completed":
     case "indexed": {
@@ -26,8 +30,56 @@ function getMediaItemStep(
     case "completed":
     case "paused":
     case "unreleased": {
-      throw new Error(`Unexpected media item state: ${item.state}`);
+      return null;
     }
+  }
+}
+
+async function getItemsToRetry(item: MediaItem): Promise<MediaItem[]> {
+  if (item instanceof Movie || item instanceof Episode) {
+    return [item];
+  }
+
+  const itemsToRetry: MediaItem[] = [];
+
+  for (const incompleteItem of await item.getIncompleteItems()) {
+    if (incompleteItem instanceof Season && incompleteItem.state === "failed") {
+      // The season is out of tries, but its episodes have their own
+      itemsToRetry.push(...(await incompleteItem.getIncompleteEpisodes()));
+    } else {
+      itemsToRetry.push(incompleteItem);
+    }
+  }
+
+  return itemsToRetry;
+}
+
+async function retryRequest(request: ItemRequest) {
+  try {
+    await enqueueProcessItemRequest({ item: request });
+  } catch (error) {
+    logger.error(
+      `Error retrying the request for ${request.externalIdsLabel.join(" | ")}`,
+      { err: error },
+    );
+  }
+}
+
+async function retryMediaItem(item: MediaItem) {
+  try {
+    for (const itemToRetry of await getItemsToRetry(item)) {
+      const step = getMediaItemStep(itemToRetry);
+
+      if (step) {
+        await enqueueProcessMediaItem({
+          id: itemToRetry.id,
+          step,
+          fanOut: false,
+        });
+      }
+    }
+  } catch (error) {
+    logger.error(`Error retrying ${item.fullTitle}`, { err: error });
   }
 }
 
@@ -59,23 +111,13 @@ export const retryLibrary = fromPromise(async () => {
       );
     }
 
+    // An error stays with its own item, so the rest of the library still gets its turn
     for (const request of pendingRequests) {
-      await enqueueProcessItemRequest({ item: request });
+      await retryRequest(request);
     }
 
     for (const item of pendingItems) {
-      const itemsToProcess =
-        item instanceof Movie || item instanceof Episode
-          ? [item]
-          : await item.getIncompleteItems();
-
-      for (const itemToProcess of itemsToProcess) {
-        await enqueueProcessMediaItem({
-          id: itemToProcess.id,
-          step: getMediaItemStep(itemToProcess),
-          fanOut: false,
-        });
-      }
+      await retryMediaItem(item);
     }
   } catch (error) {
     logger.error("Error retrying library", { err: error });
