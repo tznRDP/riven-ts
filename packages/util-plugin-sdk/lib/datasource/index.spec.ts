@@ -270,6 +270,45 @@ it("rejects all deduplicated requests when the shared request fails, then allows
   expect(retry.parsedBody).toStrictEqual({ success: true });
 });
 
+it("fails a request whose job is removed, without holding up the others for the same", async ({
+  server,
+  dataSourceConfig,
+}) => {
+  server.use(
+    // Tried again after a while, so the job is still there to be removed
+    http.get("**/endpoint", () => new HttpResponse(null, { status: 503 }), {
+      once: true,
+    }),
+    http.get("**/endpoint", () => HttpResponse.json({ success: true })),
+  );
+
+  const dataSource = new TestDataSource(dataSourceConfig);
+
+  const removedRequest = dataSource.fetch("endpoint");
+  const sharedRequest = dataSource.fetch("endpoint");
+
+  const job = await vi.waitFor(async () => {
+    const [delayedJob] = await dataSource.queue.getDelayed();
+
+    expect.assert(delayedJob);
+
+    return delayedJob;
+  });
+
+  await Promise.all([
+    expect(removedRequest).rejects.toThrow(
+      "The request for endpoint was removed before it finished",
+    ),
+    job.remove(),
+  ]);
+  await expect(sharedRequest).resolves.toMatchObject({
+    parsedBody: { success: true },
+  });
+  await expect(dataSource.fetch("endpoint")).resolves.toMatchObject({
+    parsedBody: { success: true },
+  });
+});
+
 it("performs a single cache lookup for concurrent GET requests to a cached URL", async ({
   server,
   dataSourceConfig,
