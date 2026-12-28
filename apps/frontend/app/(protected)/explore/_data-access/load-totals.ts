@@ -7,10 +7,17 @@ import { GET_SEARCH_TOTAL } from "../_queries/get-search-total.query.ts";
 import type { DiscoverLists } from "../../_data-access/load-discover-page.ts";
 import type { ExploreTab } from "../_utilities/explore-view.ts";
 
-/** How many movies and shows TMDB has in a list. */
-export async function loadListTotal(lists: DiscoverLists) {
+/**
+ * How many movies and shows TMDB has in a list.
+ *
+ * @param runQuery The client to ask Riven with
+ */
+export async function loadListTotal(
+  runQuery: typeof query,
+  lists: DiscoverLists,
+) {
   const totals = await loadForEach(lists, async (variables) => {
-    const { data } = await query({ query: GET_DISCOVER_TOTAL, variables });
+    const { data } = await runQuery({ query: GET_DISCOVER_TOTAL, variables });
 
     return data?.tmdbDiscoverTotal ?? 0;
   });

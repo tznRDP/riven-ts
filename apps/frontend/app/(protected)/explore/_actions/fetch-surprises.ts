@@ -2,7 +2,7 @@
 
 import { randomInt, shuffle } from "es-toolkit";
 
-import { query } from "#lib/graphql/client.ts";
+import { createActionQuery } from "#lib/graphql/create-action-query.ts";
 
 import { loadForEach } from "../../_data-access/load-discover-page.ts";
 import { onlyFor } from "../../_utilities/title-types.ts";
@@ -28,10 +28,11 @@ const lastPage = 500;
 
 /** Random titles to be surprised with, that Riven has a page for. */
 export async function fetchSurprises(type: TitleType) {
+  const query = createActionQuery();
   const pages = await loadForEach(
     onlyFor(type, surprises),
     async (variables) => {
-      const total = await loadListTotal({
+      const total = await loadListTotal(query, {
         [variables.type]: variables.filters,
       });
       const pageCount = Math.min(Math.ceil(total / titlesPerPage), lastPage);

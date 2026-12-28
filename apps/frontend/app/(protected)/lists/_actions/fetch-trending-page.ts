@@ -1,6 +1,6 @@
 "use server";
 
-import { query } from "#lib/graphql/client.ts";
+import { createActionQuery } from "#lib/graphql/create-action-query.ts";
 
 import { loadTrendingPage } from "../../_data-access/load-trending-page.ts";
 import { toItemMap } from "../../_utilities/to-item-map.ts";
@@ -13,6 +13,10 @@ export async function fetchTrendingPage(
   page: number,
 ) {
   return toItemMap(
-    await loadTrendingPage(query, { type, timeWindow: time }, page),
+    await loadTrendingPage(
+      createActionQuery(),
+      { type, timeWindow: time },
+      page,
+    ),
   );
 }

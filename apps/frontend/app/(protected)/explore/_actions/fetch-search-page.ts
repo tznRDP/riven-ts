@@ -1,5 +1,7 @@
 "use server";
 
+import { createActionQuery } from "#lib/graphql/create-action-query.ts";
+
 import { toItemMap } from "../../_utilities/to-item-map.ts";
 import { loadSearchPage } from "../_data-access/load-search-page.ts";
 
@@ -11,7 +13,12 @@ export async function fetchSearchPage(
   type: ExploreTab,
   page: number,
 ) {
-  const { items } = await loadSearchPage(query, type, page);
+  const { items } = await loadSearchPage(
+    createActionQuery(),
+    query,
+    type,
+    page,
+  );
 
   return toItemMap(items);
 }

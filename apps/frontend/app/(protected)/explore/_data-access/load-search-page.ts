@@ -1,5 +1,3 @@
-import { query } from "#lib/graphql/client.ts";
-
 import { GET_PEOPLE_AMONG_RESULTS } from "../_queries/get-people-among-results.query.ts";
 import { GET_SEARCH_PEOPLE } from "../_queries/get-search-people.query.ts";
 import { GET_SEARCH_RESULTS } from "../_queries/get-search-results.query.ts";
@@ -9,6 +7,7 @@ import { isTitleTab } from "../_utilities/explore-view.ts";
 import { mixSearchResults } from "../_utilities/mix-search-results.ts";
 
 import type { TopLevelMediaItemType } from "#app/_types/__generated__/graphql.ts";
+import type { query } from "#lib/graphql/client.ts";
 import type { GetSearchResultsQuery } from "../_queries/get-search-results.query.typegen.ts";
 import type { ExploreItem } from "../_utilities/explore-items.ts";
 import type { ExploreTab } from "../_utilities/explore-view.ts";
@@ -23,11 +22,12 @@ export interface SearchPage {
 const maxStudiosAmongResults = 3;
 
 async function searchTitles(
+  runQuery: typeof query,
   searchQuery: string,
   type: TopLevelMediaItemType | null,
   page: number,
 ): Promise<SearchPage> {
-  const { data } = await query({
+  const { data } = await runQuery({
     query: GET_SEARCH_RESULTS,
     variables: { query: searchQuery, type, page },
   });
@@ -42,8 +42,12 @@ async function searchTitles(
   };
 }
 
-async function searchPeople(searchQuery: string, page: number) {
-  const { data } = await query({
+async function searchPeople(
+  runQuery: typeof query,
+  searchQuery: string,
+  page: number,
+) {
+  const { data } = await runQuery({
     query: GET_SEARCH_PEOPLE,
     variables: { query: searchQuery, page },
   });
@@ -51,8 +55,12 @@ async function searchPeople(searchQuery: string, page: number) {
   return data?.tmdbSearch.people.map(toPersonItem) ?? [];
 }
 
-async function searchPeopleAmongTitles(searchQuery: string, page: number) {
-  const { data } = await query({
+async function searchPeopleAmongTitles(
+  runQuery: typeof query,
+  searchQuery: string,
+  page: number,
+) {
+  const { data } = await runQuery({
     query: GET_PEOPLE_AMONG_RESULTS,
     variables: { query: searchQuery, page },
   });
@@ -65,8 +73,12 @@ async function searchPeopleAmongTitles(searchQuery: string, page: number) {
   );
 }
 
-async function searchStudios(searchQuery: string, page: number) {
-  const { data } = await query({
+async function searchStudios(
+  runQuery: typeof query,
+  searchQuery: string,
+  page: number,
+) {
+  const { data } = await runQuery({
     query: GET_SEARCH_STUDIOS,
     variables: { query: searchQuery, page },
   });
@@ -75,8 +87,11 @@ async function searchStudios(searchQuery: string, page: number) {
 }
 
 /** The studios among the results on the All tab. There are none when TMDB can't say. */
-export async function searchStudiosAmongResults(searchQuery: string) {
-  const studios = await searchStudios(searchQuery, 1).catch(() => []);
+export async function searchStudiosAmongResults(
+  runQuery: typeof query,
+  searchQuery: string,
+) {
+  const studios = await searchStudios(runQuery, searchQuery, 1).catch(() => []);
 
   return studios
     .filter(({ posterUrl }) => posterUrl)
@@ -88,13 +103,14 @@ export async function searchStudiosAmongResults(searchQuery: string) {
  * without the people and studios when those can't be loaded.
  */
 async function searchEverything(
+  runQuery: typeof query,
   searchQuery: string,
   page: number,
 ): Promise<SearchPage> {
   const [{ items: titles, errors }, people, studios] = await Promise.all([
-    searchTitles(searchQuery, null, page),
-    searchPeopleAmongTitles(searchQuery, page).catch(() => []),
-    page === 1 ? searchStudiosAmongResults(searchQuery) : [],
+    searchTitles(runQuery, searchQuery, null, page),
+    searchPeopleAmongTitles(runQuery, searchQuery, page).catch(() => []),
+    page === 1 ? searchStudiosAmongResults(runQuery, searchQuery) : [],
   ]);
 
   return {
@@ -103,22 +119,28 @@ async function searchEverything(
   };
 }
 
-/** A page of what a search finds on a tab, the best matches first. */
+/**
+ * A page of what a search finds on a tab, the best matches first.
+ *
+ * @param runQuery The client to ask Riven with
+ */
 export async function loadSearchPage(
+  runQuery: typeof query,
   searchQuery: string,
   type: ExploreTab,
   page: number,
 ): Promise<SearchPage> {
   if (type === "all") {
-    return searchEverything(searchQuery, page);
+    return searchEverything(runQuery, searchQuery, page);
   }
 
   if (isTitleTab(type)) {
-    return searchTitles(searchQuery, type, page);
+    return searchTitles(runQuery, searchQuery, type, page);
   }
 
   return {
     items: await (type === "person" ? searchPeople : searchStudios)(
+      runQuery,
       searchQuery,
       page,
     ),

@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { Button } from "#components/_ui/button.tsx";
 import { ItemGrid } from "#components/item-grid/item-grid.tsx";
+import { query as runQuery } from "#lib/graphql/client.ts";
 
 import { InfiniteItemGrid } from "../../_components/infinite-item-grid/infinite-item-grid.tsx";
 import { toItemMap } from "../../_utilities/to-item-map.ts";
@@ -79,7 +80,7 @@ async function SearchResults({
   query: string;
   type: ExploreTab;
 }) {
-  const { items, errors } = await loadSearchPage(query, type, 1);
+  const { items, errors } = await loadSearchPage(runQuery, query, type, 1);
 
   return (
     <>

@@ -5,15 +5,14 @@ import { GET_SEARCH_RESULTS } from "../_queries/get-search-results.query.ts";
 import { GET_SEARCH_STUDIOS } from "../_queries/get-search-studios.query.ts";
 import { loadSearchPage } from "./load-search-page.ts";
 
+import type { ExploreTab } from "../_utilities/explore-view.ts";
 import type { DocumentNode } from "@apollo/client";
 
-const mocks = vi.hoisted(() => ({
-  query: vi.fn<(options: { query: DocumentNode }) => Promise<unknown>>(),
-}));
+const runQuery =
+  vi.fn<(options: { query: DocumentNode }) => Promise<unknown>>();
 
-vi.mock(import("#lib/graphql/client.ts"), () => ({
-  query: mocks.query as never,
-}));
+const loadPage = async (type: ExploreTab, page: number) =>
+  loadSearchPage(runQuery as never, "fox", type, page);
 
 const movie = { id: "1", type: "movie", title: "Foxcatcher" };
 const person = {
@@ -31,7 +30,7 @@ const createStudio = (id: string, logoUrl: string | null) => ({
 
 /** Answers each query with its own data, and fails the ones there's nothing for. */
 const answerWith = (answers: Map<DocumentNode, unknown>) => {
-  mocks.query.mockImplementation(({ query }) =>
+  runQuery.mockImplementation(({ query }) =>
     answers.has(query)
       ? Promise.resolve({ data: answers.get(query) })
       : Promise.reject(new Error("TMDB is down")),
@@ -69,8 +68,8 @@ it("has a few studios with a logo among everything, on the first page only", asy
     ]),
   );
 
-  const { items: first } = await loadSearchPage("fox", "all", 1);
-  const { items: second } = await loadSearchPage("fox", "all", 2);
+  const { items: first } = await loadPage("all", 1);
+  const { items: second } = await loadPage("all", 2);
 
   expect(first.map(({ id }) => id)).toStrictEqual(["2", "1", "3", "5", "6"]);
   expect(second.map(({ id }) => id)).toStrictEqual(["2", "1"]);
@@ -79,7 +78,7 @@ it("has a few studios with a logo among everything, on the first page only", asy
 it("still has the movies and shows when people and studios can't be loaded", async () => {
   answerWith(new Map([[GET_SEARCH_RESULTS, results]]));
 
-  const { items } = await loadSearchPage("fox", "all", 1);
+  const { items } = await loadPage("all", 1);
 
   expect(items).toStrictEqual([movie]);
 });
@@ -87,7 +86,5 @@ it("still has the movies and shows when people and studios can't be loaded", asy
 it("fails on a tab whose own results can't be loaded", async () => {
   answerWith(new Map());
 
-  await expect(loadSearchPage("fox", "person", 1)).rejects.toThrow(
-    "TMDB is down",
-  );
+  await expect(loadPage("person", 1)).rejects.toThrow("TMDB is down");
 });

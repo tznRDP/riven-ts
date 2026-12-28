@@ -2,6 +2,8 @@ import { ChevronLeft, RefreshCw } from "lucide-react";
 import { DateTime } from "luxon";
 import { io } from "next/cache";
 
+import { query } from "#lib/graphql/client.ts";
+
 import { searchStudiosAmongResults } from "../_data-access/load-search-page.ts";
 import { loadStudio } from "../_data-access/load-studios.ts";
 import { loadListTotal, loadSearchTotal } from "../_data-access/load-totals.ts";
@@ -44,7 +46,7 @@ async function toLine(view: ExploreView): Promise<Line> {
     case "search": {
       const total = Promise.all([
         loadSearchTotal(view.query, view.type),
-        view.type === "all" ? searchStudiosAmongResults(view.query) : [],
+        view.type === "all" ? searchStudiosAmongResults(query, view.query) : [],
       ]).then(([count, studios]) => count + studios.length);
 
       return { label: "Search", detail: await countOf(total, "result") };
@@ -58,7 +60,7 @@ async function toLine(view: ExploreView): Promise<Line> {
     case "studio": {
       const [studio, detail] = await Promise.all([
         loadStudio(view.id).catch(() => null),
-        countOf(loadListTotal(studioLists(view.id, view.type)), "title"),
+        countOf(loadListTotal(query, studioLists(view.id, view.type)), "title"),
       ]);
 
       return {
@@ -77,7 +79,7 @@ async function toLine(view: ExploreView): Promise<Line> {
 
       return {
         label: themeTitle(view.name),
-        detail: await countOf(loadListTotal(lists), "title"),
+        detail: await countOf(loadListTotal(query, lists), "title"),
         link: {
           label: "Back",
           rest: "to the picks",
