@@ -1,9 +1,11 @@
 import { journeyFixtures } from "@repo/util-e2e";
 
 import { expect, test } from "#playwright/integrated-fixtures.ts";
+import { trackSubscriptions } from "#playwright/track-subscriptions.ts";
 import { waitForHydration } from "#playwright/wait-for-hydration.ts";
 
 const { movie, show } = journeyFixtures.library;
+const { movieRequest } = journeyFixtures;
 
 test.use({ scenario: "e2e-library", signedInAs: "user" });
 
@@ -97,4 +99,45 @@ test("opens at the top, and goes back to where the last page was", async ({
 
   await expect(page).toHaveURL("/");
   await expect.poll(getScrollTop).toBe(200);
+});
+
+test.describe("for a manager", () => {
+  test.use({ scenario: "e2e-movie-request", signedInAs: "manager" });
+
+  test("shows a movie as it is now after going back from it", async ({
+    network,
+    page,
+  }) => {
+    const requestSubscriptions = trackSubscriptions(
+      network,
+      "OnItemRequestChanged",
+    );
+    const card = page
+      .getByRole("main")
+      .getByRole("link", { name: movieRequest.title });
+    const confirmAction = async (name: string) => {
+      await page.getByRole("button", { name }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name }).click();
+    };
+
+    await page.goto(`/details/media/movie/${movieRequest.tmdbId.toString()}`);
+    await waitForHydration(page.getByRole("button", { name: "Request" }));
+    await expect.poll(() => requestSubscriptions.size).toBeGreaterThan(0);
+    await confirmAction("Request");
+
+    await expect(page.getByRole("status", { name: "Indexed" })).toBeVisible();
+
+    await page.getByRole("link", { name: "Library" }).click();
+
+    await expect(card.getByTitle("Indexed")).toBeVisible();
+
+    await card.click();
+    await confirmAction("Pause");
+
+    await expect(page.getByText("Item paused successfully.")).toBeVisible();
+
+    await page.goBack();
+
+    await expect(card.getByTitle("Paused")).toBeVisible();
+  });
 });

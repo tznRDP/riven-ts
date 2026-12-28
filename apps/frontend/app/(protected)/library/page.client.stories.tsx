@@ -1,10 +1,12 @@
 import { faker } from "@faker-js/faker";
 import { HttpResponse } from "msw/http";
+import { Activity, useState } from "react";
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import preview from "#.storybook/preview.tsx";
 import { GET_LIBRARY_ITEMS } from "#app/(protected)/library/_queries/get-library-items.query.ts";
 import { LibraryPage } from "#app/(protected)/library/page.client.tsx";
+import { Button } from "#components/_ui/button.tsx";
 import { api } from "#mocks/graphql.ts";
 import { createHasPermissionHandler } from "#mocks/handlers/has-permission.handler.ts";
 import {
@@ -13,9 +15,50 @@ import {
 } from "#mocks/handlers/library.handler.ts";
 
 import type { GetLibraryItemsQuery } from "#app/(protected)/library/_queries/get-library-items.query.typegen.ts";
-import type { StoryContext } from "@storybook/nextjs-vite";
+import type { Decorator, StoryContext } from "@storybook/nextjs-vite";
+import type { PropsWithChildren } from "react";
 
 //#region Helpers
+function PageToLeave({ children }: PropsWithChildren) {
+  const [isOpen, setIsOpen] = useState(true);
+
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setIsOpen(!isOpen);
+        }}
+      >
+        {isOpen ? "Leave" : "Go back"}
+      </Button>
+      <Activity mode={isOpen ? "visible" : "hidden"}>{children}</Activity>
+    </>
+  );
+}
+
+const withPageToLeave: Decorator = (Story) => (
+  <PageToLeave>
+    <Story />
+  </PageToLeave>
+);
+
+const leave = async ({
+  canvas,
+  userEvent,
+}: Pick<StoryContext, "canvas" | "userEvent">) => {
+  await userEvent.click(canvas.getByRole("button", { name: "Leave" }));
+};
+
+const goBack = async ({
+  canvas,
+  userEvent,
+}: Pick<StoryContext, "canvas" | "userEvent">) => {
+  await userEvent.click(canvas.getByRole("button", { name: "Go back" }));
+};
+
+const cardOf = (canvas: StoryContext["canvas"], title: string) =>
+  within(canvas.getByRole("link", { name: new RegExp(title, "u") }));
+
 const { length: libraryItemsCount } = libraryItems;
 
 const libraryPageSize = 25;
@@ -370,6 +413,116 @@ Default.test(
   },
 );
 
+export const OnAPageToLeave = Default.extend({
+  decorators: [withPageToLeave],
+});
+
+OnAPageToLeave.test(
+  "Shows the items as they are now after going back to it",
+  async (context) => {
+    const { canvas, msw } = context;
+
+    await expect(cardOf(canvas, "Arcane").getByText("Indexed")).toBeVisible();
+
+    await leave(context);
+
+    msw.use(
+      ...createLibraryHandlers([
+        libraryItems[0],
+        { ...libraryItems[1], state: "completed" },
+        { ...libraryItems[0], id: "3", title: "Heretic", state: "failed" },
+      ]),
+    );
+
+    await goBack(context);
+
+    await expect(await canvas.findByText("3 items")).toBeVisible();
+    await expect(cardOf(canvas, "Arcane").getByText("Completed")).toBeVisible();
+    await expect(cardOf(canvas, "Heretic").getByText("Failed")).toBeVisible();
+  },
+);
+
+OnAPageToLeave.test(
+  "Keeps its filter after going back to it, and leaves out what no longer matches",
+  async (context) => {
+    const { canvas, msw } = context;
+
+    await selectFilterOption(context, /state/iu, "indexed");
+    await expectVisibleItems(context, ["Arcane"]);
+
+    await leave(context);
+
+    msw.use(
+      ...createLibraryHandlers([
+        libraryItems[0],
+        { ...libraryItems[1], state: "completed" },
+      ]),
+    );
+
+    await goBack(context);
+
+    await expect(await canvas.findByText("No items found")).toBeVisible();
+    await expect(
+      canvas.getByRole("combobox", { name: /state/iu }),
+    ).toHaveTextContent("Indexed");
+
+    await leave(context);
+
+    msw.use(...createLibraryHandlers());
+
+    await goBack(context);
+
+    await expectVisibleItems(context, ["Arcane"]);
+  },
+);
+
+OnAPageToLeave.test(
+  "Lets go of what's selected after going back to it",
+  async (context) => {
+    const { canvas, userEvent } = context;
+
+    await userEvent.click(
+      canvas.getByRole("checkbox", { name: "Select Arcane" }),
+    );
+    await selectionBar(context);
+
+    await leave(context);
+    await goBack(context);
+
+    await expectNoSelectionBar(context);
+    await expect(
+      canvas.getByRole("checkbox", { name: "Select Arcane" }),
+    ).not.toBeChecked();
+  },
+);
+
+OnAPageToLeave.test(
+  "Stays as it was when Riven can't be reached",
+  async (context) => {
+    const { canvas, msw } = context;
+    let requestCount = 0;
+
+    await leave(context);
+
+    msw.use(
+      api.query(GET_LIBRARY_ITEMS, () => {
+        requestCount += 1;
+
+        return HttpResponse.error();
+      }),
+    );
+
+    await goBack(context);
+
+    await waitFor(async () => expect(requestCount).toBeGreaterThan(0));
+    await expectVisibleItems(
+      context,
+      libraryItems.map(({ title }) => title),
+    );
+    await expect(canvas.getByText("2 items")).toBeVisible();
+  },
+);
+
 export const MultiplePages = meta.story({
   args: {
     totalItems: libraryPageSize * libraryPageCount,
@@ -443,6 +596,70 @@ MultiplePages.test(
         canvas.queryByRole("button", { name: /load more|loading/iu }),
       ).not.toBeInTheDocument();
     });
+  },
+);
+
+export const MultiplePagesToLeave = MultiplePages.extend({
+  decorators: [withPageToLeave],
+});
+
+MultiplePagesToLeave.test(
+  "Has every page that was loaded after going back to it, and goes on from there",
+  async (context) => {
+    const { canvas, msw, userEvent } = context;
+    const [changedItem, ...otherItems] = createLibraryPage(2);
+
+    expect.assert(changedItem);
+
+    const itemsByThen = [
+      ...createLibraryPage(1).slice(1),
+      { ...changedItem, state: "failed" as const },
+      ...otherItems,
+      ...createLibraryPage(3),
+    ];
+
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /load more/iu }),
+    );
+    await expect(await canvas.findByText("Item 50")).toBeInTheDocument();
+
+    await leave(context);
+
+    msw.use(
+      api.query(GET_LIBRARY_ITEMS, ({ variables }) => {
+        const start = Number(variables.after ?? 0);
+        const end = start + (variables.itemsPerPage ?? libraryPageSize);
+
+        return HttpResponse.json({
+          data: {
+            mediaItems: {
+              __typename: "MediaItemCursor",
+              hasNextPage: end < itemsByThen.length,
+              hasPrevPage: start > 0,
+              totalCount: itemsByThen.length,
+              endCursor: String(end),
+              items: itemsByThen.slice(start, end),
+            },
+          },
+        });
+      }),
+    );
+
+    await goBack(context);
+
+    await expect(await canvas.findByText("74 items")).toBeVisible();
+    await expect(canvas.queryByText("Item 1")).not.toBeInTheDocument();
+    await expect(cardOf(canvas, "Item 26").getByText("Failed")).toBeVisible();
+    await expect(canvas.getAllByRole("link")).toHaveLength(50);
+
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /load more/iu }),
+    );
+
+    await waitFor(async () =>
+      expect(canvas.getAllByRole("link")).toHaveLength(74),
+    );
+    await expect(canvas.getByText("Item 75")).toBeInTheDocument();
   },
 );
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "cn";
+import { sumBy } from "es-toolkit";
 import { startTransition, useMemo, useState } from "react";
 
 import { fly } from "#components/_animations/fly.ts";
@@ -41,6 +42,8 @@ interface InfiniteItemGridProps<T extends ListItemProps["mediaItem"]> {
    * shows while there are more to load.
    */
   totalItems?: number;
+  refreshedPages?: Map<string, T>[] | undefined;
+  isRefreshing?: boolean;
 }
 
 function getDefaultItemHref({ id, type }: ListItemProps["mediaItem"]) {
@@ -78,6 +81,8 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
   isAnimated = false,
   getItemCaption,
   totalItems,
+  refreshedPages,
+  isRefreshing = false,
 }: InfiniteItemGridProps<T>) {
   // Kept per page so each page's animation is staggered from its own first item
   const [loadedPages, setLoadedPages] = useState<Map<string, T>[]>([
@@ -88,12 +93,22 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
   const [hasMore, setHasMore] = useState(
     totalItems === undefined || initialData.size < totalItems,
   );
+  const [shownRefresh, setShownRefresh] = useState(refreshedPages);
+
+  if (refreshedPages && refreshedPages !== shownRefresh) {
+    setShownRefresh(refreshedPages);
+    setLoadedPages(refreshedPages);
+    setHasMore(
+      totalItems === undefined ||
+        sumBy(refreshedPages, ({ size }) => size) < totalItems,
+    );
+  }
+
   // Each page looks up its own items' states, so loading a page asks only about its items
   const pages = useMemo(
     () =>
-      loadedPages.map((pageItems) => ({
-        // Pages are only ever appended, so a page's first item names it
-        key: pageItems.keys().next().value,
+      loadedPages.map((pageItems, index) => ({
+        key: index,
         entries: [...pageItems],
         mediaItems: [...pageItems.values()].filter((item) => isMediaItem(item)),
       })),
@@ -152,7 +167,7 @@ export function InfiniteItemGrid<T extends ListItemProps["mediaItem"]>({
           </div>
         ))}
       <div className="col-span-full mt-4 flex justify-center">
-        {hasMore && (
+        {hasMore && !isRefreshing && (
           <LoadMoreButton
             // Loads as it comes into view. After a short page it's still there, so each page gets a button of its own.
             key={page}

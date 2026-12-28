@@ -18,6 +18,9 @@ export const searchLibrary = loggedInActionClient
         ...toLibraryFilter(parsedInput),
         sort: parsedInput.sort,
         after: parsedInput.after ?? null,
+        ...(parsedInput.itemsPerPage && {
+          itemsPerPage: parsedInput.itemsPerPage,
+        }),
       },
     });
 

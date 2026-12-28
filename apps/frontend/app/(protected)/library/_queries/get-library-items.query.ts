@@ -16,6 +16,7 @@ export const GET_LIBRARY_ITEMS: TypedDocumentNode<
     $type: [MediaItemType!]
     $state: [MediaItemState!]
     $sort: MediaItemSort
+    $itemsPerPage: Int
   ) {
     mediaItems(
       after: $after
@@ -23,6 +24,7 @@ export const GET_LIBRARY_ITEMS: TypedDocumentNode<
       type: $type
       state: $state
       sort: $sort
+      itemsPerPage: $itemsPerPage
     ) {
       hasNextPage
       hasPrevPage

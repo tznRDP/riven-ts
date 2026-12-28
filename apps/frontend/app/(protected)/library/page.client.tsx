@@ -4,6 +4,7 @@ import { TopLevelMediaItemType } from "@repo/util-plugin-sdk/dto/enums/top-level
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useHookFormAction } from "@next-safe-action/adapter-react-hook-form/hooks";
+import { chunk } from "es-toolkit";
 import { Book, Search } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -11,10 +12,12 @@ import { FormProvider } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { catchThrownErrors } from "#app/(protected)/queues/[queueName]/_utilities/action-toasts.ts";
 import { Button } from "#components/_ui/button.tsx";
 import { ItemGrid } from "#components/item-grid/item-grid.tsx";
 import { PageShell } from "#components/page-shell/page-shell.tsx";
 import { CardSelectionProvider } from "#components/providers/card-selection-provider.tsx";
+import { useOnReturn } from "#components/providers/page-return/use-on-return.ts";
 
 import { InfiniteItemGrid } from "../_components/infinite-item-grid/infinite-item-grid";
 import { searchLibrary } from "./_actions/search.action";
@@ -25,6 +28,7 @@ import { LibrarySearchForm } from "./_schemas/library-search.form-schema";
 import { itemCountLabel } from "./_utilities/library-action-copy.ts";
 
 import type { MediaItem } from "#app/_types/__generated__/graphql.ts";
+import type { GetLibraryItemsQuery } from "./_queries/get-library-items.query.typegen.ts";
 import type { LibrarySearchFormValues } from "./_schemas/library-search.form-schema";
 
 const TopLevelMediaItem = z.looseObject({
@@ -36,6 +40,19 @@ function isTopLevelMediaItem(
 ): item is { type: TopLevelMediaItemType } {
   return TopLevelMediaItem.safeParse(item).success;
 }
+
+type LibraryList = GetLibraryItemsQuery["mediaItems"];
+
+const toPage = (items: LibraryList["items"]) =>
+  new Map(
+    items
+      .filter((item) => isTopLevelMediaItem(item))
+      .map((item) => [item.id, item]),
+  );
+
+const itemsPerPage = 25;
+
+const refreshLibrary = catchThrownErrors(searchLibrary);
 
 interface LibraryPageProps {
   items: Pick<
@@ -77,8 +94,14 @@ export function LibraryPage({
   const formRef = useRef<HTMLFormElement>(null);
 
   // Cursor for the page after the last one loaded; reset whenever a new search completes
-  const nextPageRef = useRef({ endCursor, hasNextPage });
+  const nextPageRef = useRef({ endCursor, hasNextPage, pageCount: 1 });
   const [searchCount, setSearchCount] = useState(0);
+  const [refreshed, setRefreshed] = useState<{
+    data: LibraryList;
+    pages: ReturnType<typeof toPage>[];
+    searchCount: number;
+  } | null>(null);
+  const [pendingRefreshes, setPendingRefreshes] = useState(0);
 
   const { action, form, handleSubmitWithAction } = useHookFormAction(
     searchLibrary,
@@ -89,13 +112,14 @@ export function LibraryPage({
           nextPageRef.current = {
             endCursor: data.endCursor,
             hasNextPage: data.hasNextPage,
+            pageCount: 1,
           };
 
           setSearchCount((count) => count + 1);
         },
       },
       formProps: {
-        disabled: totalItems === 0,
+        disabled: totalItems === 0 && !refreshed?.data.totalCount,
         defaultValues: defaultFormValues,
         progressive: true,
       },
@@ -104,7 +128,9 @@ export function LibraryPage({
 
   // The last submitted filters, not any unsubmitted edits in the form
   const lastSearch = action.isIdle ? defaultFormValues : action.input;
-  const totalCount = action.result.data?.totalCount ?? totalItems;
+  const refresh = refreshed?.searchCount === searchCount ? refreshed : null;
+  const latest = refresh?.data ?? action.result.data;
+  const totalCount = latest?.totalCount ?? totalItems;
   const isLibraryEmpty =
     totalCount === 0 &&
     !lastSearch.search &&
@@ -134,15 +160,42 @@ export function LibraryPage({
       nextPageRef.current = {
         endCursor: result.data.endCursor,
         hasNextPage: result.data.hasNextPage,
+        pageCount: nextPage.pageCount + 1,
       };
     }
 
-    return new Map(
-      result.data.items
-        .filter((item) => isTopLevelMediaItem(item))
-        .map((item) => [item.id, item]),
-    );
+    return toPage(result.data.items);
   };
+
+  const refreshItems = async () => {
+    const nextPage = nextPageRef.current;
+
+    setPendingRefreshes((count) => count + 1);
+
+    const { data } = await refreshLibrary({
+      ...lastSearch,
+      itemsPerPage: nextPage.pageCount * itemsPerPage,
+    });
+
+    setPendingRefreshes((count) => count - 1);
+
+    if (!data || nextPageRef.current !== nextPage) {
+      return;
+    }
+
+    nextPage.endCursor = data.endCursor;
+    nextPage.hasNextPage = data.hasNextPage;
+
+    setRefreshed({
+      data,
+      pages: chunk(data.items, itemsPerPage).map((page) => toPage(page)),
+      searchCount,
+    });
+  };
+
+  useOnReturn(() => {
+    void refreshItems();
+  });
 
   const lastSubmittedSearchRef = useRef(form.formState.defaultValues?.search);
 
@@ -152,7 +205,7 @@ export function LibraryPage({
     formRef.current?.requestSubmit();
   };
 
-  const results = (action.result.data?.items ?? items).filter((item) =>
+  const results = (latest?.items ?? items).filter((item) =>
     isTopLevelMediaItem(item),
   );
 
@@ -165,7 +218,7 @@ export function LibraryPage({
         bg-transparent
       "
     >
-      <CardSelectionProvider scope={searchCount}>
+      <CardSelectionProvider scope={refresh ?? searchCount}>
         <div className="relative z-10 mx-auto flex w-full max-w-600 flex-col gap-8">
           <FormProvider {...form}>
             <form
@@ -216,6 +269,8 @@ export function LibraryPage({
                 fetchPage={fetchNextPage}
                 initialData={initialResultsMap}
                 totalItems={totalCount}
+                refreshedPages={refresh?.pages}
+                isRefreshing={pendingRefreshes > 0}
                 noItemsFoundMessage="Your library is empty"
                 getItemHref={(item) =>
                   `/details/media/${item.type}/${item.primaryExternalId}`

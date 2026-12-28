@@ -27,7 +27,7 @@ interface CardSelectionProviderProps {
    * Names the list that's selected from, when it can change. A selection only
    * holds for the list it was made in.
    */
-  scope?: string | number;
+  scope?: string | number | object;
 }
 
 const noItems: ReadonlySet<string> = new Set();

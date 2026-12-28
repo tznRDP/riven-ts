@@ -16,6 +16,7 @@ export const LibrarySearchForm = z.object({
   state: z.enum([...MediaItemState.options, "all"]),
   sort: z.enum(librarySorts),
   after: z.string().optional(),
+  itemsPerPage: z.int().positive().optional(),
 });
 
 export type LibrarySearchFormValues = z.infer<typeof LibrarySearchForm>;
