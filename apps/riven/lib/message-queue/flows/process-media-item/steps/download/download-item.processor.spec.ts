@@ -583,3 +583,53 @@ it("replaces a completed movie's files with those of a release picked by hand", 
     }),
   );
 });
+
+it("tells which file a release picked by hand replaced", async ({
+  createFindValidTorrentResult,
+  completedMovieContext: {
+    completedMovie,
+    streams: [, pickedStream],
+  },
+  createMockJob,
+  createMockJobChildKey,
+  em,
+  mockSentryScope,
+  services,
+}) => {
+  expect.assert(pickedStream);
+
+  const movie = await em.findOneOrFail(Movie, completedMovie.id);
+  const [mediaEntry] = await movie.filesystemEntries.loadItems();
+
+  expect.assert(mediaEntry);
+
+  const path = `/movies/${mediaEntry.path}`;
+
+  mediaEntry.path = mediaEntry.path.replace(/\.mkv$/u, ".avi");
+
+  await em.flush();
+
+  const job = await createMockJob({
+    id: completedMovie.id,
+    isManualScrape: true as const,
+  });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({
+    [createMockJobChildKey("download-item.find-valid-torrent")]:
+      createFindValidTorrentResult(pickedStream.infoHash, completedMovie.id),
+  });
+
+  const sendEvent = vi.fn<MainRunnerMachineIntake>();
+
+  await downloadItemProcessor(
+    { job, scope: mockSentryScope },
+    { sendEvent, services, plugins: new Map() },
+  );
+
+  expect(sendEvent).toHaveBeenCalledWith({
+    type: "riven.media-item.files.replaced",
+    item: expect.objectContaining({ id: completedMovie.id }),
+    files: [{ previousPath: path.replace(/\.mkv$/u, ".avi"), path }],
+    replacedAt: expect.any(Number),
+  });
+});
