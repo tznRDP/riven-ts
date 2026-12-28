@@ -391,11 +391,18 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
       return this.#computeShowState(item, children, nextStatesMap);
     }
 
-    return (
-      this.#determineFixedState(item) ??
-      this.#determineParentStateFromChildren(children, nextStatesMap) ??
-      this.#computeState(item)
+    const fixedState = this.#determineFixedState(item);
+    const childrenState = this.#determineParentStateFromChildren(
+      children,
+      nextStatesMap,
     );
+
+    // A season that's out of tries can still be completed one episode at a time
+    if (fixedState === "failed" && childrenState === "completed") {
+      return childrenState;
+    }
+
+    return fixedState ?? childrenState ?? this.#computeState(item);
   }
 
   /**
@@ -419,13 +426,20 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
       return "paused";
     }
 
-    const fixedState = this.#determineFixedState(show);
-
-    return (
-      (fixedState === "paused" ? null : fixedState) ??
-      this.#determineParentStateFromChildren(seasons, nextStatesMap) ??
-      this.#computeState(show, { isPauseOver: true })
+    const seasonsState = this.#determineParentStateFromChildren(
+      seasons,
+      nextStatesMap,
     );
+
+    // Like a season, a show that's out of tries can still be completed
+    if (
+      this.#determineFixedState(show) === "failed" &&
+      seasonsState !== "completed"
+    ) {
+      return "failed";
+    }
+
+    return seasonsState ?? this.#computeState(show, { isPauseOver: true });
   }
 
   async #computeState(

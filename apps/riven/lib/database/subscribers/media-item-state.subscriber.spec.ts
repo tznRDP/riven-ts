@@ -1,5 +1,6 @@
 import { BlacklistedStream } from "@repo/util-plugin-sdk/dto/entities";
 
+import { ref } from "@mikro-orm/core";
 import { DateTime } from "luxon";
 import { describe, expect } from "vitest";
 
@@ -409,6 +410,62 @@ describe("onFlush", () => {
       await em.flush();
 
       expect(season.state).toBe("completed");
+    });
+
+    it("completes a season that failed once all of its episodes are completed, but not before", async ({
+      em,
+      factories: {
+        showFactory,
+        seasonFactory,
+        episodeFactory,
+        mediaEntryFactory,
+      },
+    }) => {
+      const show = await showFactory.createOne({
+        status: "ended",
+        releaseDate: pastReleaseDate.toJSDate(),
+        indexedAt: indexedAt.toJSDate(),
+      });
+
+      const season = await seasonFactory.createOne({
+        show,
+        itemRequest: show.itemRequest,
+        releaseDate: pastReleaseDate.toJSDate(),
+        indexedAt: indexedAt.toJSDate(),
+        failedScrapeAttempts: 10,
+      });
+
+      const [firstEpisode, lastEpisode] = await episodeFactory
+        .each((episode) => {
+          episode.season = ref(season);
+          episode.show = ref(show);
+        })
+        .create(2, {
+          itemRequest: show.itemRequest,
+          isSpecial: false,
+          isRequested: true,
+          releaseDate: pastReleaseDate.toJSDate(),
+          indexedAt: indexedAt.toJSDate(),
+        });
+
+      expect.assert(firstEpisode && lastEpisode);
+
+      firstEpisode.filesystemEntries.add(
+        mediaEntryFactory.makeOne({ mediaItem: firstEpisode }),
+      );
+
+      await em.flush();
+
+      expect(season.state).toBe("failed");
+
+      lastEpisode.filesystemEntries.add(
+        mediaEntryFactory.makeOne({ mediaItem: lastEpisode }),
+      );
+
+      await em.flush();
+
+      expect(season.state).toBe("completed");
+      expect(show.state).toBe("completed");
     });
 
     it("cascades a completed episode's state up through the season to the show in a single flush", async ({
