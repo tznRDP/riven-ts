@@ -364,11 +364,18 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
     children: (Season | Episode)[],
     nextStatesMap: NextStatesMap,
   ): Promisable<MediaItemState> {
-    return (
-      this.#determineFixedState(item) ??
-      this.#determineParentStateFromChildren(children, nextStatesMap) ??
-      this.#computeState(item)
+    const fixedState = this.#determineFixedState(item);
+    const childrenState = this.#determineParentStateFromChildren(
+      children,
+      nextStatesMap,
     );
+
+    // A season that's out of tries can still be completed one episode at a time
+    if (fixedState === "failed" && childrenState === "completed") {
+      return childrenState;
+    }
+
+    return fixedState ?? childrenState ?? this.#computeState(item);
   }
 
   async #computeState(item: MediaItem): Promise<MediaItemState> {
