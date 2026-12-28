@@ -5,7 +5,7 @@ import { isZodErrorLike } from "zod-validation-error";
 import { services } from "#database/database.ts";
 import { logger } from "#utilities/logger/logger.ts";
 import { FuseError, isFuseError } from "#vfs/errors/fuse-error.ts";
-import { attrCache } from "#vfs/utilities/attr-cache.ts";
+import { attrCache, lookUpAttributes } from "#vfs/utilities/attr-cache.ts";
 import { isHiddenPath } from "#vfs/utilities/is-hidden-path.ts";
 import { isSupportedExtension } from "#vfs/utilities/is-supported-extension.ts";
 import { withVfsOperationContext } from "#vfs/utilities/vfs-operation-context.ts";
@@ -43,9 +43,9 @@ export const getattrSync = function getattrSync(path, callback) {
       }
 
       try {
-        const attrs = await services.vfsService.getEntryStat(path);
-
-        attrCache.set(path, attrs);
+        const attrs = await lookUpAttributes(path, async () =>
+          services.vfsService.getEntryStat(path),
+        );
 
         logger.silly(`VFS getattr: Cache miss for path ${path}`);
 
