@@ -170,6 +170,7 @@ export async function persistDownloadResults(
       const processableItemStates = MediaItemState.exclude([
         "completed",
         "downloaded",
+        "paused",
       ]);
 
       for (const file of torrent.files) {

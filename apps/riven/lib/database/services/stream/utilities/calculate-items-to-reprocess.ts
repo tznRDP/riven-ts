@@ -2,6 +2,7 @@ import {
   Episode,
   Movie,
   Season,
+  Show,
   ShowLikeMediaItem,
 } from "@repo/util-plugin-sdk/dto/entities";
 
@@ -40,6 +41,22 @@ async function getItemToReprocess(
   return undefined;
 }
 
+/**
+ * Riven leaves a paused season or show alone, so the episodes in it that lost
+ * their files are processed by themselves instead.
+ */
+function leaveOutPausedParents(mediaItems: Set<MediaItem>) {
+  const items = [...mediaItems];
+
+  if (!items.some((item) => item.state === "paused")) {
+    return mediaItems;
+  }
+
+  return new Set(
+    items.filter((item) => item.state !== "paused" && !(item instanceof Show)),
+  );
+}
+
 export async function calculateItemsToReprocess(mediaItems: Set<MediaItem>) {
   if (mediaItems.size === 0) {
     throw new Error(
@@ -48,9 +65,10 @@ export async function calculateItemsToReprocess(mediaItems: Set<MediaItem>) {
   }
 
   const itemsToReprocess = new Set<MediaItem>();
+  const processableItems = leaveOutPausedParents(mediaItems);
 
-  for (const item of mediaItems) {
-    const itemToReprocess = await getItemToReprocess(item, mediaItems);
+  for (const item of processableItems) {
+    const itemToReprocess = await getItemToReprocess(item, processableItems);
 
     if (itemToReprocess) {
       itemsToReprocess.add(itemToReprocess);

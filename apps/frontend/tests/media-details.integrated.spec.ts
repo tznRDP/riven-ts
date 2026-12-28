@@ -255,4 +255,58 @@ test.describe("a requested movie", () => {
 
     await expect(page.getByRole("status", { name: "Completed" })).toBeVisible();
   });
+
+  test.describe("for a manager", () => {
+    test.use({ signedInAs: "manager" });
+
+    test("pausing the movie has Riven leave it alone, until it's resumed", async ({
+      network,
+      page,
+      riven,
+    }) => {
+      const requestSubscriptions = trackSubscriptions(
+        network,
+        "OnItemRequestChanged",
+      );
+      const confirmAction = async (name: string) => {
+        await page.getByRole("button", { name }).click();
+        await page
+          .getByRole("alertdialog")
+          .getByRole("button", { name })
+          .click();
+      };
+
+      await page.goto(`/details/media/movie/${movieRequest.tmdbId.toString()}`);
+      await waitForHydration(page.getByRole("button", { name: "Request" }));
+      await expect
+        .poll(() => requestSubscriptions.size, {
+          message: "Wait for the page to subscribe to the movie's request",
+        })
+        .toBeGreaterThan(0);
+
+      await confirmAction("Request");
+
+      // Riven is waiting for a scraper, whose answer the scenario holds
+      await expect(page.getByRole("status", { name: "Indexed" })).toBeVisible();
+
+      await confirmAction("Pause");
+
+      await expect(page.getByRole("status", { name: "Paused" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Pause" })).toBeHidden();
+
+      // The scraper's answer comes in after all, and nothing is done with it
+      await riven.control.releaseGate(movieRequest.scrapeGateKey);
+      await riven.control.releaseGate(movieRequest.downloadGateKey);
+      await page.reload();
+
+      await expect(page.getByRole("status", { name: "Paused" })).toBeVisible();
+
+      await waitForHydration(page.getByRole("button", { name: "Resume" }));
+      await confirmAction("Resume");
+
+      await expect(
+        page.getByRole("status", { name: "Completed" }),
+      ).toBeVisible();
+    });
+  });
 });

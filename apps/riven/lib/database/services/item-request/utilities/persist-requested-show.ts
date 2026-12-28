@@ -1,4 +1,4 @@
-import { ItemRequest } from "@repo/util-plugin-sdk/dto/entities";
+import { ItemRequest, Show } from "@repo/util-plugin-sdk/dto/entities";
 import { ItemRequestCreateErrorConflict } from "@repo/util-plugin-sdk/schemas/events/item-request.create.error.conflict.event";
 import { ItemRequestCreateError } from "@repo/util-plugin-sdk/schemas/events/item-request.create.error.event";
 
@@ -47,6 +47,18 @@ async function markSeasonsAsRequested(
     for (const episode of episodes) {
       em.assign(episode, { isRequested: true });
     }
+  }
+}
+
+/**
+ * Riven leaves a paused show alone, so it isn't paused as a whole anymore once
+ * more of it is asked for. The seasons that are paused in it stay paused.
+ */
+async function unpauseShow(em: EntityManager, itemRequest: ItemRequest) {
+  const show = await em.findOne(Show, { itemRequest });
+
+  if (show?.state === "paused") {
+    show.state = "indexed";
   }
 }
 
@@ -115,6 +127,7 @@ export async function persistRequestedShow(
     requestedSeasonsDifference.size > 0
   ) {
     await markSeasonsAsRequested(em, existingItem, itemRequest.seasons);
+    await unpauseShow(em, existingItem);
   }
 
   em.persist(itemRequest);

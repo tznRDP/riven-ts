@@ -197,3 +197,17 @@ it("doesn't look a movie up by a show's ID", async ({
 
   expect(data?.mediaItemsByExternalIds).toStrictEqual([]);
 });
+
+it("lists a paused show with the files it has", async ({
+  getRecentlyAdded,
+  seeders: { seedOngoingShow },
+  services: { mediaItemService },
+}) => {
+  const { show } = await seedOngoingShow();
+
+  await mediaItemService.pauseMediaItem(show.id);
+
+  const { data } = await getRecentlyAdded();
+
+  expect(data?.recentlyAdded.map(({ id }) => id)).toStrictEqual([show.id]);
+});

@@ -197,6 +197,7 @@ export class Show extends ShowLikeMediaItem {
       where: {
         isRequested: true,
         isSpecial: false,
+        state: { $ne: "paused" },
         episodes: {
           state: {
             $in: ["indexed", "scraped"],

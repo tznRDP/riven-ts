@@ -24,6 +24,8 @@ interface PersistSeasonOptions {
   show: Show;
   season: ShowIndexData["seasons"][number];
   existingSeason: Season | undefined;
+  /** Whether what's new in the season is paused, as the season is, or as it's new to a paused show */
+  isPaused: boolean;
   itemRequest: ItemRequest;
   indexedAt: Date;
 }
@@ -34,6 +36,7 @@ async function persistSeason(
     show,
     season,
     existingSeason,
+    isPaused,
     itemRequest,
     indexedAt,
   }: PersistSeasonOptions,
@@ -102,6 +105,9 @@ async function persistSeason(
       itemRequest,
       indexedAt,
       isSpecial: seasonEntry.isSpecial,
+      ...(isPaused &&
+        !existingEpisode &&
+        seasonEntry.isRequested && { state: "paused" }),
     });
 
     if (existingEpisode) {
@@ -195,6 +201,7 @@ export async function persistShowIndexerData(
 
   try {
     const indexedAt = DateTime.utc().toJSDate();
+    const isShowPaused = existingShow?.state === "paused";
     const show = em.create(Show, {
       title: item.title,
       fullTitle: item.title,
@@ -233,12 +240,17 @@ export async function persistShowIndexerData(
     });
 
     for (const season of Object.values(item.seasons)) {
+      const existingSeason = existingShow?.seasons.find(
+        ({ number }) => number === season.number,
+      );
+
       await persistSeason(em, {
         show,
         season,
-        existingSeason: existingShow?.seasons.find(
-          ({ number }) => number === season.number,
-        ),
+        existingSeason,
+        isPaused: existingSeason
+          ? existingSeason.state === "paused"
+          : isShowPaused,
         itemRequest,
         indexedAt,
       });

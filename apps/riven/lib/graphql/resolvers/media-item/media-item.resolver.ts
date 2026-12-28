@@ -47,7 +47,9 @@ import { removeRequest } from "../item-request/utilities/remove-request.ts";
 import { MediaItemSort } from "./enums/media-item-sort.enum.ts";
 import { MediaItemExternalIdInput } from "./inputs/media-item-external-id.input.ts";
 import { MediaItemBatchResult } from "./types/media-item-batch-result.type.ts";
+import { isPausable, pauseItem } from "./utilities/pause-item.ts";
 import { resetItem } from "./utilities/reset-item.ts";
+import { resumeItem } from "./utilities/resume-item.ts";
 import { retryItem } from "./utilities/retry-item.ts";
 import { runMediaItemBatch } from "./utilities/run-media-item-batch.ts";
 
@@ -272,14 +274,16 @@ export class MediaItemResolver {
   }
 
   @RequirePermissions(mediaItemActionPermissions.pause)
-  @Mutation(() => MediaItemUnion)
-  public pauseMediaItem(
+  @Mutation(() => MediaItemUnion, {
+    description:
+      "Has Riven leave a media item alone, with everything it's missing or still to come under it, until it's resumed or a release is picked for it by hand. The files it has are kept.",
+  })
+  public async pauseMediaItem(
     @Arg("mediaItemId", () => ID) mediaItemId: UUID,
+    @CoreContext() { services: { mediaItemService } }: CoreContext,
     @Ctx() { logger }: ApolloServerContext,
-  ) {
-    logger.warn(`[PLACEHOLDER]: Pausing media item with ID: ${mediaItemId}`);
-
-    return null;
+  ): Promise<MediaItem> {
+    return pauseItem(mediaItemId, { logger, mediaItemService });
   }
 
   @RequirePermissions(mediaItemActionPermissions.resume)
@@ -292,31 +296,7 @@ export class MediaItemResolver {
     @CoreContext() { services: { mediaItemService } }: CoreContext,
     @Ctx() { logger }: ApolloServerContext,
   ): Promise<MediaItem> {
-    const item = await mediaItemService.getMediaItemById(mediaItemId);
-
-    assert.ok(item.state === "paused", `${item.fullTitle} isn't paused`);
-
-    const resumedItem = await mediaItemService.resumeMediaItem(item.id);
-
-    const { enqueueProcessMediaItem } =
-      await import("#message-queue/flows/process-media-item/enqueue-process-media-item.ts");
-
-    await clearDeduplicationJob(
-      "process-media-item",
-      `process-${item.type}-${item.id}`,
-    );
-
-    await enqueueProcessMediaItem({
-      id: item.id,
-      isRootItem: mediaItemService.rootItemTypes.has(item.type),
-      fanOut: false,
-    });
-
-    logger.info(
-      `Resumed ${chalk.bold(item.fullTitle)} and enqueued it for processing.`,
-    );
-
-    return resumedItem;
+    return resumeItem(mediaItemId, { logger, mediaItemService });
   }
 
   @RequirePermissions(mediaItemActionPermissions.blacklistActiveStream)
@@ -558,14 +538,7 @@ export class MediaItemResolver {
       actions.add("retry");
     }
 
-    const pausableStates = MediaItemState.exclude([
-      "failed",
-      "completed",
-      "paused",
-      "unreleased",
-    ]);
-
-    if (pausableStates.safeParse(item.state).success) {
+    if (isPausable(item)) {
       actions.add("pause");
     }
 

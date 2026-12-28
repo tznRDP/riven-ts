@@ -2,10 +2,12 @@ import {
   Episode,
   ItemRequest,
   Season,
+  Show,
 } from "@repo/util-plugin-sdk/dto/entities";
 import { ItemRequestCreateErrorConflict } from "@repo/util-plugin-sdk/schemas/events/item-request.create.error.conflict.event";
 import { ItemRequestCreateError } from "@repo/util-plugin-sdk/schemas/events/item-request.create.error.event";
 
+import { RequestContext } from "@mikro-orm/core";
 import { expect } from "vitest";
 
 import { it } from "#__tests__/test-context.ts";
@@ -131,4 +133,39 @@ it("starts a request made for a manual scrape paused", async ({
   await expect(
     em.fork().findOneOrFail(ItemRequest, { tvdbId: "121362" }),
   ).resolves.toMatchObject({ state: "paused", seasons: [2] });
+});
+
+it("gets a season that's asked for on a paused show, whose other seasons stay paused", async ({
+  em,
+  seeders: { seedPartiallyRequestedShow },
+  services: { itemRequestService, mediaItemService },
+}) => {
+  const { show } = await seedPartiallyRequestedShow();
+  const [firstSeason, lastSeason] = await Promise.all([
+    em.findOneOrFail(Season, { show, number: 1 }),
+    em.findOneOrFail(Season, { show, number: 6 }),
+  ]);
+
+  await RequestContext.create(em, async () =>
+    mediaItemService.resetMediaItem(
+      await mediaItemService.getMediaItemById(firstSeason.id),
+    ),
+  );
+  await mediaItemService.pauseMediaItem(show.id);
+
+  await itemRequestService.requestShow({ tvdbId: show.tvdbId, seasons: [6] });
+
+  const fork = em.fork();
+
+  await expect(fork.findOneOrFail(Show, show.id)).resolves.toHaveProperty(
+    "state",
+    "partially_completed",
+  );
+  await expect(
+    fork.findOneOrFail(Season, firstSeason.id),
+  ).resolves.toHaveProperty("state", "paused");
+
+  const itemsToProcess = await mediaItemService.getItemsToProcess(show.id);
+
+  expect(itemsToProcess.map(({ id }) => id)).toStrictEqual([lastSeason.id]);
 });

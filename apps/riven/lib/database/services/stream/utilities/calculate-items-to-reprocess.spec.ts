@@ -74,3 +74,33 @@ it("returns only the episode if the list does not contain its parent season", as
   expect(itemsToReprocess.size).toBe(1);
   expect(itemsToReprocess.has(episode)).toBe(true);
 });
+
+it("returns the episodes themselves for a paused season, and the season for a paused show", async ({
+  services: { streamService },
+  completedShowContext: {
+    completedShow,
+    seasons: [pausedSeason, season],
+  },
+}) => {
+  expect.assert(pausedSeason && season);
+
+  const [pausedSeasonEpisodes, episodes] = await Promise.all([
+    pausedSeason.episodes.loadItems(),
+    season.episodes.loadItems(),
+  ]);
+
+  completedShow.state = "paused";
+  pausedSeason.state = "paused";
+
+  await expect(
+    streamService.calculateItemsToReprocess(
+      new Set([
+        completedShow,
+        pausedSeason,
+        ...pausedSeasonEpisodes,
+        season,
+        ...episodes,
+      ]),
+    ),
+  ).resolves.toStrictEqual(new Set([...pausedSeasonEpisodes, season]));
+});

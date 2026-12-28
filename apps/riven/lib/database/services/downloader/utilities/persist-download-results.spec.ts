@@ -1,3 +1,4 @@
+import { Episode, MediaEntry } from "@repo/util-plugin-sdk/dto/entities";
 import { MediaItemDownloadError } from "@repo/util-plugin-sdk/schemas/events/media-item.download.error.event";
 import { MediaItemDownloadErrorIncorrectState } from "@repo/util-plugin-sdk/schemas/events/media-item.download.incorrect-state.event";
 
@@ -303,4 +304,48 @@ it("updates the state of a season to completed when downloading a season pack", 
   );
 
   expect(updatedItem.state).toBe("completed");
+});
+
+it("leaves an episode that's paused out of a pack", async ({
+  em,
+  scrapedShowContext: {
+    scrapedShow,
+    streams: [stream],
+    episodes: [pausedEpisode],
+  },
+  services: { downloaderService, mediaItemService },
+}) => {
+  expect.assert(stream && pausedEpisode);
+
+  await mediaItemService.pauseMediaItem(pausedEpisode.id);
+
+  const episodes = await scrapedShow.getEpisodes();
+
+  await downloaderService.downloadItem(
+    scrapedShow.id,
+    {
+      torrentId: "1",
+      infoHash: stream.infoHash,
+      provider: null,
+      files: episodes.map<MatchedFile>((episode) => ({
+        size: 1024,
+        link: `http://example.com/${episode.id}.mp4`,
+        path: `/${episode.id}.mp4`,
+        name: `${episode.id}.mp4`,
+        matchedMediaItemId: episode.id,
+        isCachedFile: false,
+      })),
+    },
+    "@repo/plugin-test",
+  );
+
+  const fork = em.fork();
+
+  await expect(
+    fork.count(MediaEntry, { mediaItem: pausedEpisode.id }),
+  ).resolves.toBe(0);
+  await expect(fork.count(MediaEntry, {})).resolves.toBe(episodes.length - 1);
+  await expect(
+    fork.findOneOrFail(Episode, pausedEpisode.id),
+  ).resolves.toHaveProperty("state", "paused");
 });

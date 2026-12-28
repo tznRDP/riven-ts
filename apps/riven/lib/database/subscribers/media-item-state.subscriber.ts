@@ -397,8 +397,9 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
       nextStatesMap,
     );
 
-    // A season that's out of tries can still be completed one episode at a time
-    if (fixedState === "failed" && childrenState === "completed") {
+    // A season that's paused, or out of tries, can still be completed one
+    // episode at a time
+    if (childrenState === "completed") {
       return childrenState;
     }
 
@@ -406,10 +407,10 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
   }
 
   /**
-   * A show is paused while one of its requested seasons is, and only then:
-   * once none is, as each was picked by hand, resumed or requested, the show
-   * is worked out from its seasons like any other, so Riven gets new seasons
-   * as they come.
+   * A paused show stays paused while one of its requested seasons is, and only
+   * then: once none is, as each was picked by hand, the show is worked out from
+   * its seasons like any other, so Riven gets new seasons as they come. A
+   * season that's paused on its own leaves the rest of its show going.
    */
   #computeShowState(
     show: Show,
@@ -422,7 +423,7 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
         (nextStatesMap.get(season.id) ?? season.state) === "paused",
     );
 
-    if (hasPausedSeason) {
+    if (hasPausedSeason && this.#determineFixedState(show) === "paused") {
       return "paused";
     }
 
@@ -442,12 +443,37 @@ export class MediaItemStateSubscriber implements EventSubscriber<MediaItem> {
     return seasonsState ?? this.#computeState(show, { isPauseOver: true });
   }
 
+  /** Whether an episode's season, or a season's show, is paused. */
+  async #isParentPaused(item: MediaItem): Promise<boolean> {
+    if (item instanceof Season) {
+      const show = await item.show.loadOrFail();
+
+      return show.state === "paused";
+    }
+
+    if (!(item instanceof Episode)) {
+      return false;
+    }
+
+    const season = await item.season.loadOrFail();
+
+    // The first episodes of a season come out along with the season itself
+    return season.state === "unreleased"
+      ? this.#isParentPaused(season)
+      : season.state === "paused";
+  }
+
   async #computeState(
     item: MediaItem,
     { isPauseOver = false }: { isPauseOver?: boolean } = {},
   ): Promise<MediaItemState> {
     if (!item.isReleased) {
       return "unreleased";
+    }
+
+    // What comes out while the season or show it's in is paused, is paused too
+    if (item.state === "unreleased" && (await this.#isParentPaused(item))) {
+      return "paused";
     }
 
     const fixedState = this.#determineFixedState(item);

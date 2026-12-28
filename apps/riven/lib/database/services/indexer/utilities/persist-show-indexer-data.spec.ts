@@ -888,3 +888,138 @@ it("rejects indexed show data that fails validation", async ({
     em.fork().findOneOrFail(ItemRequest, itemRequest.id),
   ).resolves.toMatchObject({ imdbId: null });
 });
+
+it("pauses the episodes and seasons that are new to a paused show, or come out in it", async ({
+  em,
+  indexedSeason,
+  indexedShow,
+  factories: { showItemRequestFactory },
+  services: { indexerService, mediaItemService },
+}) => {
+  const itemRequest = await showItemRequestFactory.createOne({
+    state: "requested",
+  });
+  const nextWeek = DateTime.utc().plus({ weeks: 1 }).toISO();
+  const lastWeek = DateTime.utc().minus({ weeks: 1 }).toISO();
+  const createSeason = (number: number, airDates: string[]) => ({
+    ...indexedSeason(number),
+    episodes: airDates.map((airedAt, index) => ({
+      absoluteNumber: number * 100 + index,
+      contentRating: "tv-14" as const,
+      number: index + 1,
+      airedAt,
+      title: `Episode ${(index + 1).toString()}`,
+      runtime: 30,
+    })),
+  });
+  const index = async (seasons: ShowIndexData["seasons"]) =>
+    indexerService.indexItem({
+      ...indexedShow(itemRequest.id, { seasons }),
+      status: "continuing",
+    });
+  const getStates = async () => {
+    const seasons = await em
+      .fork()
+      .find(Season, { itemRequest }, { populate: ["episodes", "show"] });
+
+    return Object.fromEntries(
+      seasons.map((season) => [
+        season.number,
+        [season.state, ...season.episodes.map(({ state }) => state)],
+      ]),
+    );
+  };
+
+  const { item: show } = await index({
+    1: createSeason(1, [lastWeek, nextWeek]),
+  });
+
+  await mediaItemService.pauseMediaItem(show.id);
+
+  await expect(getStates()).resolves.toStrictEqual({
+    1: ["paused", "paused", "unreleased"],
+  });
+
+  // The second episode comes out, and a third along with it. A new season is
+  // announced, and another one starts
+  await index({
+    1: createSeason(1, [lastWeek, lastWeek, lastWeek, nextWeek]),
+    2: createSeason(2, [nextWeek]),
+    3: createSeason(3, [lastWeek, nextWeek]),
+  });
+
+  await expect(getStates()).resolves.toStrictEqual({
+    1: ["paused", "paused", "paused", "paused", "unreleased"],
+    2: ["unreleased", "unreleased"],
+    3: ["paused", "paused", "unreleased"],
+  });
+
+  // The announced season comes out
+  await index({
+    1: createSeason(1, [lastWeek, lastWeek, lastWeek, nextWeek]),
+    2: createSeason(2, [lastWeek]),
+    3: createSeason(3, [lastWeek, nextWeek]),
+  });
+
+  await expect(getStates()).resolves.toMatchObject({ 2: ["paused", "paused"] });
+  await expect(em.fork().findOneOrFail(Show, show.id)).resolves.toHaveProperty(
+    "state",
+    "paused",
+  );
+});
+
+it("pauses what's new in a season that's paused on its own, and nothing else", async ({
+  em,
+  indexedSeason,
+  indexedShow,
+  factories: { showItemRequestFactory },
+  services: { indexerService, mediaItemService },
+}) => {
+  const itemRequest = await showItemRequestFactory.createOne({
+    state: "requested",
+  });
+  const seasons = { 1: indexedSeason(1), 2: indexedSeason(2) };
+
+  await indexerService.indexItem(indexedShow(itemRequest.id, { seasons }));
+
+  const season = await em.findOneOrFail(Season, { itemRequest, number: 2 });
+
+  await mediaItemService.pauseMediaItem(season.id);
+
+  const [firstEpisode] = seasons[2].episodes;
+
+  expect.assert(firstEpisode);
+
+  await indexerService.indexItem(
+    indexedShow(itemRequest.id, {
+      seasons: {
+        1: seasons[1],
+        2: {
+          ...seasons[2],
+          episodes: [
+            firstEpisode,
+            { ...firstEpisode, number: 2, absoluteNumber: 20 },
+          ],
+        },
+        3: indexedSeason(3),
+      },
+    }),
+  );
+
+  const states = await em
+    .fork()
+    .find(Season, { itemRequest }, { populate: ["episodes"] });
+
+  expect(
+    Object.fromEntries(
+      states.map(({ number, state, episodes }) => [
+        number,
+        [state, ...episodes.map((episode) => episode.state)],
+      ]),
+    ),
+  ).toStrictEqual({
+    1: ["indexed", "indexed"],
+    2: ["paused", "paused", "paused"],
+    3: ["indexed", "indexed"],
+  });
+});

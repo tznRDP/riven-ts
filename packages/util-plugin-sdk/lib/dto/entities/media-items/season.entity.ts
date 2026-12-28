@@ -92,7 +92,7 @@ export class Season extends ShowLikeMediaItem {
         isRequested: true,
         isSpecial: false,
         state: {
-          $nin: ["completed", "unreleased"],
+          $nin: ["completed", "unreleased", "paused"],
         },
       },
       orderBy: { releaseDate: "asc nulls last" },
