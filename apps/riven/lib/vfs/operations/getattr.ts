@@ -59,7 +59,12 @@ export const getattrSync = function getattrSync(path, callback) {
       }
     }).catch((error: unknown) => {
       if (isFuseError(error)) {
-        logger.error("VFS getattr FuseError", { err: error });
+        // Media servers also ask for files that are gone since they last looked, which isn't a problem here
+        logger.log(
+          error.errorCode === Fuse.ENOENT ? "debug" : "error",
+          "VFS getattr FuseError",
+          { err: error },
+        );
 
         process.nextTick(callback, error.errorCode);
 

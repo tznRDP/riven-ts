@@ -9,6 +9,7 @@ import z from "zod";
 
 import { it } from "#__tests__/test-context.ts";
 import { PathInfo } from "#database/services/vfs/schemas/path-info.schema.ts";
+import { logger } from "#utilities/logger/logger.ts";
 
 import { getattrSync } from "./getattr.ts";
 
@@ -60,6 +61,22 @@ it("returns ENOENT for unknown paths", async () => {
   await vi.waitFor(() => {
     expect(callback).toHaveBeenCalledWith(Fuse.ENOENT);
   });
+});
+
+it("doesn't log an error for a file that isn't there", async () => {
+  const errorSpy = vi.spyOn(logger, "error");
+  const callback = vi.fn<GetAttrCallback>();
+
+  getattrSync(
+    "/movies/Movie (2020) {tmdb-1}/Movie (2020) {tmdb-1}.mkv",
+    callback,
+  );
+
+  await vi.waitFor(() => {
+    expect(callback).toHaveBeenCalledWith(Fuse.ENOENT);
+  });
+
+  expect(errorSpy).not.toHaveBeenCalled();
 });
 
 it("answers with what's there now right after a file was removed", async ({
