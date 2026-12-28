@@ -5,7 +5,7 @@ import { isZodErrorLike } from "zod-validation-error";
 import { services } from "#database/database.ts";
 import { logger } from "#utilities/logger/logger.ts";
 import { FuseError, isFuseError } from "#vfs/errors/fuse-error.ts";
-import { attrCache } from "#vfs/utilities/attr-cache.ts";
+import { attrCache, lookUpAttributes } from "#vfs/utilities/attr-cache.ts";
 import { isHiddenPath } from "#vfs/utilities/is-hidden-path.ts";
 import { isSupportedExtension } from "#vfs/utilities/is-supported-extension.ts";
 import { withVfsOperationContext } from "#vfs/utilities/vfs-operation-context.ts";
@@ -43,9 +43,9 @@ export const getattrSync = function getattrSync(path, callback) {
       }
 
       try {
-        const attrs = await services.vfsService.getEntryStat(path);
-
-        attrCache.set(path, attrs);
+        const attrs = await lookUpAttributes(path, async () =>
+          services.vfsService.getEntryStat(path),
+        );
 
         logger.silly(`VFS getattr: Cache miss for path ${path}`);
 
@@ -59,7 +59,12 @@ export const getattrSync = function getattrSync(path, callback) {
       }
     }).catch((error: unknown) => {
       if (isFuseError(error)) {
-        logger.error("VFS getattr FuseError", { err: error });
+        // Media servers also ask for files that are gone since they last looked, which isn't a problem here
+        logger.log(
+          error.errorCode === Fuse.ENOENT ? "debug" : "error",
+          "VFS getattr FuseError",
+          { err: error },
+        );
 
         process.nextTick(callback, error.errorCode);
 

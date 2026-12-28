@@ -65,6 +65,10 @@ import {
   MediaItemDownloadSuccessEventHandler,
 } from "./media-item.download.success.event.ts";
 import {
+  MediaItemFilesReplacedEvent,
+  MediaItemFilesReplacedEventHandler,
+} from "./media-item.files-replaced.event.ts";
+import {
   MediaItemIndexErrorEvent,
   MediaItemIndexErrorEventHandler,
 } from "./media-item.index.error.event.ts";
@@ -143,6 +147,7 @@ export const RivenEvent = z.discriminatedUnion("type", [
   MediaItemDownloadPartialSuccessEvent,
   MediaItemDownloadProviderListRequestedEvent,
   MediaItemDownloadSuccessEvent,
+  MediaItemFilesReplacedEvent,
   MediaItemStreamLinkRequestedEvent,
   MediaItemStreamLinkHealthCheckRequestedEvent,
   MediaItemSubtitleRequestedEvent,
@@ -210,6 +215,7 @@ export const RivenEventHandler = {
   "riven.media-item.download.provider-list-requested":
     MediaItemDownloadProviderListRequestedEventHandler,
   "riven.media-item.download.success": MediaItemDownloadSuccessEventHandler,
+  "riven.media-item.files.replaced": MediaItemFilesReplacedEventHandler,
 
   // Item streaming
   "riven.media-item.stream-link.requested":
