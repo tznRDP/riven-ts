@@ -7,6 +7,7 @@ import { PlexAPI } from "./datasource/plex.datasource.ts";
 import { pluginConfig } from "./plex-plugin.config.ts";
 import { PlexSettings } from "./plex-settings.schema.ts";
 import { PlexResolver } from "./schema/plex.resolver.ts";
+import { removeReplacedVersions } from "./utilities/remove-replaced-versions.ts";
 
 import type { WatchlistItem } from "./schemas/watchlist-item.schema.ts";
 import type { RivenPlugin } from "@repo/util-plugin-sdk";
@@ -86,6 +87,19 @@ export const plugin: RivenPlugin = {
       logger.info(
         `Updated ${results.length.toString()} paths for ${event.item.fullTitle}`,
       );
+    },
+    "riven.media-item.files.replaced": async ({
+      dataSources,
+      event: { files, replacedAt },
+      settings,
+    }) => {
+      if (settings.get(PlexSettings).removeReplacedVersions) {
+        await removeReplacedVersions(
+          dataSources.get(PlexAPI),
+          files,
+          replacedAt,
+        );
+      }
     },
     "riven.content-service.requested": async ({
       dataSources,

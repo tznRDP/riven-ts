@@ -1,11 +1,15 @@
 import { MediaEntry } from "@repo/util-plugin-sdk/dto/entities";
 
 import {
+  CreateRequestContext,
   EnsureRequestContext,
   Transactional,
 } from "@mikro-orm/decorators/legacy";
 
 import { BaseService } from "#database/services/core/base-service.ts";
+import { logger } from "#utilities/logger/logger.ts";
+
+import { takeReplacedFiles } from "./utilities/replaced-files.ts";
 
 import type { FindOneOrFailOptions } from "@mikro-orm/core";
 import type { MediaItemDownloadRequestedResponse } from "@repo/util-plugin-sdk/schemas/events/media-item.download-requested.event";
@@ -27,6 +31,24 @@ export class MediaEntryService extends BaseService {
     options?: FindOneOrFailOptions<MediaEntry, Hint, Fields, Excludes>,
   ) {
     return this.em.getRepository(MediaEntry).findOneOrFail(id, options);
+  }
+
+  /**
+   * The files a download gave movies and episodes in place of the ones Riven had for them before, if they're under
+   * another name. Each is only told once.
+   */
+  @CreateRequestContext()
+  public async takeReplacedFiles(itemIds: UUID[]) {
+    try {
+      return await takeReplacedFiles(this.em, itemIds);
+    } catch (error) {
+      // Only what media servers are told depends on it, never the download
+      logger.debug(
+        `Couldn't check which files were replaced: ${String(error)}`,
+      );
+
+      return [];
+    }
   }
 
   /**

@@ -235,6 +235,103 @@ it("settles a release replacement with the release downloaded", async ({
   );
 });
 
+it('sends a "riven.media-item.files.replaced" event when a file takes the place of one under another name', async ({
+  completedMovieContext: {
+    completedMovie,
+    streams: [stream],
+  },
+  createFindValidTorrentResult,
+  createMockJob,
+  createMockJobChildKey,
+  em,
+  mockSentryScope,
+  services,
+  spyOnSettingsNow,
+}) => {
+  expect.assert(stream);
+
+  const movie = await em.findOneOrFail(Movie, completedMovie.id);
+  const [mediaEntry] = await movie.filesystemEntries.loadItems();
+
+  expect.assert(mediaEntry);
+
+  const path = `/movies/${mediaEntry.path}`;
+
+  expect(path).toMatch(/\.mkv$/u);
+
+  // The file the movie has is an MP4, and the one it gets is an MKV
+  mediaEntry.path = mediaEntry.path.replace(/\.mkv$/u, ".mp4");
+
+  await em.flush();
+
+  // Riven gets another release for it
+  movie.activeStream = null;
+
+  movie.filesystemEntries.removeAll();
+
+  await em.flush();
+
+  expect(movie.state).toBe("scraped");
+
+  const job = await createMockJob({ id: completedMovie.id });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({
+    [createMockJobChildKey("download-item.find-valid-torrent")]:
+      createFindValidTorrentResult(stream.infoHash, completedMovie.id),
+  });
+
+  spyOnSettingsNow().mockReturnValue(10_000);
+
+  const sendEvent = vi.fn<MainRunnerMachineIntake>();
+
+  await downloadItemProcessor(
+    { job, scope: mockSentryScope },
+    { sendEvent, services, plugins: new Map() },
+  );
+
+  expect(sendEvent).toHaveBeenCalledTimes(2);
+  expect(sendEvent).toHaveBeenCalledWith({
+    type: "riven.media-item.files.replaced",
+    item: expect.objectContaining({ id: completedMovie.id }),
+    files: [{ previousPath: path.replace(/\.mkv$/u, ".mp4"), path }],
+    replacedAt: 10_000,
+  });
+  expect(sendEvent).toHaveBeenCalledWith(
+    expect.objectContaining({ type: "riven.media-item.download.success" }),
+  );
+});
+
+it('doesn\'t send a "riven.media-item.files.replaced" event for a first download', async ({
+  createFindValidTorrentResult,
+  createMockJob,
+  createMockJobChildKey,
+  mockSentryScope,
+  scrapedMovieContext: { scrapedMovie },
+  services,
+}) => {
+  const [{ infoHash: streamInfoHash } = {}] = await scrapedMovie.streams.load();
+
+  expect.assert(streamInfoHash);
+
+  const job = await createMockJob({ id: scrapedMovie.id });
+
+  vi.spyOn(job, "getChildrenValues").mockResolvedValue({
+    [createMockJobChildKey("download-item.find-valid-torrent")]:
+      createFindValidTorrentResult(streamInfoHash, scrapedMovie.id),
+  });
+
+  const sendEvent = vi.fn<MainRunnerMachineIntake>();
+
+  await downloadItemProcessor(
+    { job, scope: mockSentryScope },
+    { sendEvent, services, plugins: new Map() },
+  );
+
+  expect(sendEvent).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ type: "riven.media-item.download.success" }),
+  );
+});
+
 it("settles a release replacement with no release when no valid torrent is found", async ({
   createMockJob,
   mockSentryScope,

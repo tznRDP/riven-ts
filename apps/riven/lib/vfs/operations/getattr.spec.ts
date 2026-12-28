@@ -1,5 +1,6 @@
 import { SubtitleEntry } from "@repo/util-plugin-sdk/dto/entities";
 
+import { RequestContext } from "@mikro-orm/core";
 import Fuse from "@zkochan/fuse-native";
 import fs from "node:fs";
 import path from "node:path";
@@ -8,6 +9,7 @@ import z from "zod";
 
 import { it } from "#__tests__/test-context.ts";
 import { PathInfo } from "#database/services/vfs/schemas/path-info.schema.ts";
+import { logger } from "#utilities/logger/logger.ts";
 
 import { getattrSync } from "./getattr.ts";
 
@@ -59,6 +61,64 @@ it("returns ENOENT for unknown paths", async () => {
   await vi.waitFor(() => {
     expect(callback).toHaveBeenCalledWith(Fuse.ENOENT);
   });
+});
+
+it("doesn't log an error for a file that isn't there", async () => {
+  const errorSpy = vi.spyOn(logger, "error");
+  const callback = vi.fn<GetAttrCallback>();
+
+  getattrSync(
+    "/movies/Movie (2020) {tmdb-1}/Movie (2020) {tmdb-1}.mkv",
+    callback,
+  );
+
+  await vi.waitFor(() => {
+    expect(callback).toHaveBeenCalledWith(Fuse.ENOENT);
+  });
+
+  expect(errorSpy).not.toHaveBeenCalled();
+});
+
+it("answers with what's there now right after a file was removed", async ({
+  completedMovieContext: { completedMovie },
+  orm,
+  services: { mediaItemService },
+}) => {
+  const [mediaEntry] = await completedMovie.getMediaEntries();
+
+  expect.assert(mediaEntry);
+
+  const filePath = `/${mediaEntry.baseDirectory}/${mediaEntry.path}`;
+  const folderPath = path.dirname(filePath);
+
+  const getattr = async (attrPath: string) => {
+    const callback = vi.fn<GetAttrCallback>();
+
+    getattrSync(attrPath, callback);
+
+    await vi.waitFor(() => {
+      expect(callback).toHaveBeenCalledOnce();
+    });
+
+    const [error, stats] = callback.mock.calls[0] ?? [];
+
+    return error ?? stats;
+  };
+
+  await expect(getattr(filePath)).resolves.toMatchObject({ mode: fileMode });
+
+  const folderStats = await getattr(folderPath);
+
+  await RequestContext.create(orm.em, async () =>
+    mediaItemService.resetMediaItem(
+      await mediaItemService.getMediaItemById(completedMovie.id),
+    ),
+  );
+
+  await expect(getattr(filePath)).resolves.toBe(Fuse.ENOENT);
+
+  // The date tells a media server that there's something new to scan
+  await expect(getattr(folderPath)).resolves.not.toStrictEqual(folderStats);
 });
 
 it("returns file stats for movie directories", async ({
