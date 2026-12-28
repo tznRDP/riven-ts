@@ -14,7 +14,12 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
     { job },
     {
       sendEvent,
-      services: { mediaItemService, downloaderService, streamService },
+      services: {
+        mediaItemService,
+        downloaderService,
+        mediaEntryService,
+        streamService,
+      },
     },
   ) => {
     const childrenValues = filterChildrenValues(
@@ -55,6 +60,21 @@ export const downloadItemProcessor = downloadItemProcessorSchema.implementAsync(
         job.data.id,
         finalResult.result.infoHash,
       );
+
+      const replacedFiles = await mediaEntryService.takeReplacedFiles(
+        finalResult.result.files.map(
+          ({ matchedMediaItemId }) => matchedMediaItemId,
+        ),
+      );
+
+      if (replacedFiles.length > 0) {
+        sendEvent({
+          type: "riven.media-item.files.replaced",
+          item: updatedItem,
+          files: replacedFiles,
+          replacedAt: DateTime.utc().toMillis(),
+        });
+      }
 
       const incompleteItems = await updatedItem.getIncompleteItems();
 

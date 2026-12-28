@@ -21,38 +21,73 @@ import type {
 } from "@mikro-orm/core";
 import type { UUID } from "node:crypto";
 
+interface PendingChanges {
+  /** Where the files that were added or removed are in the VFS */
+  paths: Set<string>;
+  /** The file each movie or episode lost */
+  removedFiles: Map<UUID, string>;
+}
+
 /**
  * Has the VFS forget what it cached about each file that's added or removed, and about its folders, once the
  * transaction has committed, so whoever looks next, like a media server that's told to scan, gets what's there now.
+ *
+ * The file a movie or episode loses is noted, to tell which one a later download replaces.
  */
 export class FilesystemEntryChangeSubscriber implements EventSubscriber<FileSystemEntry> {
-  /** Where the files that were added or removed are in the VFS */
-  readonly #changedPaths = new WeakMap<EntityManager, Set<string>>();
+  readonly #pendingChanges = new WeakMap<EntityManager, PendingChanges>();
 
   public getSubscribedEntities(): EntityName<FileSystemEntry>[] {
     return [MediaEntry, SubtitleEntry];
   }
 
   public afterCreate({ em, entity }: EventArgs<FileSystemEntry>) {
-    this.#trackPath(em, getVfsPath(entity));
+    this.#getPendingChanges(em).paths.add(getVfsPath(entity));
   }
 
   public async onFlush({ em, uow }: FlushEventArgs) {
-    for (const entry of await this.#findRemovedEntries(em, uow)) {
-      this.#trackPath(em, getVfsPath(entry));
+    const removedEntries = await this.#findRemovedEntries(em, uow);
+
+    if (removedEntries.length === 0) {
+      return;
+    }
+
+    const changes = this.#getPendingChanges(em);
+
+    for (const entry of removedEntries) {
+      const path = getVfsPath(entry);
+
+      changes.paths.add(path);
+
+      if (entry instanceof MediaEntry) {
+        changes.removedFiles.set(entry.mediaItem.id, path);
+      }
     }
   }
 
-  public afterTransactionCommit({ em }: TransactionEventArgs) {
-    for (const path of this.#changedPaths.get(em) ?? []) {
+  public async afterTransactionCommit({ em }: TransactionEventArgs) {
+    const changes = this.#pendingChanges.get(em);
+
+    if (!changes) {
+      return;
+    }
+
+    this.#pendingChanges.delete(em);
+
+    for (const path of changes.paths) {
       forgetAttributes(path);
     }
 
-    this.#changedPaths.delete(em);
+    if (changes.removedFiles.size > 0) {
+      const { noteRemovedFiles } =
+        await import("#database/services/media-entry/utilities/replaced-files.ts");
+
+      await noteRemovedFiles(changes.removedFiles);
+    }
   }
 
   public afterTransactionRollback({ em }: TransactionEventArgs) {
-    this.#changedPaths.delete(em);
+    this.#pendingChanges.delete(em);
   }
 
   /**
@@ -107,11 +142,14 @@ export class FilesystemEntryChangeSubscriber implements EventSubscriber<FileSyst
     );
   }
 
-  #trackPath(em: EntityManager, path: string) {
-    const paths = this.#changedPaths.get(em) ?? new Set<string>();
+  #getPendingChanges(em: EntityManager) {
+    const changes = this.#pendingChanges.get(em) ?? {
+      paths: new Set(),
+      removedFiles: new Map(),
+    };
 
-    paths.add(path);
+    this.#pendingChanges.set(em, changes);
 
-    this.#changedPaths.set(em, paths);
+    return changes;
   }
 }

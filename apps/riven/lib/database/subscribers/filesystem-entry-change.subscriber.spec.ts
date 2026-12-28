@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect } from "vitest";
 
 import { it as baseIt } from "#__tests__/test-context.ts";
+import { redisCache } from "#utilities/redis-cache.ts";
 import { attrCache } from "#vfs/utilities/attr-cache.ts";
 import { getVfsPath } from "#vfs/utilities/get-vfs-path.ts";
 
@@ -51,41 +52,50 @@ const it = baseIt
         ),
   );
 
-it("has the VFS forget a file that's removed and its folders", async ({
-  cachedMovie: { movie },
+const getNote = async (movie: Movie) =>
+  redisCache.get(`removed-file:${movie.id}`);
+
+it("has the VFS forget a file that's removed and its folders, and notes which one the item lost", async ({
+  cachedMovie: { movie, filePath },
   resetItem,
 }) => {
   await resetItem(movie.id);
 
   expect([...attrCache.keys()]).toStrictEqual([otherPath]);
+
+  await expect(getNote(movie)).resolves.toBe(filePath);
 });
 
 it("does the same for each episode when a show is reset", async ({
   completedShowContext: { completedShow, episodes },
   resetItem,
 }) => {
-  const filePaths = new Set<string>();
+  const filePaths = new Map<string, string>();
 
   for (const episode of episodes) {
     const [mediaEntry] = await episode.getMediaEntries();
 
     expect.assert(mediaEntry);
 
-    filePaths.add(getVfsPath(mediaEntry));
+    filePaths.set(episode.id, getVfsPath(mediaEntry));
   }
 
   expect(filePaths.size).toBeGreaterThan(1);
 
-  for (const filePath of filePaths) {
+  for (const filePath of filePaths.values()) {
     attrCache.set(filePath, { size: 0 });
     attrCache.set(path.dirname(filePath), { size: 0 });
   }
 
   await resetItem(completedShow.id);
 
-  for (const filePath of filePaths) {
+  for (const [episodeId, filePath] of filePaths) {
     expect(attrCache.has(filePath)).toBe(false);
     expect(attrCache.has(path.dirname(filePath))).toBe(false);
+
+    await expect(redisCache.get(`removed-file:${episodeId}`)).resolves.toBe(
+      filePath,
+    );
   }
 });
 
@@ -108,6 +118,8 @@ it("knows which file goes when another one takes its place in the same step", as
 
   expect([...attrCache.keys()]).toStrictEqual([otherPath]);
 
+  await expect(getNote(movie)).resolves.toBe(filePath);
+
   const mediaEntries = await movie.getMediaEntries();
 
   expect(mediaEntries.map((entry) => getVfsPath(entry))).toStrictEqual([
@@ -129,6 +141,7 @@ it("leaves a file alone that stays while the others are cleared", async ({
 
   expect(attrCache.has(filePath)).toBe(true);
 
+  await expect(getNote(movie)).resolves.toBeUndefined();
   await expect(movie.getMediaEntries()).resolves.toHaveLength(1);
 });
 
@@ -149,10 +162,12 @@ it("has the VFS forget the folders of a file that's added", async ({
   expect(new Set(attrCache.keys())).toStrictEqual(
     new Set([filePath, otherPath]),
   );
+
+  await expect(getNote(movie)).resolves.toBeUndefined();
 });
 
 it("knows the path of a removed file that was only loaded as a reference", async ({
-  cachedMovie: { movie },
+  cachedMovie: { movie, filePath },
   em,
 }) => {
   const reloadedMovie = await em
@@ -170,6 +185,7 @@ it("knows the path of a removed file that was only loaded as a reference", async
 
   expect([...attrCache.keys()]).toStrictEqual([otherPath]);
 
+  await expect(getNote(movie)).resolves.toBe(filePath);
   await expect(movie.getMediaEntries()).resolves.toHaveLength(0);
 });
 
@@ -185,9 +201,13 @@ it("does nothing until the transaction has committed", async ({
     await transactionEm.flush();
 
     expect(attrCache.has(folderPath)).toBe(true);
+
+    await expect(getNote(movie)).resolves.toBeUndefined();
   });
 
   expect(attrCache.has(folderPath)).toBe(false);
+
+  await expect(getNote(movie)).resolves.toBeDefined();
 });
 
 it("does nothing if the transaction is rolled back", async ({
@@ -207,4 +227,6 @@ it("does nothing if the transaction is rolled back", async ({
   ).rejects.toThrow("Rolled back");
 
   expect(attrCache.has(folderPath)).toBe(true);
+
+  await expect(getNote(movie)).resolves.toBeUndefined();
 });

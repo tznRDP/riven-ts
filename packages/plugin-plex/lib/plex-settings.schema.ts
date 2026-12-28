@@ -21,6 +21,12 @@ export const PlexSettings = z
         'The start of Plex library paths, e.g. "/mount" in "/mount/movies"',
       )
       .default("/mount"),
+    removeReplacedVersions: z
+      .boolean()
+      .default(true)
+      .describe(
+        'Whether to remove the old version of a movie or episode from Plex after Riven replaced its file, once Plex has the new one. Plex otherwise keeps it as unavailable until its trash is emptied. Needs "Allow media deletion" to be on in Plex\'s library settings.',
+      ),
     watchlistEnabled: z.boolean().default(false),
     rssUrls: z
       .array(
