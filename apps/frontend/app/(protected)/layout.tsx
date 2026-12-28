@@ -44,14 +44,16 @@ export default async function ProtectedLayout({ children }: LayoutProps<"/">) {
       label: "Calendar",
       hidden: !isFeatureEnabled("calendarPage"),
     },
+  ];
+  const menuItems: readonly SidebarItem[] = [
     { href: "/profile", icon: <User />, label: "Profile" },
     ...(isAdmin
       ? ([
           {
-            href: "/settings",
-            icon: <Settings />,
-            label: "Settings",
-            hidden: !isFeatureEnabled("settingsPage"),
+            href: "/queues",
+            icon: <Layers />,
+            label: "Queues",
+            hidden: !isFeatureEnabled("queuesPage"),
           },
           {
             href: "/view-logs",
@@ -60,10 +62,10 @@ export default async function ProtectedLayout({ children }: LayoutProps<"/">) {
             hidden: !isFeatureEnabled("logsPage"),
           },
           {
-            href: "/queues",
-            icon: <Layers />,
-            label: "Queues",
-            hidden: !isFeatureEnabled("queuesPage"),
+            href: "/settings",
+            icon: <Settings />,
+            label: "Settings",
+            hidden: !isFeatureEnabled("settingsPage"),
           },
         ] as const)
       : []),
@@ -72,6 +74,7 @@ export default async function ProtectedLayout({ children }: LayoutProps<"/">) {
   return (
     <PageWrapper
       sidebarItems={sidebarItems}
+      menuItems={menuItems}
       user={authData?.user}
       userAgentHeader={userAgentHeader}
     >

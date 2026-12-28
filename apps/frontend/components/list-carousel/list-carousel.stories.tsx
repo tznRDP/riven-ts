@@ -61,6 +61,26 @@ export const Default = meta.story({
   },
 });
 
+Default.test(
+  "Leaves room for the borders around its posters",
+  async ({ canvas }) => {
+    const [firstPoster] = canvas.getAllByRole("link");
+
+    expect.assert(firstPoster);
+
+    const row = firstPoster.closest("[data-slot=carousel-content]");
+
+    expect.assert(row);
+
+    const box = row.getBoundingClientRect();
+    const poster = firstPoster.getBoundingClientRect();
+
+    await expect(poster.left - box.left).toBeGreaterThanOrEqual(1);
+    await expect(poster.top - box.top).toBeGreaterThanOrEqual(1);
+    await expect(box.bottom - poster.bottom).toBeGreaterThanOrEqual(1);
+  },
+);
+
 export const WithLibraryItems = meta.story({
   args: {
     items: [

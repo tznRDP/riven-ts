@@ -1,21 +1,9 @@
-import { cn } from "cn";
-import { Check, Palette } from "lucide-react";
+"use client";
 
-import { Button } from "#components/_ui/button.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "#components/_ui/dropdown-menu.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "#components/_ui/tooltip.tsx";
+import { Palette } from "lucide-react";
+import { RadioGroup } from "radix-ui";
+import { useId, useState } from "react";
+
 import {
   posterIconStyles,
   usePosterIcons,
@@ -23,82 +11,114 @@ import {
 import { themes, useTheme } from "#components/providers/theme-provider.tsx";
 
 /**
- * Icon button that opens a dropdown for switching the app's colour theme and
- * the look of the state icons on posters.
+ * The app's colour themes and the looks of the state icons on posters, to pick
+ * from in a menu. The themes show their own colours, and the name of the one
+ * that's pointed at.
  */
 export function ThemeSwitcher() {
+  const id = useId();
   const { setTheme, theme } = useTheme();
   const { setTheme: setPosterIcons, theme: posterIcons } = usePosterIcons();
+  const [pointedAt, setPointedAt] = useState<string>();
+
+  const themeLabelId = `${id}-theme`;
+  const posterIconsLabelId = `${id}-poster-icons`;
 
   return (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Change Theme">
-              <Palette />
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent side="right">Switch theme</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent
-        side="right"
-        align="end"
+    <div
+      className="
+        flex flex-col gap-3 px-4 py-2
+        md:px-2.5
+      "
+    >
+      <div
         className="
-          rounded-2xl border border-white/10 bg-zinc-950/95 shadow-2xl
-          shadow-black/50 backdrop-blur-2xl
+          flex items-center gap-3
+          md:gap-2.5
         "
       >
-        <DropdownMenuGroup className="space-y-1 p-2">
-          <DropdownMenuLabel>Themes</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {Object.entries(themes).map(([key, name]) => (
-            <DropdownMenuItem
-              key={key}
-              className={cn(
-                "flex items-center justify-between",
-                theme === key
-                  ? `
-                    bg-accent/80
-                    hover:bg-accent/90
-                  `
-                  : "hover:bg-accent/80",
-              )}
-              onClick={() => {
-                setTheme(key as keyof typeof themes);
-              }}
-            >
-              <span>{name}</span>
-              {theme === key && <Check className="ml-2 size-4" />}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-        <DropdownMenuGroup className="space-y-1 p-2">
-          <DropdownMenuLabel>Poster icons</DropdownMenuLabel>
-          <DropdownMenuSeparator />
+        <Palette className="size-4 text-muted-foreground" />
+        <span id={themeLabelId} className="flex-1">
+          Theme
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {
+            Object.entries(themes).find(
+              ([key]) => key === (pointedAt ?? theme),
+            )?.[1]
+          }
+        </span>
+      </div>
+      <RadioGroup.Root
+        aria-labelledby={themeLabelId}
+        value={theme ?? null}
+        onValueChange={(value) => {
+          setTheme(value as keyof typeof themes);
+        }}
+        className="grid grid-cols-[repeat(5,auto)] justify-between gap-y-2.5"
+      >
+        {Object.entries(themes).map(([key, name]) => (
+          <RadioGroup.Item
+            key={key}
+            value={key}
+            aria-label={name}
+            onPointerEnter={() => {
+              setPointedAt(key);
+            }}
+            onPointerLeave={() => {
+              setPointedAt(undefined);
+            }}
+            className="
+              size-8 rounded-full ring-offset-2 ring-offset-zinc-950
+              transition-transform outline-none
+              hover:scale-115
+              focus-visible:ring-2 focus-visible:ring-ring
+              md:size-6
+              data-checked:ring-2 data-checked:ring-foreground
+            "
+          >
+            <span
+              data-theme-preview={key}
+              className="
+                block size-full rounded-full bg-linear-135 from-primary from-48%
+                to-secondary to-52% ring-1 ring-white/15 ring-inset
+              "
+            />
+          </RadioGroup.Item>
+        ))}
+      </RadioGroup.Root>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span id={posterIconsLabelId} className="text-xs text-muted-foreground">
+          Poster icons
+        </span>
+        <RadioGroup.Root
+          aria-labelledby={posterIconsLabelId}
+          value={posterIcons ?? null}
+          onValueChange={(value) => {
+            setPosterIcons(value as keyof typeof posterIconStyles);
+          }}
+          className="
+            flex gap-1 rounded-lg bg-white/5 p-1 text-xs
+            md:w-full
+          "
+        >
           {Object.entries(posterIconStyles).map(([key, name]) => (
-            <DropdownMenuItem
+            <RadioGroup.Item
               key={key}
-              className={cn(
-                "flex items-center justify-between",
-                posterIcons === key
-                  ? `
-                    bg-accent/80
-                    hover:bg-accent/90
-                  `
-                  : "hover:bg-accent/80",
-              )}
-              onClick={() => {
-                setPosterIcons(key as keyof typeof posterIconStyles);
-              }}
+              value={key}
+              className="
+                flex-1 rounded-md px-2 py-1 whitespace-nowrap
+                text-muted-foreground transition-colors outline-none
+                hover:text-foreground
+                focus-visible:ring-2 focus-visible:ring-ring
+                data-checked:bg-white/12 data-checked:text-foreground
+              "
             >
-              <span>{name}</span>
-              {posterIcons === key && <Check className="ml-2 size-4" />}
-            </DropdownMenuItem>
+              {name}
+            </RadioGroup.Item>
           ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </RadioGroup.Root>
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
+import { useIsReturning } from "#components/providers/page-return/page-return-provider.tsx";
+
 import { scrollToSeason } from "../_utilities/scroll-to-open.ts";
 
 import type { RefObject } from "react";
@@ -16,17 +18,19 @@ interface UseScrollToSeasonOptions {
 
 /**
  * Scrolls to a season as it opens. One that a link opened is waited for, as its
- * open episode has to be there to scroll to as well.
+ * open episode has to be there to scroll to as well. A viewer who goes back to
+ * the page is where they were on it already.
  */
 export function useScrollToSeason(
   season: RefObject<HTMLElement | null>,
   { isLinked, isLoaded, openEpisode }: UseScrollToSeasonOptions,
 ) {
+  const isReturning = useIsReturning();
   /** Whether the viewer went somewhere on the page themselves while it loaded. */
   const hasLeft = useRef(false);
 
   const scrollToClicked = useEffectEvent(() => {
-    if (season.current && !isLinked) {
+    if (season.current && !isLinked && !isReturning.current) {
       scrollToSeason(season.current);
     }
   });
@@ -36,7 +40,12 @@ export function useScrollToSeason(
   }, []);
 
   const scrollToLinked = useEffectEvent(() => {
-    if (season.current && isLinked && !hasLeft.current) {
+    if (
+      season.current &&
+      isLinked &&
+      !hasLeft.current &&
+      !isReturning.current
+    ) {
       scrollToSeason(
         season.current,
         openEpisode === null

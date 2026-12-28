@@ -6,6 +6,7 @@ import {
   firstPage,
   pageSize,
   pages,
+  shortPages,
 } from "#app/(protected)/_components/infinite-item-grid/infinite-item-grid.fixtures.ts";
 import { InfiniteItemGrid } from "#app/(protected)/_components/infinite-item-grid/infinite-item-grid.tsx";
 import { ItemGrid } from "#components/item-grid/item-grid.tsx";
@@ -94,6 +95,29 @@ Default.test(
 
     await expect(args.fetchPage).toHaveBeenNthCalledWith(1, 2);
     await expect(args.fetchPage).toHaveBeenNthCalledWith(2, 3);
+  },
+);
+
+export const ShortPages = meta.story({
+  args: {
+    initialData: shortPages[0] ?? new Map(),
+    fetchPage: fn((page: number) =>
+      Promise.resolve(shortPages[page - 1] ?? new Map()),
+    ),
+  },
+});
+
+ShortPages.test(
+  "Goes on loading for as long as the end of the list is on the screen",
+  async ({ args, canvas }) => {
+    await waitFor(async () => {
+      await expect(args.fetchPage).toHaveBeenLastCalledWith(4);
+    });
+
+    await expect(canvas.getAllByRole("link")).toHaveLength(6);
+    await expect(
+      canvas.queryByRole("button", { name: /load more/iu }),
+    ).not.toBeInTheDocument();
   },
 );
 

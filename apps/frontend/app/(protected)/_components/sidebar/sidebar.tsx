@@ -3,21 +3,15 @@ import { Mountain } from "lucide-react";
 import Link from "next/link";
 
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "#components/_ui/avatar.tsx";
-import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "#components/_ui/tooltip.tsx";
 import { NotificationCenter } from "#components/notification-center/notification-center.tsx";
-import { ThemeSwitcher } from "#components/theme-switcher/theme-switcher.tsx";
 import { isFeatureEnabled } from "#lib/enabled-features.ts";
-import { getInitials } from "#lib/utils.ts";
 
-import { LogOutButton } from "./_components/log-out-button.tsx";
+import { UserMenu } from "./_components/user-menu.tsx";
+import { isCurrentPage } from "./_utilities/is-current-page.ts";
 
 import type { User } from "#lib/auth/types.ts";
 import type { ComponentProps, ReactNode } from "react";
@@ -29,20 +23,22 @@ export interface SidebarItem {
   label: string;
 }
 
-interface SidebarProps {
+export interface SidebarProps {
   currentPath: string;
   items: readonly SidebarItem[];
+  /** The pages that go in the user's menu */
+  menuItems: readonly SidebarItem[];
   user: User | undefined;
 }
 
 /**
  * Desktop icon sidebar with tooltipped main navigation links and the user menu.
  */
-export function Sidebar({ currentPath, items, user }: SidebarProps) {
+export function Sidebar({ currentPath, items, menuItems, user }: SidebarProps) {
   return (
     <aside
       className="
-        top-0 left-0 z-50 hidden h-screen w-14 flex-col items-center border-r
+        top-0 left-0 z-50 hidden h-dvh w-14 flex-col items-center border-r
         border-white/5 bg-background/40 backdrop-blur-md
         md:flex
       "
@@ -61,7 +57,7 @@ export function Sidebar({ currentPath, items, user }: SidebarProps) {
             return null;
           }
 
-          const isCurrentPath = currentPath === item.href;
+          const isCurrentPath = isCurrentPage(currentPath, item.href);
 
           return (
             <Tooltip key={item.href}>
@@ -105,41 +101,7 @@ export function Sidebar({ currentPath, items, user }: SidebarProps) {
             }}
           />
         )}
-        <ThemeSwitcher />
-        {user ? (
-          <>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Link
-                  href="/profile"
-                  className="cursor-pointer"
-                  aria-label="Profile"
-                >
-                  <Avatar>
-                    {user.image && (
-                      <AvatarImage src={user.image} alt={user.name} />
-                    )}
-                    <AvatarFallback className="bg-primary text-primary-foreground">
-                      {getInitials(user.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                <p className="font-medium">{user.name}</p>
-              </TooltipContent>
-            </Tooltip>
-            <LogOutButton />
-          </>
-        ) : (
-          <Link aria-label="Login" className="cursor-pointer" href="/login">
-            <Avatar>
-              <AvatarFallback className="bg-primary text-primary-foreground">
-                {getInitials("Guest")}
-              </AvatarFallback>
-            </Avatar>
-          </Link>
-        )}
+        <UserMenu currentPath={currentPath} items={menuItems} user={user} />
       </div>
     </aside>
   );

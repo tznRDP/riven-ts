@@ -35,6 +35,9 @@ export function Toaster() {
       }}
       closeButton
       richColors
+      // Above the bar at the bottom of a phone
+      offset={{ bottom: "max(24px, var(--phone-bar-height))" }}
+      mobileOffset={{ bottom: "var(--phone-bar-height)" }}
     />
   );
 }

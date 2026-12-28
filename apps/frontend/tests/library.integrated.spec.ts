@@ -74,3 +74,27 @@ test("keeps its filters when coming back from an item", async ({ page }) => {
 
   await expect(main.getByText("No items found")).toBeVisible();
 });
+
+test("opens at the top, and goes back to where the last page was", async ({
+  page,
+}) => {
+  const main = page.getByRole("main");
+  // The pages scroll in what's around them, rather than in the window
+  const getScrollTop = async () =>
+    main.evaluate((element) => element.parentElement?.scrollTop);
+
+  await page.goto("/");
+  await page.mouse.move(640, 360);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(getScrollTop).toBe(200);
+
+  await page.getByRole("link", { name: "Library" }).click();
+
+  await expect(main.getByText(movie.title, { exact: true })).toBeVisible();
+  await expect.poll(getScrollTop).toBe(0);
+
+  await page.goBack();
+
+  await expect(page).toHaveURL("/");
+  await expect.poll(getScrollTop).toBe(200);
+});

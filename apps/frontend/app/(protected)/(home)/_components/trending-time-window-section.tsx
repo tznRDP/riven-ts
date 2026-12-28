@@ -34,7 +34,13 @@ export function TrendingTimeWindowSection({
 
   return (
     <>
-      <div className="mb-1 flex items-center justify-between">
+      {/* A phone has no room for the title and its actions on one line */}
+      <div
+        className="
+          mb-1 flex flex-col
+          sm:flex-row sm:items-center sm:justify-between
+        "
+      >
         <SectionHeading title={title} />
         <TrendingItemsActions
           aria-label={`${title} actions`}

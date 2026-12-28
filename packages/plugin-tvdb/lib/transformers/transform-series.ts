@@ -160,7 +160,7 @@ export const transformSeries = (
       contentRating, // TODO: Get episode-specific content rating
       number,
       absoluteNumber: episode.absoluteNumber ?? 0,
-      title: episode.name ?? "Unknown",
+      title: episode.name ?? `Episode ${number.toString()}`,
       posterPath: episode.image
         ? new URL(episode.image, "https://artworks.thetvdb.com").toString()
         : posterPath,

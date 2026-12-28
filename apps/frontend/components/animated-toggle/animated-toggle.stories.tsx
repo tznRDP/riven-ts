@@ -51,3 +51,10 @@ export const WithDefaultValue = Default.extend({
     defaultValue: "tv-shows",
   },
 });
+
+// For more options than fit on a phone otherwise
+export const Compact = Default.extend({
+  args: {
+    isCompact: true,
+  },
+});

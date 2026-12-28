@@ -2,6 +2,7 @@ import { journeyFixtures } from "@repo/util-e2e";
 
 import { queueHref } from "#app/(protected)/queues/_utilities/queue-routes.ts";
 import { expect, test } from "#playwright/integrated-fixtures.ts";
+import { openUserMenu } from "#playwright/open-user-menu.ts";
 import { trackSubscriptions } from "#playwright/track-subscriptions.ts";
 import { waitForHydration } from "#playwright/wait-for-hydration.ts";
 
@@ -69,13 +70,13 @@ const openJob = async (page: Page, row: Locator) => {
 test.describe("as a user", () => {
   test.use({ signedInAs: "user" });
 
-  test("the queues aren't linked from the sidebar", async ({ page }) => {
+  test("the queues aren't linked from the user's menu", async ({ page }) => {
     await page.goto(pageWithoutData);
 
-    await expect(
-      page.getByRole("navigation", { name: "Main Navigation" }),
-    ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Queues" })).toBeHidden();
+    const menu = await openUserMenu(page);
+
+    await expect(menu.getByRole("link", { name: "Profile" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Queues" })).toBeHidden();
   });
 });
 
@@ -96,10 +97,12 @@ test.describe("as a manager", () => {
 test.describe("as an admin", () => {
   test.use({ signedInAs: "admin" });
 
-  test("the queues are linked from the sidebar", async ({ page }) => {
+  test("the queues are linked from the user's menu", async ({ page }) => {
     await page.goto(pageWithoutData);
 
-    await page.getByRole("link", { name: "Queues" }).click();
+    const menu = await openUserMenu(page);
+
+    await menu.getByRole("link", { name: "Queues" }).click();
 
     await expect(page).toHaveURL("/queues");
   });
