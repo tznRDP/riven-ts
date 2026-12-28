@@ -87,6 +87,11 @@ export class DataSourceHTTPError extends Error {
   }
 }
 
+/** The job for a request was removed before it finished, along with the work the request was for. */
+class RequestRemovedError extends Error {
+  public override name = "RequestRemovedError";
+}
+
 export interface BaseDataSourceConfig<
   T extends Record<string, unknown>,
 > extends Omit<DataSourceConfig, "logger"> {
@@ -556,6 +561,37 @@ export abstract class BaseDataSource<
     );
   }
 
+  /**
+   * Waits for a request job to finish.
+   *
+   * @throws {RequestRemovedError} If the job is removed before that, as it would never finish
+   */
+  async #waitForResponse(
+    job: Job<FetchJobInput, FetchResponse>,
+    queueEvents: QueueEvents,
+  ) {
+    const removal = Promise.withResolvers<never>();
+    const removedEvent = `removed:${job.id ?? ""}`;
+    const onRemoved = () => {
+      removal.reject(
+        new RequestRemovedError(
+          `The request for ${job.data.path} was removed before it finished`,
+        ),
+      );
+    };
+
+    (queueEvents as EventEmitter).once(removedEvent, onRemoved);
+
+    try {
+      return await Promise.race([
+        job.waitUntilFinished(queueEvents),
+        removal.promise,
+      ]);
+    } finally {
+      (queueEvents as EventEmitter).off(removedEvent, onRemoved);
+    }
+  }
+
   async #fetchViaQueue<T>(
     path: string,
     augmentedRequest: AugmentedRequest,
@@ -590,7 +626,7 @@ export abstract class BaseDataSource<
       jobParentOptions,
     );
 
-    const result = await job.waitUntilFinished(queueEvents);
+    const result = await this.#waitForResponse(job, queueEvents);
 
     const clonedResponse = new Response(null, result.response);
 
@@ -631,7 +667,7 @@ export abstract class BaseDataSource<
   public override async fetch<T>(
     path: string,
     incomingRequest?: DataSourceRequest,
-  ) {
+  ): Promise<DataSourceFetchResult<T>> {
     const { augmentedRequest, url } = await this.#createAugmentedRequest(
       path,
       incomingRequest,
@@ -651,7 +687,16 @@ export abstract class BaseDataSource<
     const inFlight = this.#inFlightRequests.get(cacheKey);
 
     if (inFlight) {
-      return inFlight as Promise<DataSourceFetchResult<T>>;
+      return (inFlight as Promise<DataSourceFetchResult<T>>).catch(
+        async (error: unknown) => {
+          // It was removed with the work of whoever made it, which says nothing about this request
+          if (error instanceof RequestRemovedError) {
+            return this.fetch<T>(path, incomingRequest);
+          }
+
+          throw error;
+        },
+      );
     }
 
     const request = this.#fetchViaQueue<T>(
