@@ -1,5 +1,11 @@
 import { Mountain } from "lucide-react";
 
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Setup",
+};
+
 export default function SetupStepLayout({
   children,
 }: LayoutProps<"/setup/[step]">) {

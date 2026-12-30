@@ -3,6 +3,12 @@ import { getClient } from "#lib/graphql/client.ts";
 
 import { GET_FILTERED_TMDB_TRENDING_SHOWS } from "./_queries/get-tmdb-trending-shows.query";
 
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Trending Shows",
+};
+
 async function fetchTrendingShowsPage(page: number) {
   "use server";
 

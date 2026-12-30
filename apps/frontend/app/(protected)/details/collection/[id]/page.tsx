@@ -7,9 +7,9 @@ import { query } from "#lib/graphql/client.ts";
 import { GET_COLLECTION } from "./_queries/get-collection.query.ts";
 import { CollectionPage as CollectionPageClient } from "./page.client.tsx";
 
-async function Collection({
-  params,
-}: Pick<PageProps<"/details/collection/[id]">, "params">) {
+async function getCollection(
+  params: PageProps<"/details/collection/[id]">["params"],
+) {
   const { id } = await params;
 
   const { data } = await query({
@@ -19,16 +19,33 @@ async function Collection({
     variables: { id },
   });
 
-  if (!data) {
+  return data?.tmdbCollection ?? null;
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/details/collection/[id]">) {
+  const collection = await getCollection(params);
+
+  return collection ? { title: collection.name } : {};
+}
+
+async function Collection({
+  params,
+}: Pick<PageProps<"/details/collection/[id]">, "params">) {
+  const collection = await getCollection(params);
+
+  if (!collection) {
     return notFound();
   }
 
-  return <CollectionPageClient data={data.tmdbCollection} />;
+  return <CollectionPageClient data={collection} />;
 }
 
 function CollectionSkeleton() {
   return (
     <div className="relative flex min-h-screen flex-col">
+      <title>Riven</title>
       <div className="mx-auto flex w-full max-w-600 flex-col">
         <div
           className="
