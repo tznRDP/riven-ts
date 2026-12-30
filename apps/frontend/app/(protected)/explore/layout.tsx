@@ -4,6 +4,12 @@ import { PageShell } from "#components/page-shell/page-shell.tsx";
 
 import { ExploreTabs } from "./_components/explore-tabs.tsx";
 
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Explore",
+};
+
 /**
  * Explore's title and tabs, which stay exactly where they are whatever is on
  * the page. The page itself adds the line under the title and what's below the

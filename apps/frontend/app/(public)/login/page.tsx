@@ -15,6 +15,12 @@ import { LoginForm } from "./_forms/login-form.tsx";
 import { RegisterForm } from "./_forms/register-form.tsx";
 import { GET_AUTH_PROVIDERS } from "./_queries/get-auth-providers.query.ts";
 
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Login",
+};
+
 interface TabData {
   label: string;
   component: React.ReactNode;

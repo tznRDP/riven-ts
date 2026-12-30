@@ -6,6 +6,8 @@ import { query } from "#lib/graphql/client.ts";
 import { GET_LIBRARY_ITEMS } from "./_queries/get-library-items.query.ts";
 import { LibraryPage } from "./page.client.tsx";
 
+import type { Metadata } from "next";
+
 async function getLibraryItems() {
   "use server";
 
@@ -43,6 +45,10 @@ async function getCanManageItems() {
 
   return Boolean(data?.success);
 }
+
+export const metadata: Metadata = {
+  title: "Library",
+};
 
 export default async function Library() {
   const [data, canManageItems] = await Promise.all([

@@ -6,6 +6,12 @@ import { query } from "#lib/graphql/client.ts";
 
 import { ProfilePage as ProfilePageClient } from "./page.client";
 
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Profile",
+};
+
 export default async function ProfilePage() {
   const authData = await authClient.getSession({
     fetchOptions: {

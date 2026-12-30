@@ -95,8 +95,10 @@ test.describe("an unrequested show", () => {
     page,
   }) => {
     const showPath = `/details/media/show/${unrequestedShow.tvdbId.toString()}`;
+    const showTitle = `Riven - ${unrequestedShow.title} (${unrequestedShow.year.toString()})`;
 
     await page.goto(showPath);
+    await expect(page).toHaveTitle(showTitle);
 
     for (const { name } of unrequestedShow.cast) {
       await expect(
@@ -124,11 +126,13 @@ test.describe("an unrequested show", () => {
     });
 
     await expect(guestStar).toBeVisible();
+    await expect(page).toHaveTitle(showTitle);
 
     // The address has the same open for anyone it's shared with
     await page.reload();
 
     await expect(guestStar).toBeVisible();
+    await expect(page).toHaveTitle(showTitle);
     await expect(
       page.getByRole("heading", { level: 1, name: unrequestedShow.title }),
     ).toBeVisible();

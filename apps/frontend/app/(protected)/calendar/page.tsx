@@ -11,6 +11,11 @@ import { CalendarPage as CalendarPageClient } from "./page.client";
 
 import type { EntertainmentItemData } from "#components/calendar/types.d.ts";
 import type { GetCalendarDataQuery } from "./_queries/get-calendar-data.query.typegen";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Calendar",
+};
 
 function toEntertainmentItem(
   item: GetCalendarDataQuery["calendar"][number],
