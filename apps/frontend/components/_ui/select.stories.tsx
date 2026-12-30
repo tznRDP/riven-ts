@@ -1,4 +1,4 @@
-import { expect, fn, userEvent, within } from "storybook/test";
+import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
 import {
@@ -65,6 +65,26 @@ const meta = preview.meta({
  * The default form of the select.
  */
 export const Default = meta.story({});
+
+Default.test(
+  "Opens below its button, whichever option is selected",
+  async ({ canvas, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const select = canvas.getByRole("combobox");
+
+    await userEvent.click(select);
+    await userEvent.click(await body.findByRole("option", { name: "Leek" }));
+    await userEvent.click(select);
+
+    const list = await body.findByRole("listbox");
+
+    await waitFor(async () => {
+      await expect(list.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        select.getBoundingClientRect().bottom,
+      );
+    });
+  },
+);
 
 Default.test(
   "When an option is selected, it is checked",

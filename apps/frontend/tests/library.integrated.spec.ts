@@ -48,3 +48,29 @@ test("opens an item's details", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: movie.title }),
   ).toBeVisible();
 });
+
+test("keeps its filters when coming back from an item", async ({ page }) => {
+  await page.goto("/library");
+
+  const main = page.getByRole("main");
+  const type = main.getByRole("combobox", { name: "Type" });
+  const search = main.getByRole("textbox", { name: "Search..." });
+
+  await waitForHydration(search);
+  await type.click();
+  await page.getByRole("option", { name: "Movies" }).click();
+
+  await expect(main.getByText(show.title, { exact: true })).toBeHidden();
+
+  await main.getByText(movie.title, { exact: true }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: movie.title }),
+  ).toBeVisible();
+  await page.goBack();
+
+  await expect(type).toHaveText("Movies");
+
+  await search.fill("nothing like it");
+
+  await expect(main.getByText("No items found")).toBeVisible();
+});
