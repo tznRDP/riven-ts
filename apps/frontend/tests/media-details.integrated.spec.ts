@@ -95,7 +95,7 @@ test.describe("an unrequested show", () => {
     page,
   }) => {
     const showPath = `/details/media/show/${unrequestedShow.tvdbId.toString()}`;
-    const showTitle = `Riven - ${unrequestedShow.title} (${unrequestedShow.year.toString()})`;
+    const showTitle = `${unrequestedShow.title} (${unrequestedShow.year.toString()}) - Riven`;
 
     await page.goto(showPath);
     await expect(page).toHaveTitle(showTitle);
