@@ -64,6 +64,14 @@ test.describe("an unrequested movie", () => {
     ).toBeVisible();
     await expect(main.getByText(unrequestedMovie.overview)).toBeVisible();
     await expect(
+      main.getByRole("link", {
+        name: `TMDb logo ${unrequestedMovie.voteAverage.toString()}`,
+      }),
+    ).toHaveAttribute(
+      "href",
+      `https://www.themoviedb.org/movie/${unrequestedMovie.tmdbId.toString()}`,
+    );
+    await expect(
       main.getByRole("heading", { name: unrequestedMovie.cast[0].name }),
     ).toBeVisible();
     await expect(
@@ -79,6 +87,19 @@ test.describe("an unrequested movie", () => {
 });
 
 test.describe("an unrequested show", () => {
+  test("shows the show's own TMDB rating", async ({ page }) => {
+    await page.goto(`/details/media/show/${unrequestedShow.tvdbId.toString()}`);
+
+    await expect(
+      page.getByRole("main").getByRole("link", {
+        name: `TMDb logo ${unrequestedShow.voteAverage.toString()}`,
+      }),
+    ).toHaveAttribute(
+      "href",
+      `https://www.themoviedb.org/tv/${unrequestedShow.tmdbId.toString()}`,
+    );
+  });
+
   test("navigates from the show to a season, then an episode", async ({
     page,
   }) => {

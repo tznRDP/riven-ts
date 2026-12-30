@@ -105,6 +105,7 @@ export const journeyFixtures = {
       ...libraryMovie,
       overview:
         "In a small town in Maine, seven children known as The Losers Club come face to face with life problems, bullies and a monster that takes the shape of a clown called Pennywise.",
+      voteAverage: 7.1,
       cast: [
         {
           tmdbId: 1_500_001,
@@ -119,6 +120,7 @@ export const journeyFixtures = {
       ...libraryShow,
       overview:
         "Amid the stark discord of twin cities Piltover and Zaun, two sisters fight on rival sides of a war between magic technologies and clashing convictions.",
+      voteAverage: 8.8,
       cast: [
         { tmdbId: 1_500_101, name: "Ella Purnell", character: "Jinx" },
         { tmdbId: 1_500_102, name: "Hailee Steinfeld", character: "Vi" },

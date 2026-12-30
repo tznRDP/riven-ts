@@ -128,24 +128,7 @@ export function ItemOverview({ data }: ItemOverviewProps) {
         )}
         <RatingsRow
           scores={
-            new Map([
-              [
-                "IMDb",
-                {
-                  logo: "imdb.svg",
-                  score: "7.6",
-                  url: "",
-                },
-              ],
-              [
-                "TMDb",
-                {
-                  logo: "tmdb.svg",
-                  score: "9.2",
-                  url: "",
-                },
-              ],
-            ])
+            data.ratings?.tmdb ? new Map([["TMDb", data.ratings.tmdb]]) : null
           }
           loading={false}
         />

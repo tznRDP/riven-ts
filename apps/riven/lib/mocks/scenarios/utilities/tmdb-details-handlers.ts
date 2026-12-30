@@ -89,6 +89,8 @@ export const tmdbDetailsHandlers = [
           imdb_id: "tt1396484",
           budget: 35_000_000,
           revenue: 700_000_000,
+          vote_average: unrequestedMovie.voteAverage,
+          vote_count: 19_000,
           production_companies: [],
           spoken_languages: [
             { english_name: "English", iso_639_1: "en", name: "English" },
@@ -187,6 +189,8 @@ export const tmdbDetailsHandlers = [
             imdb_id: "tt11126994",
             tvdb_id: unrequestedShow.tvdbId,
           },
+          vote_average: unrequestedShow.voteAverage,
+          vote_count: 5000,
         })
       : undefined,
   ),

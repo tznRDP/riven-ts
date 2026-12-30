@@ -51,6 +51,13 @@ export const GET_MEDIA_ITEM: TypedDocumentNode<
       budget
       imdbId
       isRequestable
+      ratings {
+        tmdb {
+          logo
+          score
+          url
+        }
+      }
       mediaItem {
         ... on MediaItem {
           id

@@ -64,7 +64,15 @@ export const unrequestedMovie: MediaDetailsData = {
       name: "Drama",
     },
   ],
-  ratings: {},
+  ratings: {
+    __typename: "Ratings",
+    tmdb: {
+      __typename: "Rating",
+      logo: "tmdb.svg",
+      score: "7.1",
+      url: "https://www.themoviedb.org/movie/1",
+    },
+  },
   status: "released",
   budget: 35_000_000,
   revenue: 719_766_009,
@@ -142,7 +150,15 @@ export const unrequestedShow: MediaDetailsData = {
       name: "Action",
     },
   ],
-  ratings: {},
+  ratings: {
+    __typename: "Ratings",
+    tmdb: {
+      __typename: "Rating",
+      logo: "tmdb.svg",
+      score: "8.4",
+      url: "https://www.themoviedb.org/tv/1",
+    },
+  },
   status: "released",
   budget: 35_000_000,
   revenue: 719_766_009,

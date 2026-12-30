@@ -10,8 +10,8 @@ import { CoreContext } from "#graphql/decorators/core-context.ts";
 @Resolver(() => IndexerData)
 export class IndexerDataResolver {
   @FieldResolver(() => Ratings)
-  public ratings() {
-    return {};
+  public ratings(@Root() indexerData: IndexerData) {
+    return indexerData.ratings ?? {};
   }
 
   @FieldResolver(() => MediaItemUnion, { nullable: true })

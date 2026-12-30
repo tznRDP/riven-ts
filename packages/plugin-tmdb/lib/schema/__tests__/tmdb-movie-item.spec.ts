@@ -25,6 +25,13 @@ const movieItemQuery = `
         id
         name
       }
+      ratings {
+        tmdb {
+          logo
+          score
+          url
+        }
+      }
     }
   }
 `;
@@ -47,6 +54,8 @@ it("looks up a movie by its TMDB ID", async ({
       genres: [{ id: 28, name: "Action" }],
       runtime: 136,
       status: "Released",
+      vote_average: 8.236,
+      vote_count: 27_000,
       spoken_languages: [
         { english_name: "English", iso_639_1: "en", name: "English" },
       ],
@@ -82,6 +91,13 @@ it("looks up a movie by its TMDB ID", async ({
     runtime: "136 minutes",
     imdbId: "tt0133093",
     genres: [{ id: "28", name: "Action" }],
+    ratings: {
+      tmdb: {
+        logo: "tmdb.svg",
+        score: "8.2",
+        url: "https://www.themoviedb.org/movie/603",
+      },
+    },
   });
 });
 
@@ -119,5 +135,6 @@ it("defaults the details TMDB omits", async ({
     runtime: null,
     imdbId: null,
     genres: [],
+    ratings: { tmdb: null },
   });
 });
