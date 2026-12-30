@@ -3,6 +3,12 @@ import { notFound, unauthorized } from "next/navigation";
 import { authClient } from "#lib/auth/client.ts";
 import { isFeatureEnabled } from "#lib/enabled-features.ts";
 
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Queues",
+};
+
 export default async function QueuesLayout({
   children,
 }: LayoutProps<"/queues">) {

@@ -3,6 +3,12 @@ import { getClient } from "#lib/graphql/client.ts";
 
 import { GET_FILTERED_TMDB_TRENDING_MOVIES } from "./_queries/get-tmdb-trending-movies.query";
 
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Trending Movies",
+};
+
 async function fetchTrendingMoviesPage(page: number) {
   "use server";
 

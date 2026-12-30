@@ -31,11 +31,7 @@ async function fetchCreditsPage(
   return toCreditItems(data.tmdbPerson.credits);
 }
 
-async function Person({
-  params,
-}: Pick<PageProps<"/details/person/[id]">, "params">) {
-  const { id } = await params;
-
+async function getPerson(id: string) {
   const { data } = await query({
     query: GET_PERSON,
     // A person TMDB doesn't have comes back without data, so it 404s
@@ -43,15 +39,33 @@ async function Person({
     variables: { id },
   });
 
-  if (!data) {
+  return data?.tmdbPerson ?? null;
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/details/person/[id]">) {
+  const { id } = await params;
+  const person = await getPerson(id);
+
+  return person ? { title: person.name } : {};
+}
+
+async function Person({
+  params,
+}: Pick<PageProps<"/details/person/[id]">, "params">) {
+  const { id } = await params;
+  const person = await getPerson(id);
+
+  if (!person) {
     return notFound();
   }
 
   return (
     <PersonPageClient
-      data={data.tmdbPerson}
+      data={person}
       // A new order for every visit, so the banner doesn't always open on the same one
-      backdrops={shuffle(data.tmdbPerson.backdropUrls)}
+      backdrops={shuffle(person.backdropUrls)}
       fetchCreditsPage={fetchCreditsPage.bind(null, id)}
     />
   );
@@ -60,6 +74,7 @@ async function Person({
 function PersonSkeleton() {
   return (
     <div className="relative flex min-h-screen flex-col">
+      <title>Riven</title>
       <div className="mx-auto flex w-full max-w-600 flex-col">
         <div
           className="

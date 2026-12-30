@@ -9,15 +9,15 @@ import { query } from "#lib/graphql/client.ts";
 import { GET_MEDIA_ITEM } from "./_queries/get-media-item.query.ts";
 import { MediaDetailsPage as MediaDetailsPageClient } from "./page.client.tsx";
 
-async function MediaDetails({
-  params,
-}: Pick<LayoutProps<"/details/media/[type]/[id]">, "params">) {
+async function getMediaItem(
+  params: LayoutProps<"/details/media/[type]/[id]">["params"],
+) {
   const { id, type } = await params;
 
   const parsedType = TopLevelMediaItemType.safeParse(type);
 
   if (!parsedType.success) {
-    return notFound();
+    return null;
   }
 
   const { data } = await query({
@@ -29,16 +29,39 @@ async function MediaDetails({
     },
   });
 
-  if (!data) {
+  return data?.tmdbItem ?? null;
+}
+
+export async function generateMetadata({
+  params,
+}: LayoutProps<"/details/media/[type]/[id]">) {
+  const item = await getMediaItem(params);
+
+  if (!item) {
+    return {};
+  }
+
+  const { title, year } = item;
+
+  return { title: year ? `${title} (${year.toString()})` : title };
+}
+
+async function MediaDetails({
+  params,
+}: Pick<LayoutProps<"/details/media/[type]/[id]">, "params">) {
+  const item = await getMediaItem(params);
+
+  if (!item) {
     return notFound();
   }
 
-  return <MediaDetailsPageClient data={data.tmdbItem} />;
+  return <MediaDetailsPageClient data={item} />;
 }
 
 function MediaDetailsSkeleton() {
   return (
     <div className="relative flex min-h-screen flex-col">
+      <title>Riven</title>
       <div className="mx-auto flex w-full max-w-600 flex-col">
         <div
           className="

@@ -7,7 +7,10 @@ import { fontMono, fontSansSerif, fontSerif } from "./fonts.ts";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Riven",
+  title: {
+    default: "Riven",
+    template: "%s - Riven",
+  },
   description: "Riven",
 };
 
