@@ -52,6 +52,24 @@ const holdPageRefreshes = (network: {
 };
 
 test.describe("an unrequested movie", () => {
+  test("scrolls with the mouse over its empty side", async ({ page }) => {
+    await page.goto(
+      `/details/media/movie/${unrequestedMovie.tmdbId.toString()}`,
+    );
+
+    const title = page.getByRole("main").getByRole("heading", {
+      level: 1,
+      name: unrequestedMovie.title,
+    });
+
+    await expect(title).toBeInViewport();
+
+    await page.mouse.move(1250, 500);
+    await page.mouse.wheel(0, 2000);
+
+    await expect(title).not.toBeInViewport();
+  });
+
   test("shows the movie's details", async ({ page }) => {
     await page.goto(
       `/details/media/movie/${unrequestedMovie.tmdbId.toString()}`,

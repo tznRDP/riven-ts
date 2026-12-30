@@ -16,7 +16,8 @@ export function BackdropBackground({
   return (
     <div
       className="
-        fixed top-0 left-0 z-0 h-screen w-full transition-opacity duration-1000
+        pointer-events-none fixed top-0 left-0 z-0 h-screen w-full
+        transition-opacity duration-1000
       "
     >
       {image}
