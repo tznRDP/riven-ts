@@ -1,4 +1,5 @@
 import { LoaderCircle, Mail } from "lucide-react";
+import { expect } from "storybook/test";
 
 import { preview } from "#.storybook/preview.tsx";
 import { Button } from "#components/_ui/button.tsx";
@@ -52,6 +53,12 @@ const meta = preview.meta({
  * The default form of the button, used for primary actions and commands.
  */
 export const Default = meta.story({});
+
+Default.test("Shows the hand cursor", async ({ canvas }) => {
+  const button = await canvas.findByRole("button");
+
+  await expect(getComputedStyle(button).cursor).toBe("pointer");
+});
 
 /**
  * Use the `outline` button to reduce emphasis on secondary actions, such as

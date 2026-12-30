@@ -45,6 +45,25 @@ test.describe("the general settings", () => {
     await expect(dubbedAnimeOnly).toBeChecked();
   });
 
+  test("shows the knob of a switch that's off", async ({ page }) => {
+    await page.goto("/settings/general");
+
+    const dubbedAnimeOnly = page.getByRole("switch", {
+      name: "Dubbed anime only",
+    });
+
+    await expect(dubbedAnimeOnly).not.toBeChecked();
+
+    const textColour = await page
+      .locator("body")
+      .evaluate((body) => getComputedStyle(body).color);
+
+    await expect(dubbedAnimeOnly.locator("[data-slot=switch-thumb]")).toHaveCSS(
+      "background-color",
+      textColour,
+    );
+  });
+
   test("shows the problems Riven finds with the changes", async ({ page }) => {
     await page.goto("/settings/general");
 
