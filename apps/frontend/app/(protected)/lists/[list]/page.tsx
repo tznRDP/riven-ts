@@ -12,6 +12,12 @@ import {
   toListAddress,
 } from "../_utilities/title-lists.ts";
 
+export async function generateMetadata({ params }: PageProps<"/lists/[list]">) {
+  const { list } = await params;
+
+  return isTitleListName(list) ? { title: titleLists[list].title } : {};
+}
+
 /** Infinite-scrolling list of trending, popular or upcoming movies and shows. */
 export default async function TitleListPage({
   params,
