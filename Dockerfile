@@ -5,7 +5,7 @@
 # over loopback, so neither app needs to know the other's address.
 
 ARG HOME=/app
-ARG NODE_VERSION=24.22.1
+ARG NODE_VERSION=24.24.0
 # Shared by the build and runtime stages, as the native modules built in the
 # former need the same glibc in the latter
 ARG DEBIAN_RELEASE=trixie
