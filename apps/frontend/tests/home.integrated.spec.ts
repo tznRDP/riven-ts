@@ -37,6 +37,14 @@ test("shows what's playing and trending", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("fills the hero's pip while its slide is there", async ({ page }) => {
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("button", { name: "Go to slide 1" }).locator("div"),
+  ).toHaveCSS("animation-duration", "5s");
+});
+
 test("switches the trending movies to this week", async ({ page }) => {
   await page.goto("/");
 

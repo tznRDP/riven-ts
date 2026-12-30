@@ -502,28 +502,14 @@ export function NowPlaying({
               {i === currentIndex && (
                 <div
                   className={cn(
-                    !isCarouselHovered && "animate-progress",
+                    !isCarouselHovered && "animate-hero-progress",
                     "absolute inset-y-0 left-0 bg-primary",
                   )}
+                  style={{ animationDuration: `${autoplayDelay.toString()}ms` }}
                 />
               )}
             </button>
           ))}
-          <style jsx>{`
-            @keyframes progress {
-              from {
-                width: 0%;
-              }
-
-              to {
-                width: 100%;
-              }
-            }
-
-            .animate-progress {
-              animation: progress ${(autoplayDelay / 1000).toString()}s linear;
-            }
-          `}</style>
         </div>
 
         {/* <!-- Mobile/Tablet Simple Progress Bar --> */}
